@@ -28,5 +28,22 @@
   "death.attack.bubble.evil_watcher.player": "%1$s caught a glimpse of an %2$s",
   "key.bubble.video": "Hide/show the shared video",
   "item.bubble.gatling_bow": "Gatling Bow",
-  "item.bubble.shop_key": "Shop Key"
+  "item.bubble.shop_key": "Shop Key",
+  "entity.bubble.tuff_witch": "The TUFF Witch",
+  "entity.bubble.giant_potion": "Giant Potion",
+  "entity.bubble.aura_man": "Aura Man",
+  "item.bubble.tuff_witch_spawn_egg": "TUFF Witch Spawn Egg",
+  "item.bubble.aura_man_spawn_egg": "Aura Man Spawn Egg",
+  "effect.bubble.cursed": "Cursed",
+  "effect.bubble.stunned": "Stunned",
+  "entity.bubble.knockdown_anvil": "Knockdown Anvil",
+  "item.bubble.knockdown": "Knockdown",
+  "item.bubble.dispel_magic": "Dispel Magic",
+  "item.bubble.fuck_moonah": "Fuck Moonah",
+  "death.attack.bubble.aura": "%1$s stood too close to %2$s",
+  "death.attack.bubble.aura.item": "%1$s stood too close to %2$s",
+  "death.attack.bubble.aura.player": "%1$s stood too close to %2$s",
+  "death.attack.bubble.zap": "%1$s was zapped by %2$s",
+  "death.attack.bubble.zap.item": "%1$s was zapped by %2$s",
+  "death.attack.bubble.zap.player": "%1$s was zapped by %2$s"
 }

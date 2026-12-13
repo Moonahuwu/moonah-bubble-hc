@@ -36,6 +36,9 @@ import java.util.Optional;
  * Guns from TACZ (Timeless and Classics Zero): super rare in cases, chests (Lootr ones too) and on mobs. A gun comes
  * with a full magazine and a stack of its own ammo. Rocket and grenade launchers are left out (they blow up the
  * landscape). Nothing here does anything without TACZ installed.
+ * <p>
+ * With Apotheosis as well, a gun counts as a weapon for gems and affixes (see {@link GunGems}), and a gun that's given
+ * out can come Apothic or Factory New like any other gear (see {@link Condition#gun}).
  */
 public final class Guns {
 	private static final ResourceLocation GUN_ITEM = ResourceLocation.fromNamespaceAndPath("tacz", "modern_kinetic_gun");
@@ -117,10 +120,36 @@ public final class Guns {
 		return drop;
 	}
 
+	/** How much harder a gun's gems hit on bullet contact: Apothic 25%, Factory New 50%. */
+	static final float APOTHIC_SCALE = 1.25f, FACTORY_NEW_SCALE = 1.5f;
+
+	public static float gemScale(ItemStack gun) {
+		return Condition.isFactoryNew(gun) ? FACTORY_NEW_SCALE : Condition.isApothic(gun) ? APOTHIC_SCALE : 1f;
+	}
+
+	/** The gem sockets a gun has at the least: 1, 2 if it's Apothic, 3 if it's Factory New (a rarity can give it more). */
+	static int sockets(ItemStack gun) {
+		return Condition.isFactoryNew(gun) ? 3 : Condition.isApothic(gun) ? 2 : 1;
+	}
+
 	static void give(ServerPlayer p, Gun g) {
-		ItemStack gun = gun(g);
-		p.sendSystemMessage(Component.literal("  + ").withStyle(ChatFormatting.GRAY).append(gun.getHoverName())
-				.append(Component.literal(" (with ammo)").withStyle(ChatFormatting.GRAY)));
+		give(p, g, null);
+	}
+
+	/** `condition`: Condition.APOTHIC or FACTORY_NEW to get that one for sure, null for the usual chances. */
+	static void give(ServerPlayer p, Gun g, String condition) {
+		ItemStack gun = Condition.gun(p, gun(g), p.getRandom(), condition);
+		Component label = Condition.label(gun);
+		var line = Component.literal("  + ").withStyle(ChatFormatting.GRAY).append(gun.getHoverName());
+		if (label != null) {
+			line.append(Component.literal(" ")).append(label);
+		}
+		p.sendSystemMessage(line.append(Component.literal(" (with ammo)").withStyle(ChatFormatting.GRAY)));
+		if (Condition.isFactoryNew(gun) && p.server != null) {
+			p.server.getPlayerList().broadcastSystemMessage(Component.literal("★ ").withStyle(ChatFormatting.GOLD).append(p.getDisplayName())
+					.append(Component.literal(" got a Factory New ").withStyle(ChatFormatting.GOLD)).append(gun.getHoverName())
+					.append(Component.literal("!").withStyle(ChatFormatting.GOLD)), false);
+		}
 		for (ItemStack s : new ItemStack[] {gun, ammo(g)}) {
 			if (!p.getInventory().add(s)) {
 				p.drop(s, false);
@@ -135,6 +164,9 @@ public final class Guns {
 		}
 		var bus = NeoForge.EVENT_BUS;
 		GunSupply.init();
+		if (ModList.get().isLoaded("apotheosis")) {
+			GunGems.init(); // gems and affixes on guns work on bullet hits
+		}
 		// Armour pen: bullets go through most of your armour (config/bubble.json gunArmorPen; gun damage itself is
 		// TACZ's DamageBaseMultiplier in config/tacz-server.toml). TACZ already sends the gun's own armour-piercing share
 		// as a separate hit that ignores armour; this is for the rest.

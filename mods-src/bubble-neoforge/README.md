@@ -62,6 +62,8 @@ Everyone on the server is tied together inside one bubble, one death can end the
    - **Retry seed:** a fresh copy of the same world (same seed).
    - **Another life:** keep this world. Everyone goes back to how they were. The dead get their inventory and XP back at a
      safe spot from a few seconds before they died, with full health and 5 seconds of protection. Lives used are counted.
+     If the group has an **Extra Life** banked (from the mid-run wheel), this spends one and the message adds "(But
+     it's fair this time)"; without one it works just the same.
 
    It happens as soon as everyone has voted, or when the timer runs out. Most votes wins, and a tie or no votes means
    Next world. **★ Save seed** votes to keep the seed in the favourites list (`/bubble seeds`).
@@ -298,7 +300,8 @@ way through the run).
   durability: about 19 seconds of fire from new, longer with Unbreaking, and Mending repairs it. Also in the Weapon
   Case (Legendary) since 1.38.0.
 - **The Jockey Jockey:** a spider with a cave spider riding it. One bite from the spider gives you every harmful effect
-  in the game (every mod's too, but not instant ones like Instant Damage) for 10 seconds. Spawns in the dark.
+  in the game (every mod's too, but not instant ones like Instant Damage, and not Cursed or Stunned) for 10 seconds. Spawns in the
+  dark.
 - **Swarm zombie:** looks, sounds and acts exactly like a zombie (it's even called "Zombie"). Kill it and it bursts into
   **100 tiny zombies**: half a heart of health and **any hit kills one** (armour, Resistance and other mods' boosts
   are stripped, and a hit that somehow leaves one alive kills it anyway), a third the size, half a heart per hit, no
@@ -314,6 +317,80 @@ way through the run).
 - They all spawn near players in survival/adventure (18-36 blocks away, never within 16 of anyone, not in Peaceful).
   How often, and the rainbow creeper's speed, are set in the *Next run* tab and apply straight away. Spawn eggs are in
   the creative menu, and both can come out of lucky blocks.
+
+### The TUFF Witch and Aura Man (1.41.0)
+
+Two small bosses of Bubble's own. Both have their normal health and Resistance I that never runs out. They turn up
+
+- **by themselves, rarely:** in the dark, 18 to 36 blocks from a player, about once every two hours each per player
+  on the default setting (**Next run** tab: *The TUFF Witch* and *Aura Man*, Off / Rare / Normal / Lots, applies
+  straight away). Never two of the same one near you. Players nearby get a hint when one arrives;
+- from the mid-run wheel's **Summon a boss** (see Bosses);
+- from spawn eggs.
+
+- **The TUFF Witch:** a witch (13 hearts) with dark red Harming swirls around her, which is how you tell her from any
+  other witch.
+  **Her potions** go round in a cycle: Harming, Nausea (12 s), Poison (15 s), Wither (8 s), and round again, one every
+  1.5 seconds (a witch takes 3). Most throws are one potion at you. About one in five is a **shotgun** (a fan of five)
+  and about one in seven a **ring** (eight thrown out all round her, landing about 4 blocks away). Her own Nausea,
+  Poison and Wither don't work on her.
+  **The giant potion:** every 4 seconds she also lobs one at whoever she's after, from up to 16 blocks: four times the
+  size, slow enough to see coming, and it reaches 8 blocks from where it breaks (a normal splash potion reaches 4).
+  Everyone it catches is **Cursed** for 8 seconds.
+  When she's hurt she drinks **Regeneration**, not Healing (and not while she still has some).
+- **Cursed** (an effect, `bubble:cursed`): you can't attack and you can't use items. No eating, drinking, shooting
+  (guns too), blocking, throwing or placing. That's all it does: you can still run, jump, break blocks, open doors and
+  chests, and you keep your other effects. Milk won't help, because you can't drink it. The one item that still
+  works is **Dispel Magic**, which takes the curse off. Trying anything else shows how long is left.
+- **Aura Man:** a zombie (10 hearts) that walks about 30% faster, only goes for players and spots them from 48
+  blocks. It has to see you, like any zombie, and it burns in daylight like one. Never a baby, no armour.
+  **The ring:** a green ring 5 blocks around it; everyone inside takes half a heart every 0.7 seconds (walls don't
+  stop it).
+  **The zap:** every 12 seconds, 3 hearts on the nearest player it can see within 20 blocks, after a second of sparks.
+  Both are before armour (armour and Protection help), the same on every difficulty, and land even if you were hit a
+  moment ago. A shield stops the zap but not the ring.
+  **It comes back, once:** the first time it would die it drops instead, and nothing can hurt it. For 8 seconds a
+  12-block ring builds up around the body, with a second ring growing out to meet it; no green ring and no zaps
+  meanwhile. Then it gets up at full health, everyone inside the big ring is stunned (Slowness VI for 2 seconds), and
+  the fight carries on as before, except it now loses half a heart every second, so it lasts 20 seconds at most. The
+  second death is the real one, and the only one that pays.
+- Ops: `/bubble bosstest summon bubble:tuff_witch` or `bubble:aura_man` brings one the way the wheel does.
+
+### One-use items (1.41.0)
+
+Three items you use up, all drawn as a sheet of paper for now, with no tooltips yet. They're rare loot:
+
+- **Chests:** about 1 chest in 33 has one (any chest loot, Lootr chests included).
+- **Trial chambers:** about 1 vault in 12 (ominous ones too), and the same for what a trial spawner throws out when
+  it's beaten. The chamber's ordinary chests and barrels count as chests.
+- **Bubble's own bosses, and only those:** each player who helped kill a TUFF Witch or an Aura Man has about a 1 in 7
+  chance of one on top of the usual rewards, and the server is told who got what. Cataclysm's bosses and mini-bosses
+  never give them.
+
+Which one it is: Knockdown 45%, Dispel Magic 45%, Fuck Moonah 10%. The numbers are `extras` in
+`config/bubble-cases.json`: `chestOneUse` (0.03), `trialOneUse` (0.08), `bubbleBossOneUse` (0.15), and the weights
+`oneUseKnockdown`, `oneUseDispelMagic`, `oneUseFuckMoonah` (45 / 45 / 10). They aren't written into the file: add the
+ones you want to change. Either of Bubble's bosses can have its own chance, `"oneUse"` in its `mobDrops` entry (it
+does nothing on any other mob). Ops can also `/give`
+them or take them from the creative Tools tab.
+
+- **Knockdown** (`bubble:knockdown`): look at a mob up to 48 blocks away and use it. An anvil (the **Knockdown
+  Anvil**, its own entity, not a block) appears over its head, hangs there for 2 seconds following it, then drops.
+  On the ground or less than 10 blocks up, the mob is **Stunned** for half a second. Higher than that, it's knocked
+  out of the air: stunned all the way down (flyers are dragged down), and the stun's 2 seconds only start when it
+  lands. The anvil does no damage itself. It works on players only when PvP is on.
+- **Stunned** (an effect, `bubble:stunned`): no moving and no jumping, and a mob does nothing at all, though it still
+  falls. Milk and Dispel Magic take it off.
+- **Dispel Magic** (`bubble:dispel_magic`): clears every bad effect on you that milk would (your good ones stay), and
+  takes the wheel's effects off you alone: its potion effects, upside down, ice ground, and every timed status that's
+  running (meteor rain, butterfingers, tiny or giant...) until that one ends. Everyone else keeps theirs. It leaves
+  Double Matter and Midas touch (they only pay out), Fragile mode (one switch for the whole server) and run rules like
+  Glass cannon. With nothing to clear it isn't used up. It also takes off the TUFF Witch's curse, and it's the one
+  item you can use while Cursed.
+- **Fuck Moonah** (`bubble:fuck_moonah`): every TUFF Witch and Aura Man that's loaded drops dead, for real (Aura Man
+  doesn't come back), with the usual boss rewards for whoever used it and anyone near. And the player called
+  creeperkiller704, if they're on, is thrown about 5 blocks in a random direction as a ragdoll (just launched, without
+  Sable Ragdolls). With no bosses about and nobody to throw it isn't used up.
 
 ## Run goals (top-right HUD)
 
@@ -467,7 +544,15 @@ Event types for your own: `horde` (`entity` or `entities`, `count`, `min`/`max` 
 When a new world starts (Next world or Retry seed), a wheel spins for everyone as soon as the lobby ends (or 10 seconds after
 the first player joins if the lobby is off).
 It's drawn over the game on the left edge of the screen, big, with only its right half showing and the pointer at 3 o'clock: every name runs along its slice, so the one at the pointer reads left to right, and the slice it's on is written out beside the pointer (then the result, big). It ticks as it slows down, and whatever it lands on happens for everyone. Players who join later
-still get the items. Default slices:
+still get the items.
+
+**How a spin plays out (1.41.0, both wheels):** the wheel pops up from its centre, winds back anticlockwise a little
+and eases into the spin with a small swell, which is when the pointer appears. While it spins it slowly grows, and the
+pointer is a flapper: each divider that comes past pushes it down and it springs back. When it stops, the wheel shrinks
+back but the slice it landed on stays the size it was, the whole wheel flashes white, and the slice, its name and the
+result beside the pointer flash between white and the slice's colour.
+
+Default slices:
 
 - **Warship:** an Immersive Aircraft warship appears next to the group, with a stack of coal blocks.
 - **Artifact for everyone:** each player gets one random artifact (anything in the `artifacts:artifacts` tag).
@@ -519,6 +604,10 @@ Blocks. Right-click one to spin the mid-run wheel; everyone sees it. Default sli
 - **Jackpot:** 150 Strange Matter each.
 - **Case party (1.34.0):** 5 random cases each.
 - **Bonus spins (1.34.0):** 2 more Wheel Spins each.
+- **MORE MORE MORE (1.41.0):** a Wheel Spin for everybody.
+- **Extra Life (1.41.0):** the group banks an Extra Life. Everyone sees a totem left of their hotbar for each one
+  (the row grows; past six it shows a number). When the run would end, **Another life** spends one. They're per run:
+  a new world starts with none.
 - **Yeet (1.38.0):** one random player is launched high into the air as a ragdoll (back up after 6 seconds). The
   landing can hurt. **Ragdoll roulette (1.38.0):** for 2 minutes, every 20 seconds one random player goes limp for 5
   seconds. Both only with Sable Ragdolls. **Fragile mode (1.37.0):** see Revive.
@@ -559,9 +648,13 @@ has a name, colour, optional weight and a list of actions: `give` (add `"charged
 `give_random` from a tag, `give_one_of` a list, `summon` (optional `count`, `radius`, `leave_after` seconds), `drop`,
 `command`, `modifier`, `effect`, `fx` (`upside_down` / `ice`), `skydrop`, `matter`, `status` (a timed one: `meteor_rain`,
 `tnt_rain`, `lightning`, `random_gravity`, `floor_is_lava`, `butterfingers`, `midas`, `flight`, `double_matter`, `size`),
-`shuffle_hotbar`, `swap_hotbars`, `heal`, `teleport`, `ambush`, `loot`. Actions can have `"who": "all" | "spinner" | "random"`. Add as many as you
+`shuffle_hotbar`, `swap_hotbars`, `heal`, `teleport`, `ambush`, `loot`, `extra_life` (optional `count`). Actions can have `"who": "all" | "spinner" | "random"`. Add as many as you
 like, then `/bubble wheel reload`. Ops can spin with `/bubble wheel` (start-of-run) or `/bubble wheel midrun`. The
 start-of-run wheel can be switched off for the next world in the *Next run* tab.
+
+**Fixed in 1.41.0:** a wheel file that Bubble made new got every mid-run slice a second time on the server's second
+start. That no longer happens, and a file it already happened to has the second copies taken out once (only copies
+that are still exactly the same as the first: one you changed is left alone).
 
 ## Better prizes (Enchanted, Apothic, Factory New)
 
@@ -574,6 +667,10 @@ When a case prize is gear (swords, bows, armour, tools), it can come out better,
 The prize shows its glint on the reel and the label in its tooltip and the chat line. The chances are
 `conditions` in `config/bubble-cases.json` (`enchanted`, `apothic`, `factoryNew`). Ops: `/bubble odds case <case> [opens]`
 opens it that many times for nobody and counts the tiers and the better prizes.
+
+**Guns too (1.41.0, with Apotheosis):** a gun Bubble gives out (a case, the wheel, `/bubble gun`) has the same chances
+of coming **Apothic** or **★ Factory New**. Guns can't be enchanted, so there's no Enchanted gun, and a Factory New
+gun gets an epic or mythic rarity, the best there are. See Guns for what that does.
 
 **Big prizes have a sale cap.** A case prize worth far more than its tier (ProjectE's red matter gear sells for tens
 of thousands by its recipe) sells for at most 40 / 100 / 250 / 600 / 1,500 Strange Matter each (Common to Legendary).
@@ -620,10 +717,15 @@ Without Prism the same things show in still colours.
   and boots, boss accessories (rare), Astrape, Ceraunus, Annihilator, the forges, Gauntlet of Guard, Ignitium and
   Cursium chest/legs, shoulder cannons, Ignitium katana and twinblade (epic), The Incinerator, Gauntlets of Maelstrom
   and Bulwark, Soul Render, Ignitium Elytra Chestplate, Laser Gatling (legendary).
-- **Mid-run wheel: "Summon a boss".** A random Cataclysm boss (Ender Guardian, Netherite Monstrosity, Ignis,
-  Maledictus, Ancient Remnant or an awake Harbinger) comes for one random player, 20 blocks off, after a 10 second
-  warning. Change the list in the wheel file: `{"type":"boss", "bosses":["cataclysm:ignis", ...], "warning":10,
-  "distance":20}` (NBT in braces after an id is allowed).
+- **Mid-run wheel: "Summon a boss".** A random boss from the pool comes for one random player, 20 blocks off, after
+  a 10 second warning: a Cataclysm boss (Ender Guardian, Netherite Monstrosity, Ignis, Maledictus, Ancient Remnant or
+  an awake Harbinger), or since 1.41.0 **the TUFF Witch** or **Aura Man** (see Creepers and other mobs). Change the
+  list in the wheel file: `{"type":"boss", "bosses":["cataclysm:ignis", ...], "warning":10, "distance":20}` (NBT in
+  braces after an id is allowed). The two new ones are added to an existing file's list once; take them out and they
+  stay out.
+- **The TUFF Witch and Aura Man pay like bosses (1.41.0):** everyone who helped gets 80 Strange Matter (the witch) or
+  100 (Aura Man), 1 Eidolon, a Boss Case and the rest. Aura Man pays once, on its second death, also when it runs out
+  of health by itself. These two are the only bosses that give the one-use items: about 1 in 7 for each helper.
 - All of it is in `config/bubble-cases.json` → `mobDrops` → `mobs` (`"boss": true`, `"matter"`, `"eidolons"`,
   `"bossCase"`). Ops: `/bubble bosstest kill <mob>` (a stand-in player kills one where you are and is paid) and
   `/bubble bosstest summon <mob>` (the wheel's arrival, without the warning).
@@ -706,6 +808,23 @@ biggest mags and special rounds (hollow point, armour piercing, incendiary, slug
 high-explosive rounds are left out. Its odds are the usual case odds, or `attachmentOdds` (5 numbers) in
 `config/bubble-cases.json`. Ops: `/bubble attachments <gun>` lists what it has for a gun.
 
+**Gems and affixes (1.41.0, with Apotheosis):** a gun counts as a weapon for Apotheosis, so it can be reforged, get
+a rarity with affixes, and hold gems: a gem's **Weapons** line is the one a gun gets. Every gun has 1 socket, an
+Apothic one at least 2 and a Factory New one at least 3 (a rarity or a Sigil of Socketing can add more). Socket a gem
+the usual way, in a smithing table.
+
+- Critical hit chance and damage, and armour and protection piercing and shredding, count for bullets as they are
+  (Apothic Attributes does that for anything you shoot).
+- **Fire damage, cold damage, life steal, damage from the target's current health**, and whatever the gun's gems and
+  affixes do "on hit" (potion effects and so on) are only ever done for melee hits, so Bubble does them when a bullet
+  lands. Each lands at most twice a second on one target, the pace of a sword, or an automatic would multiply them by
+  its rate of fire.
+- Those are **25% stronger from an Apothic gun and 50% from a Factory New one**; the gun's tooltip says so.
+- Attack damage, attack speed and knockback gems only help the gun's melee bash, and the durability gem does nothing
+  (guns don't wear out).
+- A side effect: the shop's Apothic Roll can now pick a gun, and guns found as loot can come with Apotheosis affixes.
+- Ops: `/bubble gun <players> <gun> apothic` or `factory_new` gives one in that condition.
+
 ## Video tab (shop)
 
 The shop's **Video** tab has a link box: paste a YouTube / Twitch / video-file link, pay (250 Strange Matter by default;
@@ -736,7 +855,8 @@ Case and Lucky Blocks, and Girl Power is a mid-run wheel slice.
 The Bubble menu has a second tab. Ops can change, everyone can look:
 
 - **Lucky blocks in the world:** Off / Rare / Normal / Common / Lots, on the surface and in caves.
-- **Rainbow creepers**, **rainbow creeper speed** (1x-100x), **nuke creepers**, **gatling skeletons** and **watchers:** apply now.
+- **Rainbow creepers**, **rainbow creeper speed** (1x-100x), **nuke creepers**, **gatling skeletons**, **watchers**,
+  **Jockey Jockeys**, **swarm zombies**, **the TUFF Witch** and **Aura Man** (1.41.0): apply now.
 - **Start-of-run wheel:** On / Off for the next world.
 - **Difficulty** and **seed** for the next world.
 - **Structures, per mod** (Vanilla, When Dungeons Arise, Twilight Forest, the Aether...): Off / Rare / Normal / Common /
@@ -785,15 +905,15 @@ your GUI scale, so they never get cut off. At sizes where they fit, nothing chan
   `decide next|retry|life`, `seed <seed>|random`, `matter give <player> <amount>`, `shop reload`, `tier <name>`,
   `apothloot <player> [common|uncommon|rare|epic|mythic]` (a random Apotheosis item; the lucky blocks use it).
 - Ops: `/bubble start` (end the lobby), `/bubble wheel [reload|midrun]`, `/bubble wheel clear [status]` (take wheel statuses off: a run modifier, a timed status, `upside_down`, `ice`, `effects`, or everything), `/bubble wheel apply <slice>` (do one slice right now, no spin), `/bubble wheel move <slice>` (move it to the other wheel), `/bubble event [id] [silent]` (force a random event), `/bubble givecase <players> <case> [count]`,
-  `/bubble givespin <players> [count]`, `/bubble gun <players> [gun]`, `/bubble ammo <players> [magazines]`,
+  `/bubble givespin <players> [count]`, `/bubble gun <players> [gun] [apothic|factory_new]`, `/bubble ammo <players> [magazines]`,
   `/bubble attachments <gun>`, `/bubble odds mob|elite <mob> [n]`, `/bubble odds case <case> [n]`, `/bubble elite <mob>`, `/bubble mobpower <mod>` (a mod's mobs by health, armour and damage), `/bubble bosstest kill|summon <mob>`, `/bubble nuke [pos]` (a Lucky Block can do this).
 - Everyone: `/bubble vote next|retry|life`, `/bubble saveseed`, `/bubble seeds`, `/bubble matter`, `/bubble matter worth <item>`.
 - Settings are saved in `config/bubble.json`, favourite seeds in `bubble-seeds.json`.
 
 ## Installing
 
-- **Server:** a NeoForge 21.1.267 server with `bubble-neoforge-1.40.2.jar` in `mods/`.
-- **Players:** the MoonahBubbleHC instance (Minecraft 1.21.1, NeoForge 21.1.267) with `bubble-neoforge-1.40.2.jar` in its
+- **Server:** a NeoForge 21.1.267 server with `bubble-neoforge-1.41.0.jar` in `mods/`.
+- **Players:** the MoonahBubbleHC instance (Minecraft 1.21.1, NeoForge 21.1.267) with `bubble-neoforge-1.41.0.jar` in its
   mods folder (also in `MoonahMC2026/client-extras/`). Players without the mod can still join, but they get no screens,
   forcefield, replay, shop or sell slot. They can still vote with `/bubble vote`.
 

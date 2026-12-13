@@ -11,7 +11,9 @@ import net.neoforged.neoforge.common.loot.LootModifier;
 
 /**
  * Extra loot in every chest loot table (vanilla, structure mods, and Lootr chests, which roll the same tables): now and
- * then a Wheel Spin, sometimes an ender pearl or two (1.39.0, 10%), and very rarely a gun with ammo. The chances are in config/bubble-cases.json under "extras".
+ * then a Wheel Spin, sometimes an ender pearl or two (1.39.0, 10%), very rarely a gun with ammo, and now and then one
+ * of the one-use items (1.41.0, {@link OneUseLoot}), which a trial chamber's vaults and trial spawners give more often.
+ * The chances are in config/bubble-cases.json under "extras".
  */
 public final class ChestExtras extends LootModifier {
 	public static final MapCodec<ChestExtras> CODEC = RecordCodecBuilder.mapCodec(inst -> codecStart(inst).apply(inst, ChestExtras::new));
@@ -23,10 +25,20 @@ public final class ChestExtras extends LootModifier {
 	@Override
 	protected ObjectArrayList<ItemStack> doApply(ObjectArrayList<ItemStack> loot, LootContext ctx) {
 		var id = ctx.getQueriedLootTableId();
-		if (id == null || !id.getPath().startsWith("chests/")) {
+		if (id == null) {
 			return loot;
 		}
 		var r = ctx.getRandom();
+		boolean trial = OneUseLoot.trialReward(id.getPath());
+		if (trial && r.nextDouble() < Gamble.extra("trialOneUse", OneUseLoot.TRIAL)) {
+			OneUseLoot.addTo(loot, r);
+		}
+		if (!id.getPath().startsWith("chests/")) {
+			return loot;
+		}
+		if (!trial && r.nextDouble() < Gamble.extra("chestOneUse", OneUseLoot.CHEST)) {
+			OneUseLoot.addTo(loot, r);
+		}
 		if (r.nextDouble() < Gamble.extra("chestWheelSpin", 0.03)) {
 			loot.add(new ItemStack(ModContent.WHEEL_SPIN.get()));
 		}

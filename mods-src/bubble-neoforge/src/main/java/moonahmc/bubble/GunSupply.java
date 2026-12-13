@@ -29,16 +29,16 @@ final class GunSupply {
 	private GunSupply() {
 	}
 
-	/** No shooting or gun-bashing while you're down (both sides, so the gun doesn't even go off on your screen). */
+	/** No shooting or gun-bashing while you're down or Cursed (both sides, so the gun doesn't even go off on your screen). */
 	static void init() {
 		var bus = net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
 		bus.addListener((com.tacz.guns.api.event.common.GunShootEvent e) -> {
-			if (e.getShooter() instanceof net.minecraft.world.entity.player.Player p && Revive.isDown(p)) {
+			if (e.getShooter() instanceof net.minecraft.world.entity.player.Player p && (Revive.isDown(p) || Cursed.is(p))) {
 				e.setCanceled(true);
 			}
 		});
 		bus.addListener((com.tacz.guns.api.event.common.GunMeleeEvent e) -> {
-			if (e.getShooter() instanceof net.minecraft.world.entity.player.Player p && Revive.isDown(p)) {
+			if (e.getShooter() instanceof net.minecraft.world.entity.player.Player p && (Revive.isDown(p) || Cursed.is(p))) {
 				e.setCanceled(true);
 			}
 		});

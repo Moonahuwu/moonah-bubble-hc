@@ -58,6 +58,12 @@ public final class BubbleClient {
 			e.registerEntityRenderer(moonahmc.bubble.ModContent.JOCKEY_JOCKEY.get(), net.minecraft.client.renderer.entity.SpiderRenderer::new);
 			e.registerEntityRenderer(moonahmc.bubble.ModContent.SWARM_ZOMBIE.get(), net.minecraft.client.renderer.entity.ZombieRenderer::new);
 			e.registerEntityRenderer(moonahmc.bubble.ModContent.SWARMLING.get(), net.minecraft.client.renderer.entity.ZombieRenderer::new);
+			e.registerEntityRenderer(moonahmc.bubble.ModContent.TUFF_WITCH.get(), net.minecraft.client.renderer.entity.WitchRenderer::new);
+			e.registerEntityRenderer(moonahmc.bubble.ModContent.AURA_MAN.get(), net.minecraft.client.renderer.entity.ZombieRenderer::new);
+			// the giant potion: a thrown potion drawn several times the size
+			e.registerEntityRenderer(moonahmc.bubble.ModContent.GIANT_POTION.get(), ctx ->
+					new net.minecraft.client.renderer.entity.ThrownItemRenderer<moonahmc.bubble.GiantPotion>(ctx, moonahmc.bubble.GiantPotion.SCALE, true));
+			e.registerEntityRenderer(moonahmc.bubble.ModContent.KNOCKDOWN_ANVIL.get(), KnockdownAnvilRenderer::new);
 			e.registerEntityRenderer(moonahmc.bubble.ModContent.GATLING_ARROW.get(), ctx -> new net.minecraft.client.renderer.entity.ArrowRenderer<moonahmc.bubble.GatlingArrow>(ctx) {
 				@Override
 				public net.minecraft.resources.ResourceLocation getTextureLocation(moonahmc.bubble.GatlingArrow arrow) {
@@ -104,6 +110,20 @@ public final class BubbleClient {
 		}));
 		FancyNames.init();
 		Rarity.register(); // Prism: animated prize names, elite nameplates, item colours
+		// Guns with Apotheosis: say on the gun that weapon gems work on bullets, and how much its condition adds
+		if (net.neoforged.fml.ModList.get().isLoaded("tacz") && net.neoforged.fml.ModList.get().isLoaded("apotheosis")) {
+			var gunItem = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("tacz", "modern_kinetic_gun");
+			bus.addListener((net.neoforged.neoforge.event.entity.player.ItemTooltipEvent e) -> {
+				if (!net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(e.getItemStack().getItem()).equals(gunItem)) {
+					return;
+				}
+				e.getToolTip().add(Component.literal("Weapon gems and affixes work on bullet hits").withStyle(net.minecraft.ChatFormatting.GRAY));
+				float scale = moonahmc.bubble.Guns.gemScale(e.getItemStack());
+				if (scale > 1) {
+					e.getToolTip().add(Component.literal("They hit " + Math.round((scale - 1) * 100) + "% harder from this gun").withStyle(net.minecraft.ChatFormatting.GOLD));
+				}
+			});
+		}
 		// name colours in chat: any message that names a player shows their name in its style
 		bus.addListener((net.neoforged.neoforge.client.event.ClientChatReceivedEvent e) -> {
 			Component styled = FancyNames.restyle(e.getMessage());
@@ -162,6 +182,12 @@ public final class BubbleClient {
 			if (context.client().screen instanceof BubbleScreen screen) {
 				screen.syncFromServer();
 			}
+		}));
+		ClientPlayNetworking.registerGlobalReceiver(Payloads.ExtraLives.ID, (payload, context) -> context.client().execute(() -> {
+			if (payload.count() > ClientState.extraLives) {
+				ClientState.extraLifeAt = net.minecraft.Util.getMillis();
+			}
+			ClientState.extraLives = payload.count();
 		}));
 		ClientPlayNetworking.registerGlobalReceiver(Payloads.Open.ID, (payload, context) -> context.client().execute(
 				() -> context.client().setScreen(new BubbleScreen(context.client().screen))));
@@ -254,6 +280,16 @@ public final class BubbleClient {
 		ClientPlayNetworking.registerGlobalReceiver(moonahmc.bubble.Revive.Downed.ID, (payload, context) -> context.client().execute(
 				() -> ReviveClient.setDowned(payload.list())));
 		ReviveClient.registerControls(bus);
+		// Cursed: your weapon doesn't even swing (breaking blocks still works; items are stopped in Cursed, on both sides)
+		bus.addListener((net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered e) -> {
+			Minecraft mc = Minecraft.getInstance();
+			if (e.isAttack() && mc.player != null && moonahmc.bubble.Cursed.is(mc.player)
+					&& (mc.hitResult == null || mc.hitResult.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK)) {
+				e.setCanceled(true);
+				e.setSwingHand(false);
+				mc.player.displayClientMessage(moonahmc.bubble.Cursed.notice(mc.player), true);
+			}
+		});
 		ClientPlayNetworking.registerGlobalReceiver(moonahmc.bubble.Revive.Settings.ID, (payload, context) -> context.client().execute(() -> {
 			ReviveClient.settings = payload;
 			if (context.client().screen instanceof BubbleScreen bs) {

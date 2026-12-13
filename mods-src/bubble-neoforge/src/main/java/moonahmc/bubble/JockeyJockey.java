@@ -52,7 +52,9 @@ public final class JockeyJockey extends Spider {
 	static void giveEveryDebuff(LivingEntity victim, Entity source) {
 		for (Holder<MobEffect> effect : BuiltInRegistries.MOB_EFFECT.holders().toList()) {
 			MobEffect e = effect.value();
-			if (e.getCategory() == MobEffectCategory.HARMFUL && !e.isInstantenous()) {
+			// not Cursed: that one is the TUFF Witch's, and 10 seconds without weapons or food on top of everything else is too much.
+			// Not Stunned either (the Knockdown anvil's): 10 seconds unable to move would just be a death sentence.
+			if (e.getCategory() == MobEffectCategory.HARMFUL && !e.isInstantenous() && e != ModContent.CURSED.get() && e != ModContent.STUNNED.get()) {
 				try {
 					victim.addEffect(new MobEffectInstance(effect, DEBUFF_TICKS, 0), source);
 				} catch (RuntimeException ex) {

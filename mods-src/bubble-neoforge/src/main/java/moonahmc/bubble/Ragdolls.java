@@ -231,6 +231,25 @@ final class Ragdolls {
 		}
 	}
 
+	/**
+	 * Fuck Moonah: thrown about `blocks` blocks towards `angle` (radians) as a ragdoll, back up 3 seconds later. False
+	 * if it couldn't be done (no Sable Ragdolls, or they're down already), so the caller can just launch them.
+	 */
+	static boolean fling(ServerPlayer p, double angle, double blocks) {
+		if (!available() || Revive.isDown(p.getUUID()) || p.isSpectator()) {
+			return false;
+		}
+		// thrown at 45 degrees: with this much speed each way it comes down about `blocks` away
+		double s = Math.sqrt(Math.max(1, blocks) * 9.8 / 2) * 1.4;
+		try {
+			RagdollCompat.toss(p, new Vec3(Math.cos(angle) * s, s, Math.sin(angle) * s), 60);
+			return true;
+		} catch (Throwable t) {
+			failed(t);
+			return false;
+		}
+	}
+
 	/** Revive: `p` got up (revived, left, or the run ended). */
 	static void up(ServerPlayer p) {
 		if (!available()) {

@@ -92,6 +92,13 @@ public final class WheelStatus {
 	private static final Map<UUID, Boolean> giant = new HashMap<>();
 	/** random_gravity: 0 heavy, 1 floaty, 2 upwards (levitation, then floaty). */
 	private static int gravityMode = -1;
+	/** Who has taken themselves out of each status with Dispel Magic, until that status ends. */
+	private static final Map<String, java.util.Set<UUID>> dispelled = new HashMap<>();
+	/**
+	 * Statuses Dispel Magic leaves you in: the two that only pay out, and Fragile mode (one switch for the whole server,
+	 * so it can't be taken off one player).
+	 */
+	private static final java.util.Set<String> NOT_DISPELLED = java.util.Set.of("double_matter", "midas", "fragile");
 
 	private WheelStatus() {
 	}
@@ -105,6 +112,7 @@ public final class WheelStatus {
 			bars.clear();
 			giant.clear();
 			lava.clear();
+			dispelled.clear();
 		});
 		bus.addListener((ServerStoppingEvent e) -> {
 			restoreLava();
@@ -112,7 +120,11 @@ public final class WheelStatus {
 		});
 		bus.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
 			if (e.getEntity() instanceof ServerPlayer p) {
-				bars.values().forEach(b -> b.addPlayer(p));
+				bars.forEach((kind, b) -> {
+					if (!dispelled(kind, p.getUUID())) {
+						b.addPlayer(p);
+					}
+				});
 			}
 		});
 		bus.addListener((ServerTickEvent.Post e) -> tick(e.getServer()));
@@ -175,10 +187,37 @@ public final class WheelStatus {
 		updateBar(kind, now);
 	}
 
+	static boolean dispelled(String kind, UUID id) {
+		java.util.Set<UUID> out = dispelled.get(kind);
+		return out != null && out.contains(id);
+	}
+
+	/**
+	 * Dispel Magic: `p` is out of every status that's on now (bar the ones in NOT_DISPELLED) until it ends; everyone
+	 * else carries on. Returns the names of what they're out of.
+	 */
+	static List<String> dispel(ServerPlayer p) {
+		List<String> out = new ArrayList<>();
+		for (String kind : active()) {
+			if (NOT_DISPELLED.contains(kind) || dispelled(kind, p.getUUID())) {
+				continue;
+			}
+			dispelled.computeIfAbsent(kind, k -> new java.util.HashSet<>()).add(p.getUUID());
+			finishFor(kind, p);
+			ServerBossEvent bar = bars.get(kind);
+			if (bar != null) {
+				bar.removePlayer(p);
+			}
+			out.add(DEFS.get(kind).title());
+		}
+		return out;
+	}
+
 	/** Turns `kind` off now. Returns whether it was on. */
 	static boolean stop(String kind) {
 		Long end = until.remove(kind);
 		started.remove(kind);
+		dispelled.remove(kind);
 		ServerBossEvent bar = bars.remove(kind);
 		if (bar != null) {
 			bar.removeAllPlayers();
@@ -208,17 +247,28 @@ public final class WheelStatus {
 		switch (kind) {
 			case "floor_is_lava" -> restoreLava();
 			case "fragile" -> RagdollTuning.fragile(false); // "wore off" is said by tick()
-			case "random_gravity" -> players.forEach(p -> gravity(p, -1));
-			case "flight" -> players.forEach(p -> {
+			case "size" -> {
+				players.forEach(p -> finishFor(kind, p));
+				giant.clear();
+			}
+			default -> players.forEach(p -> finishFor(kind, p));
+		}
+	}
+
+	/** The part of a status ending that's about one player (also when they dispel it for themselves). */
+	private static void finishFor(String kind, ServerPlayer p) {
+		switch (kind) {
+			case "random_gravity" -> gravity(p, -1);
+			case "flight" -> {
 				boolean wasFlying = p.getAbilities().flying && !p.isCreative() && !p.isSpectator();
 				modifier(p, NeoForgeMod.CREATIVE_FLIGHT, "wheel_flight", 0, false);
 				if (wasFlying) {
 					p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 20 * 20));
 				}
-			});
+			}
 			case "size" -> {
-				players.forEach(p -> size(p, null));
-				giant.clear();
+				size(p, null);
+				giant.remove(p.getUUID());
 			}
 			default -> {
 			}
@@ -261,7 +311,7 @@ public final class WheelStatus {
 			}
 			long age = now - started.getOrDefault(kind, now);
 			for (ServerPlayer p : s.getPlayerList().getPlayers()) {
-				if (BubbleServer.counts(p)) {
+				if (BubbleServer.counts(p) && !dispelled(kind, p.getUUID())) {
 					try {
 						tick(kind, p, age);
 					} catch (Exception ex) {
@@ -273,6 +323,9 @@ public final class WheelStatus {
 				gravityMode = s.overworld().random.nextInt(3);
 				String what = new String[] {"Gravity just got heavy!", "Gravity's gone floaty!", "Up you go!"}[gravityMode];
 				for (ServerPlayer p : s.getPlayerList().getPlayers()) {
+					if (dispelled(kind, p.getUUID())) {
+						continue;
+					}
 					p.displayClientMessage(Component.literal("🌀 " + what).withStyle(ChatFormatting.LIGHT_PURPLE), true);
 					if (BubbleServer.counts(p) && gravityMode == 2) {
 						p.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 50, 1));
@@ -294,7 +347,8 @@ public final class WheelStatus {
 				// every 20 seconds (from 5 s in) one random player goes limp for 5 seconds
 				if (age % 400 == 100 && roulettePicked != age) {
 					roulettePicked = age;
-					List<ServerPlayer> pool = server.getPlayerList().getPlayers().stream().filter(BubbleServer::counts).toList();
+					List<ServerPlayer> pool = server.getPlayerList().getPlayers().stream()
+							.filter(q -> BubbleServer.counts(q) && !dispelled(kind, q.getUUID())).toList();
 					if (!pool.isEmpty()) {
 						ServerPlayer pick = pool.get(r.nextInt(pool.size()));
 						server.getPlayerList().broadcastSystemMessage(Component.literal("🎲 ").withStyle(ChatFormatting.LIGHT_PURPLE)

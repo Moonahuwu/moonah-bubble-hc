@@ -324,7 +324,8 @@ public final class PostGameScreen extends ScaledScreen {
 		ctx.drawString(font, Component.literal("What next?  " + secs + "s"), left + 18, top + H - 53, TEXT, false);
 		if (st != null) {
 			int voted = st.votes()[0] + st.votes()[1] + st.votes()[2];
-			String info = voted + "/" + st.total() + " voted" + (st.livesUsed() > 0 ? "  ·  lives used: " + st.livesUsed() : "");
+			String info = voted + "/" + st.total() + " voted" + (st.livesUsed() > 0 ? "  ·  lives used: " + st.livesUsed() : "")
+					+ (ClientState.extraLives > 0 ? "  ·  ❤ Extra Lives: " + ClientState.extraLives : "");
 			ctx.drawString(font, Component.literal(info), left + 18, top + H - 42, MUTED, false);
 			String seed = "Seed " + st.seed();
 			ctx.drawString(font, Component.literal(font.plainSubstrByWidth(seed, 150)), left + W - 14 - 112 - 8 - Math.min(150,

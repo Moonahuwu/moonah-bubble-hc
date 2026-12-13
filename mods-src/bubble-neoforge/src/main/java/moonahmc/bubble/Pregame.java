@@ -48,7 +48,7 @@ import java.util.TreeMap;
 
 /**
  * Pre-game setup (the "Next run" tab): how many lucky blocks generate, how often each mod's structures appear (or not at
- * all), the next world's difficulty and seed, and the rainbow / nuke creepers (those apply right away).
+ * all), the next world's difficulty and seed, and how often Bubble's own mobs turn up (those apply right away).
  *
  * World generation settings can't change an existing world, so they're written as a data pack (bubble-next-datapack/
  * in the server folder) every time they change, and WorldArchiver puts that pack into the next world when a run ends.
@@ -74,6 +74,9 @@ public final class Pregame {
 	private static final double EVIL_WATCHER_SHARE = 1.0 / 7;
 	private static final double[] JOCKEY_PER_HOUR = {0, 1, 3, 8};
 	private static final double[] SWARM_PER_HOUR = {0, 1, 3, 8};
+	/** The TUFF Witch and Aura Man are bosses: rarer than the rest, and never two of the same one near you. */
+	private static final double[] TUFF_PER_HOUR = {0, 0.5, 1.5, 4};
+	private static final double[] AURA_PER_HOUR = {0, 0.5, 1.5, 4};
 
 	static final String STAGED = "bubble-next-datapack";
 	private static final String PACK = "bubble_pregame";
@@ -91,6 +94,8 @@ public final class Pregame {
 		int watchers = 1;
 		int jockeys = 1;
 		int swarm = 1;
+		int tuff = 1;
+		int aura = 1;
 		/** 1 = spin the start-of-run wheel in new worlds. */
 		int wheel = 1;
 		/** 1 = new worlds start with the ready-up lobby. */
@@ -193,6 +198,8 @@ public final class Pregame {
 		data.watchers = Math.max(0, Math.min(MOB_AMOUNTS.length - 1, data.watchers));
 		data.jockeys = Math.max(0, Math.min(MOB_AMOUNTS.length - 1, data.jockeys));
 		data.swarm = Math.max(0, Math.min(MOB_AMOUNTS.length - 1, data.swarm));
+		data.tuff = Math.max(0, Math.min(MOB_AMOUNTS.length - 1, data.tuff));
+		data.aura = Math.max(0, Math.min(MOB_AMOUNTS.length - 1, data.aura));
 		data.wheel = data.wheel == 0 ? 0 : 1;
 		data.lobby = data.lobby == 0 ? 0 : 1;
 		if (data.mode == null) {
@@ -223,7 +230,7 @@ public final class Pregame {
 	private static PregamePayloads.Settings settings(MinecraftServer s) {
 		return new PregamePayloads.Settings(data.lucky, data.rainbow, data.nuke, data.speed, data.difficulty + 1,
 				BubbleServer.config.nextSeed == null ? "" : BubbleServer.config.nextSeed, groups(s), data.gatling, data.wheel, data.lobby, data.watchers,
-				Math.max(0, Goals.modeIds().indexOf(gameMode())), Goals.modeNames(), data.jockeys, data.swarm);
+				Math.max(0, Goals.modeIds().indexOf(gameMode())), Goals.modeNames(), data.jockeys, data.swarm, data.tuff, data.aura);
 	}
 
 	static void sendState(ServerPlayer p) {
@@ -255,6 +262,8 @@ public final class Pregame {
 		data.watchers = s.watchers();
 		data.jockeys = Math.max(0, Math.min(MOB_AMOUNTS.length - 1, s.jockeys()));
 		data.swarm = Math.max(0, Math.min(MOB_AMOUNTS.length - 1, s.swarm()));
+		data.tuff = s.tuff();
+		data.aura = s.aura();
 		if (s.mode() >= 0 && s.mode() < Goals.modeIds().size()) {
 			data.mode = Goals.modeIds().get(s.mode());
 		}
@@ -295,6 +304,8 @@ public final class Pregame {
 				trySpawn(level, p, ModContent.EVIL_WATCHER.get(), WATCHER_PER_HOUR[data.watchers] * EVIL_WATCHER_SHARE, 1, 128);
 				trySpawn(level, p, ModContent.JOCKEY_JOCKEY.get(), JOCKEY_PER_HOUR[data.jockeys], 2, 64);
 				trySpawn(level, p, ModContent.SWARM_ZOMBIE.get(), SWARM_PER_HOUR[data.swarm], 2, 64);
+				trySpawn(level, p, ModContent.TUFF_WITCH.get(), TUFF_PER_HOUR[data.tuff], 1, 96);
+				trySpawn(level, p, ModContent.AURA_MAN.get(), AURA_PER_HOUR[data.aura], 1, 96);
 			}
 		}
 	}
@@ -319,8 +330,8 @@ public final class Pregame {
 						&& level.getBlockState(pos.above()).isAir() && level.getFluidState(pos).isEmpty()
 						&& level.getNearestPlayer(x + 0.5, y, z + 0.5, 16, false) == null
 						&& level.noCollision(type.getSpawnAABB(x + 0.5, y, z + 0.5))
-						&& ((type != ModContent.GATLING_SKELETON.get() && type != ModContent.WATCHER.get() && type != ModContent.EVIL_WATCHER.get()
-								&& type != ModContent.JOCKEY_JOCKEY.get() && type != ModContent.SWARM_ZOMBIE.get())
+						// the creepers turn up anywhere; everything else only where a monster could (in the dark)
+						&& (type == ModContent.RAINBOW_CREEPER.get() || type == ModContent.NUKE_CREEPER.get()
 								|| net.minecraft.world.entity.monster.Monster.isDarkEnoughToSpawn(level, pos, level.random))
 						&& ((type != ModContent.WATCHER.get() && type != ModContent.EVIL_WATCHER.get()) || level.getBlockState(pos.above(2)).isAir())) {
 					Mob mob = type.create(level);
@@ -330,11 +341,15 @@ public final class Pregame {
 					mob.moveTo(x + 0.5, y, z + 0.5, level.random.nextFloat() * 360, 0);
 					mob.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.NATURAL, null);
 					level.addFreshEntityWithPassengers(mob);
-					if (mob instanceof NukeCreeper nc) {
+					Component hint = mob instanceof NukeCreeper nc
+							? Component.literal(nc.isUnstable() ? "☢ Something nearby is ticking very, very fast..."
+									: "☢ You hear a deep, slow hiss somewhere nearby...").withStyle(nc.isUnstable() ? ChatFormatting.RED : ChatFormatting.DARK_GREEN)
+							: mob instanceof TuffWitch ? Component.literal("☠ You hear cackling somewhere nearby...").withStyle(ChatFormatting.DARK_PURPLE)
+							: mob instanceof AuraMan ? Component.literal("⚡ The air nearby starts to hum...").withStyle(ChatFormatting.GREEN) : null;
+					if (hint != null) {
 						for (ServerPlayer q : level.players()) {
 							if (q.distanceToSqr(mob) < 64 * 64) {
-								q.displayClientMessage(Component.literal(nc.isUnstable() ? "☢ Something nearby is ticking very, very fast..."
-										: "☢ You hear a deep, slow hiss somewhere nearby...").withStyle(nc.isUnstable() ? ChatFormatting.RED : ChatFormatting.DARK_GREEN), true);
+								q.displayClientMessage(hint, true);
 							}
 						}
 					}

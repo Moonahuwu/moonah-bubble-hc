@@ -206,6 +206,18 @@ public final class Payloads {
 		}
 	}
 
+	/** Server to client: how many Extra Lives the group has banked (the totems left of the hotbar). */
+	public record ExtraLives(int count) implements CustomPacketPayload {
+		public static final Type<ExtraLives> ID = id("extra_lives");
+		public static final StreamCodec<RegistryFriendlyByteBuf, ExtraLives> CODEC = StreamCodec.ofMember((s, buf) -> buf.writeVarInt(s.count),
+				buf -> new ExtraLives(buf.readVarInt()));
+
+		@Override
+		public Type<? extends CustomPacketPayload> type() {
+			return ID;
+		}
+	}
+
 	/** Server to client: the post-game ended without a restart (Another life), so close the summary. */
 	public record PostGameEnd() implements CustomPacketPayload {
 		public static final Type<PostGameEnd> ID = id("post_game_end");
@@ -546,6 +558,7 @@ public final class Payloads {
 		s2c.register(PostGame.ID, PostGame.CODEC);
 		s2c.register(PostStatus.ID, PostStatus.CODEC);
 		s2c.register(PostGameEnd.ID, PostGameEnd.CODEC);
+		s2c.register(ExtraLives.ID, ExtraLives.CODEC);
 		c2s.register(Update.ID, Update.CODEC);
 		c2s.register(Vote.ID, Vote.CODEC);
 		c2s.register(SaveSeed.ID, SaveSeed.CODEC);

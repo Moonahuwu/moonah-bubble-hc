@@ -1,0 +1,13 @@
+{
+  "values": {
+    "tacz:modern_kinetic_gun": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:mod_loaded",
+          "modid": "tacz"
+        }
+      ],
+      "value": "apotheosis:melee_weapon"
+    }
+  }
+}

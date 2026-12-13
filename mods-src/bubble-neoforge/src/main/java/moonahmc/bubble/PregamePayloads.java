@@ -19,7 +19,7 @@ public final class PregamePayloads {
 	}
 
 	/** The settings as the client edits them. */
-	public record Settings(int lucky, int rainbow, int nuke, int speed, int difficulty, String nextSeed, List<Group> groups, int gatling, int wheel, int lobby, int watchers, int mode, List<String> modes, int jockeys, int swarm) {
+	public record Settings(int lucky, int rainbow, int nuke, int speed, int difficulty, String nextSeed, List<Group> groups, int gatling, int wheel, int lobby, int watchers, int mode, List<String> modes, int jockeys, int swarm, int tuff, int aura) {
 		void write(RegistryFriendlyByteBuf buf) {
 			buf.writeVarInt(lucky);
 			buf.writeVarInt(rainbow);
@@ -43,6 +43,8 @@ public final class PregamePayloads {
 			modes.forEach(m -> buf.writeUtf(m, 64));
 			buf.writeVarInt(jockeys);
 			buf.writeVarInt(swarm);
+			buf.writeVarInt(tuff);
+			buf.writeVarInt(aura);
 		}
 
 		static Settings read(RegistryFriendlyByteBuf buf) {
@@ -63,7 +65,8 @@ public final class PregamePayloads {
 			int watchers = buf.readVarInt();
 			int mode = buf.readVarInt();
 			List<String> modes = readModes(buf);
-			return new Settings(lucky, rainbow, nuke, speed, difficulty, seed, groups, gatling, wheel, lobby, watchers, mode, modes, buf.readVarInt(), buf.readVarInt());
+			return new Settings(lucky, rainbow, nuke, speed, difficulty, seed, groups, gatling, wheel, lobby, watchers, mode, modes, buf.readVarInt(), buf.readVarInt(),
+					buf.readVarInt(), buf.readVarInt());
 		}
 	}
 

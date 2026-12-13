@@ -20,6 +20,10 @@ import java.util.List;
  * Case prizes that are gear (swords, bows, armour, tools...) can come out better, like a skin's wear in CS:
  * Enchanted (as if from an enchanting table), Apothic (an Apotheosis rarity with affixes), or Factory New (both, with
  * stronger enchantments and at least a rare rarity). Chances are in config/bubble-cases.json, "conditions".
+ * <p>
+ * Guns have a condition too ({@link #gun}): they can't be enchanted, so a gun is plain, Apothic, or Factory New (an epic
+ * or mythic rarity, the best there are). The better the gun, the more gem sockets it has and the harder its gems hit
+ * (see GunGems).
  */
 final class Condition {
 	static final String ENCHANTED = "Enchanted";
@@ -75,6 +79,11 @@ final class Condition {
 		if (out == null || out.isEmpty()) {
 			return d;
 		}
+		return new Gamble.Drop(labelled(out, label), null);
+	}
+
+	/** The condition goes on the end of the item's lore: that's how it's told apart later. */
+	private static ItemStack labelled(ItemStack out, String label) {
 		List<Component> lore = new ArrayList<>();
 		ItemLore old = out.get(DataComponents.LORE);
 		if (old != null) {
@@ -82,7 +91,27 @@ final class Condition {
 		}
 		lore.add(tag(label));
 		out.set(DataComponents.LORE, new ItemLore(lore));
-		return new Gamble.Drop(out, null);
+		return out;
+	}
+
+	/**
+	 * A gun as it comes out: usually as it is, sometimes Apothic (any rarity) or Factory New (epic or mythic). The same
+	 * chances as other gear. `force` (APOTHIC or FACTORY_NEW) picks one outright, for ops. Without Apotheosis a gun is
+	 * always plain.
+	 */
+	static ItemStack gun(ServerPlayer p, ItemStack gun, RandomSource r, String force) {
+		if (!net.neoforged.fml.ModList.get().isLoaded("apotheosis")) {
+			return gun;
+		}
+		double fn = chance("factoryNew", 0.03);
+		double ap = chance("apothic", 0.08);
+		double x = r.nextDouble();
+		String label = force != null ? force : x < fn ? FACTORY_NEW : x < fn + ap ? APOTHIC : null;
+		if (label == null) {
+			return gun;
+		}
+		ItemStack out = ApothRoll.affix(p, gun, label.equals(FACTORY_NEW) ? 3 : 0);
+		return out == null || out.isEmpty() ? gun : labelled(out, label);
 	}
 
 	private static ItemStack enchant(ServerPlayer p, ItemStack s, int level, RandomSource r) {
@@ -104,6 +133,10 @@ final class Condition {
 
 	static boolean isFactoryNew(ItemStack s) {
 		return FACTORY_NEW.equals(find(s));
+	}
+
+	static boolean isApothic(ItemStack s) {
+		return APOTHIC.equals(find(s));
 	}
 
 	private static String find(ItemStack s) {

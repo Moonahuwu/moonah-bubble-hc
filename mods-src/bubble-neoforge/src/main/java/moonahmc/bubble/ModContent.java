@@ -14,7 +14,7 @@ import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
-/** Bubble's own mobs: the rainbow creeper, the nuke creeper and the gatling skeleton, plus their spawn eggs. */
+/** Bubble's own mobs (creepers, the gatling skeleton, watchers, the TUFF Witch, Aura Man...), their spawn eggs, items and the Cursed effect. */
 public final class ModContent {
 	private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, Bubble.MOD_ID);
 	private static final DeferredRegister<Item> ITEMS = DeferredRegister.create(Registries.ITEM, Bubble.MOD_ID);
@@ -30,6 +30,13 @@ public final class ModContent {
 	/** The gatling skeleton's bow: hold right-click to spray arrows (dropped by gatling skeletons now and then). */
 	public static final DeferredHolder<Item, GatlingBowItem> GATLING_BOW = ITEMS.register("gatling_bow",
 			() -> new GatlingBowItem(new Item.Properties().durability(384).rarity(net.minecraft.world.item.Rarity.EPIC)));
+	/** One-use items (plain paper for now; found as loot, see OneUseLoot): an anvil on something's head, a cleanse, and a grudge. */
+	public static final DeferredHolder<Item, Knockdown.KnockdownItem> KNOCKDOWN = ITEMS.register("knockdown",
+			() -> new Knockdown.KnockdownItem(new Item.Properties().stacksTo(16).rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
+	public static final DeferredHolder<Item, DispelMagicItem> DISPEL_MAGIC = ITEMS.register("dispel_magic",
+			() -> new DispelMagicItem(new Item.Properties().stacksTo(16).rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
+	public static final DeferredHolder<Item, FuckMoonahItem> FUCK_MOONAH = ITEMS.register("fuck_moonah",
+			() -> new FuckMoonahItem(new Item.Properties().stacksTo(16).rarity(net.minecraft.world.item.Rarity.EPIC)));
 	private static final DeferredRegister<com.mojang.serialization.MapCodec<? extends net.neoforged.neoforge.common.loot.IGlobalLootModifier>> LOOT_MODIFIERS =
 			DeferredRegister.create(net.neoforged.neoforge.registries.NeoForgeRegistries.Keys.GLOBAL_LOOT_MODIFIER_SERIALIZERS, Bubble.MOD_ID);
 	static {
@@ -59,7 +66,28 @@ public final class ModContent {
 	public static final DeferredHolder<EntityType<?>, EntityType<Swarmling>> SWARMLING = ENTITIES.register("swarmling",
 			() -> EntityType.Builder.of(Swarmling::new, MobCategory.MONSTER).sized(0.6f, 1.95f).eyeHeight(1.74f).clientTrackingRange(6).build("bubble:swarmling"));
 
+	private static final DeferredRegister<net.minecraft.world.effect.MobEffect> EFFECTS = DeferredRegister.create(Registries.MOB_EFFECT, Bubble.MOD_ID);
+	/** Cursed: no attacking and no using items while it lasts (the TUFF Witch's giant potion). */
+	public static final DeferredHolder<net.minecraft.world.effect.MobEffect, Cursed.Effect> CURSED = EFFECTS.register("cursed", Cursed.Effect::new);
+
+	/** Stunned: can't move, and a mob does nothing at all (the Knockdown anvil). */
+	public static final DeferredHolder<net.minecraft.world.effect.MobEffect, Stunned.Effect> STUNNED = EFFECTS.register("stunned", Stunned.Effect::new);
+	/** The Knockdown item's anvil: worked out from its target on both sides, so the server never needs to send where it is. */
+	public static final DeferredHolder<EntityType<?>, EntityType<KnockdownAnvil>> KNOCKDOWN_ANVIL = ENTITIES.register("knockdown_anvil",
+			() -> EntityType.Builder.<KnockdownAnvil>of(KnockdownAnvil::new, MobCategory.MISC).sized(0.9f, 0.9f).clientTrackingRange(8)
+					.updateInterval(Integer.MAX_VALUE).noSave().build("bubble:knockdown_anvil"));
+
+	public static final DeferredHolder<EntityType<?>, EntityType<TuffWitch>> TUFF_WITCH = ENTITIES.register("tuff_witch",
+			() -> EntityType.Builder.of(TuffWitch::new, MobCategory.MONSTER).sized(0.6f, 1.95f).eyeHeight(1.62f).clientTrackingRange(8).build("bubble:tuff_witch"));
+	public static final DeferredHolder<EntityType<?>, EntityType<GiantPotion>> GIANT_POTION = ENTITIES.register("giant_potion",
+			() -> EntityType.Builder.<GiantPotion>of(GiantPotion::new, MobCategory.MISC).sized(0.75f, 0.75f).clientTrackingRange(6).updateInterval(10)
+					.build("bubble:giant_potion"));
+	public static final DeferredHolder<EntityType<?>, EntityType<AuraMan>> AURA_MAN = ENTITIES.register("aura_man",
+			() -> EntityType.Builder.of(AuraMan::new, MobCategory.MONSTER).sized(0.6f, 1.95f).eyeHeight(1.74f).clientTrackingRange(8).build("bubble:aura_man"));
+
 	static {
+		ITEMS.register("tuff_witch_spawn_egg", () -> new DeferredSpawnEggItem(TUFF_WITCH, 0x340000, 0xA9656A, new Item.Properties()));
+		ITEMS.register("aura_man_spawn_egg", () -> new DeferredSpawnEggItem(AURA_MAN, 0x00AFAF, 0x39FF6A, new Item.Properties()));
 		ITEMS.register("jockey_jockey_spawn_egg", () -> new DeferredSpawnEggItem(JOCKEY_JOCKEY, 0x342D27, 0x0C424E, new Item.Properties()));
 		ITEMS.register("swarm_zombie_spawn_egg", () -> new DeferredSpawnEggItem(SWARM_ZOMBIE, 0x00AFAF, 0x799C65, new Item.Properties()));
 		ITEMS.register("watcher_spawn_egg", () -> new DeferredSpawnEggItem(WATCHER, 0x161616, 0xFF2020, new Item.Properties()));
@@ -75,8 +103,13 @@ public final class ModContent {
 	static void register(IEventBus modBus) {
 		ENTITIES.register(modBus);
 		ITEMS.register(modBus);
+		EFFECTS.register(modBus);
 		LOOT_MODIFIERS.register(modBus);
 		modBus.addListener((EntityAttributeCreationEvent e) -> {
+			// a witch's and a zombie's own health: Resistance I is what makes them tough
+			e.put(TUFF_WITCH.get(), net.minecraft.world.entity.monster.Witch.createAttributes().build());
+			e.put(AURA_MAN.get(), net.minecraft.world.entity.monster.Zombie.createAttributes().add(Attributes.MOVEMENT_SPEED, AuraMan.SPEED)
+					.add(Attributes.FOLLOW_RANGE, AuraMan.FOLLOW_RANGE).build());
 			e.put(GATLING_SKELETON.get(), net.minecraft.world.entity.monster.AbstractSkeleton.createAttributes().build());
 			e.put(WATCHER.get(), net.minecraft.world.entity.monster.EnderMan.createAttributes().build());
 			e.put(EVIL_WATCHER.get(), net.minecraft.world.entity.monster.EnderMan.createAttributes().add(Attributes.MAX_HEALTH, 60).build());
@@ -92,6 +125,9 @@ public final class ModContent {
 			if (e.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
 				e.accept(WHEEL_SPIN.get());
 				e.accept(SHOP_KEY.get());
+				e.accept(KNOCKDOWN.get());
+				e.accept(DISPEL_MAGIC.get());
+				e.accept(FUCK_MOONAH.get());
 			}
 			if (e.getTabKey() == CreativeModeTabs.COMBAT) {
 				e.accept(GATLING_BOW.get());

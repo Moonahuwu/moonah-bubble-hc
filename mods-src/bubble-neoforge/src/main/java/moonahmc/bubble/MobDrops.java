@@ -63,6 +63,19 @@ final class MobDrops {
 				}""").getAsJsonObject();
 	}
 
+	/**
+	 * Bubble's own bosses, the TUFF Witch and Aura Man (the wheel's "Summon a boss" sends them): paid like bosses, to
+	 * everyone who helped, but less than Cataclysm's. Aura Man can run out of health by itself, and then there's no
+	 * killer to pay. Added to existing cases files once (Gamble.migrate "own_bosses_v1").
+	 */
+	static JsonObject ownBosses() {
+		return JsonParser.parseString("""
+				{
+				  "bubble:tuff_witch": {"matter": 80,  "eidolons": 1, "boss": true},
+				  "bubble:aura_man":   {"matter": 100, "eidolons": 1, "boss": true}
+				}""").getAsJsonObject();
+	}
+
 	/** The defaults, added to the cases file once (see Gamble.migrate). */
 	static JsonObject defaults() {
 		return JsonParser.parseString("""

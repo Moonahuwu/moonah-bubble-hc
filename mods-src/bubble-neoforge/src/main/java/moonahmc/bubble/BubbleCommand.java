@@ -122,7 +122,10 @@ final class BubbleCommand {
 						.executes(c -> giveGun(c, null))
 						.then(argument("gun", StringArgumentType.word())
 								.suggests((c, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(Guns.GUNS.stream().map(Guns.Gun::id), b))
-								.executes(c -> giveGun(c, StringArgumentType.getString(c, "gun")))))));
+								.executes(c -> giveGun(c, StringArgumentType.getString(c, "gun")))
+								// the gun's condition for sure (needs Apotheosis), not left to the usual chances
+								.then(literal("apothic").executes(c -> giveGun(c, StringArgumentType.getString(c, "gun"), Condition.APOTHIC)))
+								.then(literal("factory_new").executes(c -> giveGun(c, StringArgumentType.getString(c, "gun"), Condition.FACTORY_NEW)))))));
 		d.register(literal("bubble").then(literal("ammo").requires(src -> src.hasPermission(2))
 				.then(argument("players", EntityArgument.players())
 						.executes(c -> giveAmmo(c, 3))
@@ -376,6 +379,10 @@ final class BubbleCommand {
 	}
 
 	private static int giveGun(CommandContext<CommandSourceStack> c, String id) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+		return giveGun(c, id, null);
+	}
+
+	private static int giveGun(CommandContext<CommandSourceStack> c, String id, String condition) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
 		if (!Guns.available()) {
 			c.getSource().sendFailure(Component.literal("TACZ isn't installed."));
 			return 0;
@@ -387,7 +394,7 @@ final class BubbleCommand {
 			return 0;
 		}
 		for (ServerPlayer p : players) {
-			Guns.give(p, chosen.orElseGet(() -> Guns.random(p.getRandom())));
+			Guns.give(p, chosen.orElseGet(() -> Guns.random(p.getRandom())), condition);
 		}
 		c.getSource().sendSuccess(() -> Component.literal("Gave a gun to " + players.size() + " player(s)"), true);
 		return players.size();

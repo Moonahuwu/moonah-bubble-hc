@@ -77,6 +77,7 @@ import java.util.Set;
  *   {"type":"cases", "count":5}                                        that many random cases each
  *   {"type":"yeet", "speed":30}                                        launched as a ragdoll (use "who":"random" for one player)
  *   {"type":"ragdoll", "seconds":10}                                   tossed about as ragdolls (Sable Ragdolls; off the wheel without it)
+ *   {"type":"extra_life", "count":1}                                   the group banks an Extra Life (see BubbleServer.addExtraLives)
  *   summon also takes "count", "radius", "leave_after" (seconds, then it vanishes) and "spawn_type" ("triggered")
  */
 public final class Wheel {
@@ -180,7 +181,7 @@ public final class Wheel {
 			}
 			long now = p.server.getTickCount();
 			fxUntil.forEach((kind, until) -> {
-				if (until > now) {
+				if (until > now && !WheelStatus.dispelled(kind, p.getUUID())) {
 					sendFx(p, kind, (int) (until - now));
 				}
 			});
@@ -357,6 +358,30 @@ public final class Wheel {
 		return done.size();
 	}
 
+	/**
+	 * Dispel Magic: takes what the wheel has put on this one player off again (everyone else keeps theirs). That's its
+	 * potion effects, the client effects (upside down, ice) and every timed status that can be taken off one player.
+	 * Returns what went, for the message.
+	 */
+	static List<String> dispel(ServerPlayer p) {
+		List<String> gone = new ArrayList<>();
+		int removed = 0;
+		for (String id : givenEffects) {
+			var effect = BuiltInRegistries.MOB_EFFECT.getHolder(ResourceLocation.parse(id));
+			if (effect.isPresent() && p.removeEffect(effect.get())) {
+				removed++;
+			}
+		}
+		if (removed > 0) {
+			gone.add(removed == 1 ? "1 wheel effect" : removed + " wheel effects");
+		}
+		gone.addAll(WheelStatus.dispel(p));
+		// always sent: one aimed at a single player isn't tracked anywhere, and switching off what isn't on does nothing
+		sendFx(p, "upside_down", 0);
+		sendFx(p, "ice", 0);
+		return gone;
+	}
+
 	// ------------------------------------------------------------------ admin editor (Bubble menu > Admin > Wheel)
 
 	/** For the admin screen: both wheels' slices as JSON. */
@@ -410,7 +435,7 @@ public final class Wheel {
 						+ " seconds; hard landings hurt. Needs Sable Ragdolls (left off the wheel without it).");
 			}
 			if (type.equals("boss")) {
-				w.add("A Cataclysm boss turns up near one random player after a " + (a.has("warning") ? a.get("warning").getAsInt() : 10)
+				w.add("A boss turns up near one random player after a " + (a.has("warning") ? a.get("warning").getAsInt() : 10)
 						+ " second warning. Early in a run this can end it.");
 			}
 			if (!onMid && type.equals("status")) {
@@ -709,6 +734,7 @@ public final class Wheel {
 							.forEach(p -> Ragdolls.yeet(p, a.has("speed") ? a.get("speed").getAsDouble() : 30));
 					case "ragdoll" -> who.stream().filter(BubbleServer::counts)
 							.forEach(p -> Ragdolls.toss(p, (a.has("seconds") ? a.get("seconds").getAsInt() : 10) * 20));
+					case "extra_life" -> BubbleServer.addExtraLives(a.has("count") ? a.get("count").getAsInt() : 1);
 					default -> Bubble.LOG.warn("Wheel: unknown action type '{}' in slice '{}'", type, slice.name());
 				}
 			} catch (Exception ex) {
@@ -1048,11 +1074,13 @@ public final class Wheel {
 			JsonObject root;
 			if (Files.exists(file())) {
 				root = JsonParser.parseString(Files.readString(file())).getAsJsonObject();
-				if (addNewDefaults(root)) {
+				if (addNewDefaults(root) | migrate(root)) {
 					Files.writeString(file(), GSON.toJson(root));
 				}
 			} else {
 				root = defaults();
+				addNewDefaults(root); // writes down which defaults this file has seen, so none is added twice later
+				migrate(root);
 				Files.createDirectories(file().getParent());
 				Files.writeString(file(), GSON.toJson(root));
 			}
@@ -1086,8 +1114,13 @@ public final class Wheel {
 		if (root.has("defaultsSeen")) {
 			seen = root.getAsJsonArray("defaultsSeen");
 		} else {
+			// A file from before this list existed: what's in it now is what it has seen. (Mid-run slices used to be
+			// left out here, so a brand-new file got every one of them a second time on the next start.)
 			seen = new JsonArray();
 			root.getAsJsonArray("slices").forEach(s -> seen.add(s.getAsJsonObject().get("name").getAsString()));
+			if (root.has("midrun")) {
+				root.getAsJsonArray("midrun").forEach(s -> seen.add("mid:" + s.getAsJsonObject().get("name").getAsString()));
+			}
 			root.add("defaultsSeen", seen);
 		}
 		boolean changed = !root.has("defaultsSeenSaved");
@@ -1107,6 +1140,60 @@ public final class Wheel {
 					changed = true;
 				}
 			}
+		}
+		return changed;
+	}
+
+	/** One-off changes to a wheel file (each runs once, also on a fresh file; markers in "migrations"). */
+	private static boolean migrate(JsonObject root) {
+		JsonArray done = root.has("migrations") ? root.getAsJsonArray("migrations") : new JsonArray();
+		root.add("migrations", done);
+		boolean changed = false;
+		// 1.41.0: the TUFF Witch and Aura Man join every boss pool ("Summon a boss"); taken out afterwards, they stay out
+		if (!done.contains(new com.google.gson.JsonPrimitive("own_bosses_v1"))) {
+			done.add("own_bosses_v1");
+			for (String list : new String[] {"slices", "midrun"}) {
+				if (!root.has(list)) {
+					continue;
+				}
+				for (JsonElement slice : root.getAsJsonArray(list)) {
+					JsonObject so = slice.getAsJsonObject();
+					if (!so.has("actions")) {
+						continue;
+					}
+					for (JsonElement action : so.getAsJsonArray("actions")) {
+						JsonObject ao = action.getAsJsonObject();
+						if (ao.has("type") && ao.get("type").getAsString().equals("boss") && ao.has("bosses")) {
+							JsonArray pool = ao.getAsJsonArray("bosses");
+							for (String id : Bosses.OWN) {
+								if (!pool.contains(new com.google.gson.JsonPrimitive(id))) {
+									pool.add(id);
+									Bubble.LOG.info("Wheel: added {} to the bosses of '{}'", id, so.get("name").getAsString());
+								}
+							}
+						}
+					}
+				}
+			}
+			changed = true;
+		}
+		// 1.41.0: a wheel file that was made new used to get every mid-run slice twice on its second start. Take the
+		// second copy out again, but only where it's still exactly the same as the first (one you've changed is yours).
+		if (!done.contains(new com.google.gson.JsonPrimitive("mid_doubles_v1"))) {
+			done.add("mid_doubles_v1");
+			if (root.has("midrun")) {
+				JsonArray mid = root.getAsJsonArray("midrun");
+				JsonArray kept = new JsonArray();
+				for (JsonElement slice : mid) {
+					if (kept.contains(slice)) {
+						Bubble.LOG.info("Wheel: took out a second copy of the mid-run slice '{}'", slice.getAsJsonObject().get("name").getAsString());
+					} else {
+						kept.add(slice);
+					}
+				}
+				root.add("midrun", kept);
+			}
+			changed = true;
 		}
 		return changed;
 	}
@@ -1202,7 +1289,7 @@ public final class Wheel {
 				    {"name": "Tiny or giant", "color": "#66BB6A", "actions": [{"type": "status", "kind": "size", "seconds": 180}]},
 				    {"name": "Random teleport", "color": "#4DD0E1", "actions": [{"type": "teleport", "radius": 50}]},
 				    {"name": "Summon a boss", "color": "#6A1B9A", "actions": [{"type": "boss", "warning": 10, "distance": 20,
-				      "bosses": ["cataclysm:ender_guardian", "cataclysm:netherite_monstrosity", "cataclysm:ignis", "cataclysm:maledictus", "cataclysm:ancient_remnant", "cataclysm:the_harbinger{Is_Act:1b}"]}]},
+				      "bosses": ["cataclysm:ender_guardian", "cataclysm:netherite_monstrosity", "cataclysm:ignis", "cataclysm:maledictus", "cataclysm:ancient_remnant", "cataclysm:the_harbinger{Is_Act:1b}", "bubble:tuff_witch", "bubble:aura_man"]}]},
 				    {"name": "Chickens everywhere", "color": "#FFF3C4", "actions": [
 				      {"type": "summon", "entity": "minecraft:chicken", "count": 30, "radius": 14, "leave_after": 120}]},
 				    {"name": "Case party", "color": "#FFB74D", "actions": [{"type": "cases", "count": 5}]},
@@ -1210,7 +1297,9 @@ public final class Wheel {
 				    {"name": "Ragdoll everyone", "color": "#90A4AE", "actions": [{"type": "ragdoll", "seconds": 10}]},
 				    {"name": "Fragile mode", "color": "#ECEFF1", "actions": [{"type": "status", "kind": "fragile", "seconds": 180}]},
 				    {"name": "Yeet", "color": "#FF8A65", "actions": [{"type": "yeet", "who": "random", "speed": 30}]},
-				    {"name": "Ragdoll roulette", "color": "#A1887F", "actions": [{"type": "status", "kind": "ragdoll_roulette", "seconds": 120}]}
+				    {"name": "Ragdoll roulette", "color": "#A1887F", "actions": [{"type": "status", "kind": "ragdoll_roulette", "seconds": 120}]},
+				    {"name": "Extra Life", "color": "#E8D44D", "actions": [{"type": "extra_life", "count": 1}]},
+				    {"name": "MORE MORE MORE", "color": "#FF4FD8", "actions": [{"type": "give", "item": "bubble:wheel_spin", "count": 1}]}
 				  ]
 				}""").getAsJsonObject();
 	}

@@ -40,6 +40,7 @@ import java.util.UUID;
  * Big bosses (Cataclysm's Ignis, The Harbinger, The Leviathan...): everyone who helped gets the reward, not just
  * whoever landed the last hit. A boss is a "mobDrops" entry with "boss": true (config/bubble-cases.json); each helper
  * gets its Strange Matter and Eidolons, a Boss Case (1 in 4 also a Wheel Spin) and a boss kill in the hall of fame.
+ * Bubble's own bosses, and only those, also give a one-use item now and then ({@link OneUseLoot}).
  * Helpers are the players who hurt it, plus anyone fighting near it when it died. The server hears who won, and the
  * group gets a short replay of the last hit (the boss cam, client/DownCam).
  * <p>
@@ -237,6 +238,11 @@ final class Bosses {
 		double matter = m.has("matter") ? m.get("matter").getAsDouble() : 0;
 		long eidolons = m.has("eidolons") ? m.get("eidolons").getAsLong() : 0;
 		boolean bossCase = Gamble.exists("boss");
+		// a one-use item now and then, from Bubble's own bosses only (never Cataclysm's): the boss's own "oneUse"
+		// chance, or "bubbleBossOneUse" in the file's extras
+		boolean own = OWN.contains(BuiltInRegistries.ENTITY_TYPE.getKey(boss.getType()).toString());
+		double oneUse = !own ? 0 : m.has("oneUse") ? m.get("oneUse").getAsDouble() : Gamble.extra("bubbleBossOneUse", OneUseLoot.BUBBLE_BOSS);
+		List<Component> lucky = new ArrayList<>();
 		Component name = boss.getType().getDescription();
 		for (ServerPlayer p : helpers) {
 			if (matter > 0) {
@@ -246,6 +252,13 @@ final class Bosses {
 			loot.add(bossCase ? CaseItem.of("boss", 1) : randomCase(p));
 			if (p.getRandom().nextInt(4) == 0) {
 				loot.add(new ItemStack(ModContent.WHEEL_SPIN.get()));
+			}
+			ItemStack rare = p.getRandom().nextDouble() < oneUse ? OneUseLoot.random(p.getRandom()) : ItemStack.EMPTY;
+			if (!rare.isEmpty()) {
+				loot.add(rare);
+				lucky.add(Component.literal("🎁 ").withStyle(ChatFormatting.GOLD).append(p.getDisplayName())
+						.append(Component.literal(" got ").withStyle(ChatFormatting.GRAY)).append(rare.getHoverName())
+						.append(Component.literal(" from ").withStyle(ChatFormatting.GRAY)).append(name.copy().withStyle(ChatFormatting.WHITE)));
 			}
 			for (ItemStack st : loot) {
 				if (st.isEmpty()) {
@@ -282,6 +295,9 @@ final class Bosses {
 			line.append(Component.literal(" in " + BubbleServer.formatDuration((int) Math.max(20, now() - f.started))).withStyle(ChatFormatting.GRAY));
 		}
 		s.getPlayerList().broadcastSystemMessage(line, false);
+		for (Component got : lucky) {
+			s.getPlayerList().broadcastSystemMessage(got, false);
+		}
 		RunLog.add(RunLog.EVENT, name.getString() + " was defeated");
 		ShopWindows.bossDown(helpers, name.getString());
 		for (ServerPlayer p : helpers) {
@@ -380,7 +396,7 @@ final class Bosses {
 			}
 		}
 		if (pool.isEmpty()) {
-			pool.add("minecraft:warden"); // no Cataclysm: the Warden will do
+			pool.add("minecraft:warden"); // an emptied pool: the Warden will do
 		}
 		ServerPlayer target = playing.get(playing.get(0).getRandom().nextInt(playing.size()));
 		String pick = pool.get(target.getRandom().nextInt(pool.size()));
@@ -477,13 +493,17 @@ final class Bosses {
 		return null;
 	}
 
-	/** The default bosses for the wheel slice (the ones that work away from their arenas). */
+	/** Bubble's own bosses: in the wheel's pool, and paid like bosses (MobDrops.ownBosses). */
+	static final List<String> OWN = List.of("bubble:tuff_witch", "bubble:aura_man");
+
+	/** The default bosses for the wheel slice (the ones that work away from their arenas, and Bubble's own). */
 	static JsonArray wheelPool() {
 		JsonArray a = new JsonArray();
 		for (String s : new String[] {"cataclysm:ender_guardian", "cataclysm:netherite_monstrosity", "cataclysm:ignis",
 				"cataclysm:maledictus", "cataclysm:ancient_remnant", "cataclysm:the_harbinger{Is_Act:1b}"}) {
 			a.add(s);
 		}
+		OWN.forEach(a::add);
 		return a;
 	}
 

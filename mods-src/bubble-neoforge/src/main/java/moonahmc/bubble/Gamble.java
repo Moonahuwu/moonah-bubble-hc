@@ -1269,6 +1269,24 @@ public final class Gamble {
 			}
 			changed = true;
 		}
+		// 1.41.0: the TUFF Witch and Aura Man pay like bosses (everyone who helped)
+		if (!done.contains(new com.google.gson.JsonPrimitive("own_bosses_v1"))) {
+			done.add("own_bosses_v1");
+			if (root.has("mobDrops") && root.get("mobDrops").isJsonObject()) {
+				JsonObject md = root.getAsJsonObject("mobDrops");
+				if (!md.has("mobs")) {
+					md.add("mobs", new JsonObject());
+				}
+				JsonObject mobs = md.getAsJsonObject("mobs");
+				for (Map.Entry<String, JsonElement> me : MobDrops.ownBosses().entrySet()) {
+					if (!mobs.has(me.getKey())) {
+						mobs.add(me.getKey(), me.getValue());
+					}
+				}
+			}
+			Bubble.LOG.info("Cases: added the TUFF Witch and Aura Man to the mob drops");
+			changed = true;
+		}
 		return changed;
 	}
 

@@ -35,6 +35,8 @@ public final class BubbleConfig {
 	public int run = 1;
 	/** Extra lives used in this run ("Another life" votes). */
 	public int livesUsed = 0;
+	/** Extra Lives the group has banked this run (the wheel's "Extra Life" slice); one is spent by "Another life". */
+	public int extraLives = 0;
 	/** Going down instead of dying: a teammate standing next to you gets you back up (see Revive). */
 	public boolean reviveEnabled = true;
 	/** Seconds you have while you're down before you bleed out. */
@@ -90,6 +92,7 @@ public final class BubbleConfig {
 		radius = Math.max(MIN_RADIUS, Math.min(MAX_RADIUS, radius));
 		run = Math.max(1, run);
 		livesUsed = Math.max(0, livesUsed);
+		extraLives = Math.max(0, Math.min(99, extraLives));
 		if (reviveSeconds <= 0) {
 			reviveSeconds = 30; // a config from before revive existed
 		}

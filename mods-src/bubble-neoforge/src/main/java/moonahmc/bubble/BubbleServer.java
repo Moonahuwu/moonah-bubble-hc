@@ -1352,6 +1352,7 @@ public final class BubbleServer {
 		}
 		config.run++;
 		config.livesUsed = 0;
+		config.extraLives = 0;
 		String seed = retry ? currentSeed : config.nextSeed;
 		if (!retry) {
 			config.nextSeed = "";
@@ -1405,10 +1406,34 @@ public final class BubbleServer {
 		}
 	}
 
+	/**
+	 * The wheel's "Extra Life": the group banks `n` more (a totem each, left of everyone's hotbar). "Another life" was
+	 * always there for the taking at the end of a run; with one of these banked it spends it, and says it was fair.
+	 */
+	static void addExtraLives(int n) {
+		if (server == null || n <= 0) {
+			return;
+		}
+		config.extraLives = Math.min(99, config.extraLives + n);
+		config.save(configPath);
+		server.getPlayerList().broadcastSystemMessage(Component.literal("❤ Extra Life! ").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)
+				.append(Component.literal("The group has " + config.extraLives + " banked. When the run would end, Another life spends one, fair and square.")
+						.withStyle(s -> s.withBold(false).withColor(ChatFormatting.GRAY))), false);
+		for (ServerPlayer q : players()) {
+			q.playNotifySound(SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 0.5f, 1.4f);
+		}
+		broadcastState();
+	}
+
 	/** Everyone goes back to how they were (the dead to a safe spot from just before), with full health. */
 	private static void anotherLife() {
 		phase = Phase.PLAYING;
 		config.livesUsed++;
+		// an Extra Life from the wheel pays for this one
+		boolean fair = config.extraLives > 0;
+		if (fair) {
+			config.extraLives--;
+		}
 		config.save(configPath);
 		votes.clear();
 		postGame = null;
@@ -1459,7 +1484,10 @@ public final class BubbleServer {
 		restorePoints.clear();
 		deathCaptures.clear();
 		server.getPlayerList().broadcastSystemMessage(Component.literal("❤ Another life! Everyone is back where they were. Lives used this run: "
-				+ config.livesUsed).withStyle(ChatFormatting.LIGHT_PURPLE), false);
+				+ config.livesUsed + (fair ? " (But it's fair this time)" : "")).withStyle(ChatFormatting.LIGHT_PURPLE), false);
+		if (fair) {
+			RunLog.add(RunLog.WHEEL, "An Extra Life was spent on another life (" + config.extraLives + " left)");
+		}
 		broadcastState();
 	}
 
@@ -1586,6 +1614,9 @@ public final class BubbleServer {
 		if (ServerPlayNetworking.canSend(p, Payloads.State.ID)) {
 			ServerPlayNetworking.send(p, new Payloads.State(config.bubbleEnabled, config.pushMode, config.soulLink,
 					config.hardcoreReset, config.vertical, config.radius, p.hasPermissions(2), count, config.run, config.wrapMode));
+		}
+		if (ServerPlayNetworking.canSend(p, Payloads.ExtraLives.ID)) {
+			ServerPlayNetworking.send(p, new Payloads.ExtraLives(config.extraLives));
 		}
 	}
 

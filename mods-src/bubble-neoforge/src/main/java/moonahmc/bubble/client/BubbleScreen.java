@@ -140,6 +140,8 @@ public final class BubbleScreen extends ScaledScreen {
 	private int pWatchers;
 	private int pJockeys;
 	private int pSwarm;
+	private int pTuff;
+	private int pAura;
 	private int pMode;
 	private List<String> pModes = List.of();
 	private String pSeed = "";
@@ -395,7 +397,7 @@ public final class BubbleScreen extends ScaledScreen {
 	private void endClip(GuiGraphics ctx) {
 		ctx.disableScissor();
 		if (tab == 1) {
-			String note = canEditPregame() ? "World settings apply when the next world is made. Creepers change now."
+			String note = canEditPregame() ? "World settings apply when the next world is made. Mobs change now."
 					: "Only operators can change these settings.";
 			ctx.drawString(font, Component.literal(note), left + 22, top + H - 24, MUTED, false);
 		} else if (tab == 2) {
@@ -434,7 +436,9 @@ public final class BubbleScreen extends ScaledScreen {
 			"Whether the next world starts with the ready-up lobby (everyone presses Ready, nobody can get hurt).",
 			"How hard the next world is.",
 			"Type a seed for the next world, or leave it empty for a random one.",
-			"What you have to do to win the next run (objectives and stages)."};
+			"What you have to do to win the next run (objectives and stages).",
+			"How often the TUFF Witch turns up by herself: Harming, Nausea, Poison and Wither potions, and a giant one that curses you. Changes straight away.",
+			"How often Aura Man turns up by himself: a zombie in a ring that hurts, who zaps you and comes back once. Changes straight away."};
 
 	@Override
 	protected void renderScaled(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
@@ -651,6 +655,8 @@ public final class BubbleScreen extends ScaledScreen {
 		pWatchers = s.watchers();
 		pJockeys = s.jockeys();
 		pSwarm = s.swarm();
+		pTuff = s.tuff();
+		pAura = s.aura();
 		pMode = s.mode();
 		pModes = s.modes();
 		pSeed = s.nextSeed();
@@ -679,7 +685,7 @@ public final class BubbleScreen extends ScaledScreen {
 
 	private void sendPregame() {
 		if (canEditPregame()) {
-			ClientPlayNetworking.send(new PregamePayloads.Update(new PregamePayloads.Settings(pLucky, pRainbow, pNuke, pSpeed, pDifficulty, pSeed, pGroups, pGatling, pWheel, pLobby, pWatchers, pMode, pModes, pJockeys, pSwarm)));
+			ClientPlayNetworking.send(new PregamePayloads.Update(new PregamePayloads.Settings(pLucky, pRainbow, pNuke, pSpeed, pDifficulty, pSeed, pGroups, pGatling, pWheel, pLobby, pWatchers, pMode, pModes, pJockeys, pSwarm, pTuff, pAura)));
 		}
 	}
 
@@ -687,9 +693,9 @@ public final class BubbleScreen extends ScaledScreen {
 	 * The Next run rows in the order they're shown: what applies now (the mobs) under one heading, what waits for the
 	 * next world under another. Numbers are the rows' own indices (the order the widgets were always made in).
 	 */
-	private static final int[] PRE_ORDER = {1, 2, 3, 4, 5, 6, 7, 0, 12, 10, 11, 8, 9};
+	private static final int[] PRE_ORDER = {1, 2, 3, 4, 5, 6, 7, 13, 14, 0, 12, 10, 11, 8, 9};
 	/** How many rows come before the "Next world" heading. */
-	private static final int PRE_NOW = 7;
+	private static final int PRE_NOW = 9;
 	private static final int PRE_HEAD = 16;
 
 	private int preY(int i) {
@@ -740,6 +746,8 @@ public final class BubbleScreen extends ScaledScreen {
 		addPregame(new Choice(cx, preY(5) + 3, 124, 16, Pregame.MOB_AMOUNTS, () -> pWatchers, v -> pWatchers = v), edit);
 		addPregame(new Choice(cx, preY(6) + 3, 124, 16, Pregame.MOB_AMOUNTS, () -> pJockeys, v -> pJockeys = v), edit);
 		addPregame(new Choice(cx, preY(7) + 3, 124, 16, Pregame.MOB_AMOUNTS, () -> pSwarm, v -> pSwarm = v), edit);
+		addPregame(new Choice(cx, preY(13) + 3, 124, 16, Pregame.MOB_AMOUNTS, () -> pTuff, v -> pTuff = v), edit);
+		addPregame(new Choice(cx, preY(14) + 3, 124, 16, Pregame.MOB_AMOUNTS, () -> pAura, v -> pAura = v), edit);
 		addPregame(new Choice(cx, preY(8) + 3, 124, 16, Pregame.ON_OFF, () -> pWheel, v -> pWheel = v), edit);
 		addPregame(new Choice(cx, preY(9) + 3, 124, 16, Pregame.ON_OFF, () -> pLobby, v -> pLobby = v), edit);
 		addPregame(new Choice(cx, preY(10) + 3, 124, 16, Pregame.DIFFICULTIES, () -> pDifficulty, v -> pDifficulty = v), edit);
@@ -792,7 +800,7 @@ public final class BubbleScreen extends ScaledScreen {
 	private void renderPregame(GuiGraphics ctx, int mouseX, int mouseY) {
 		String[] rows = {"Lucky blocks in the world", "Rainbow creepers", "Rainbow creeper speed", "Nuke creepers", "Gatling skeletons",
 				"Watchers (don't look!)", "Jockey Jockeys (every debuff)", "Swarm zombies (100 tiny ones)", "Start-of-run wheel",
-				"Ready-up lobby", "Difficulty", "Seed", "Game mode"};
+				"Ready-up lobby", "Difficulty", "Seed", "Game mode", "The TUFF Witch (boss)", "Aura Man (boss)"};
 		ctx.drawString(font, Component.literal("APPLIES NOW"), left + 16, preY(PRE_ORDER[0]) - 12, MUTED, false);
 		String later = "NEXT WORLD";
 		ctx.drawString(font, Component.literal(later), left + 16, preY(PRE_ORDER[PRE_NOW]) - 12, MUTED, false);

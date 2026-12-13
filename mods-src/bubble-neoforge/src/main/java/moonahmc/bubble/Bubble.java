@@ -29,6 +29,8 @@ public final class Bubble {
 		WheelAdmin.init(); // Admin tab: wheel slices and events
 		RunLog.init(); // the post-game "What happened" list
 		Revive.init(); // going down instead of dying, teammates revive you
+		Cursed.init(); // the TUFF Witch's curse: no attacking, no using items
+		Knockdown.init(); // the Knockdown item: things it has knocked out of the air, on their way down
 		CurrencyAdmin.init(); // ops: give/take/set Strange Matter and Eidolons
 		Gamble.init(); // case opening (shop Gamble tab)
 		Lobby.init(); // ready-up lobby at the start of a run

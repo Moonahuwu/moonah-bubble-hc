@@ -121,6 +121,9 @@ public final class ClientState {
 	static moonahmc.bubble.Eidolons.State eidolons;
 	/** The betting book (ready screen). */
 	static moonahmc.bubble.Eidolons.Bets bets;
+	/** Extra Lives the group has banked (totems left of the hotbar), and when the last one was won (for its pop). */
+	static int extraLives;
+	static long extraLifeAt;
 
 	static void reset() {
 		pregame = null;
@@ -131,6 +134,7 @@ public final class ClientState {
 		caseList = null;
 		eidolons = null;
 		bets = null;
+		extraLives = 0;
 		available = false;
 		fieldActive = false;
 		postGame = null;
