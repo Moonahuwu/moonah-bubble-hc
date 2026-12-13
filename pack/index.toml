@@ -85,8 +85,8 @@ hash = "68d6016fa3707c434b3aca5db041c7518c70feb53d0183faa2502cc6efd4c827"
 metafile = true
 
 [[files]]
-file = "mods/bubble-neoforge-1.40.2.jar"
-hash = "9f5d4dc4d62c13e4c52b169c5009ce780910049ad7ea27d66c6e0406b7f865cb"
+file = "mods/bubble-neoforge-1.41.0.jar"
+hash = "1c8aafa3559c4e6043132fe6fc62da6a91a11362a11b0f4f509db4c2ada2802a"
 
 [[files]]
 file = "mods/cataclysm-dimension.pw.toml"
@@ -141,11 +141,6 @@ metafile = true
 [[files]]
 file = "mods/dark-utilities.pw.toml"
 hash = "654c9f414bbfc234b174ed91976f630e6b3026a0484a277f0fe319ab15612417"
-metafile = true
-
-[[files]]
-file = "mods/distanthorizons.pw.toml"
-hash = "0c20fea3407ed0db85b4b171f1820a24987f2659946fadd30bae044205041b09"
 metafile = true
 
 [[files]]
