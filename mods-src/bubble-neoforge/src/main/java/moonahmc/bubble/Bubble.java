@@ -41,6 +41,9 @@ public final class Bubble {
 		Goals.init(); // game modes, stages and the goals HUD
 		Guns.init(); // TACZ guns on rare mobs
 		MobDrops.init(); // cases, spins and Strange Matter from mobs
+		if (net.neoforged.fml.ModList.get().isLoaded("sable_player_ragdoll")) {
+			MobRagdollFilter.init(); // swarmlings never ragdoll (too many at once)
+		}
 		RagdollTuning.init(); // how fragile ragdolls are, live from Admin > Ragdolls
 		Director.init(); // random events come in the lulls
 		AdminStatus.init(); // the Admin tab's status card

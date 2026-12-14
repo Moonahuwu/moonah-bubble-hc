@@ -126,6 +126,7 @@ under it and a green bar while someone revives you. You see "YOU'RE DOWN" with r
   ragdoll key. Saved as `ragdolls` in `config/bubble.json` and put into Ragdoll Reactions / Sable Ragdolls at startup
   (their own toml files are just the starting point). `/bubble ragdolls [sturdy|normal|fragile|glass]` shows what the
   mods are using, or sets a preset. Bubble also turns off Sable Ragdolls' debug logging, which floods the server log.
+  Swarmlings (the swarm zombie's minis) never ragdoll (1.44.1): they come in dozens, and that many ragdolls lags.
 - **Fragile mode (wheel, 1.37.0):** a mid-run slice that switches everyone to Glass for 3 minutes (countdown bar), then
   puts the settings back. Only on the wheel with the ragdoll mods installed.
 - **Bullet cam (1.32.0):** if what got you was shot from 10+ blocks away (a skeleton's arrow, a sniper's bullet, a
