@@ -85,8 +85,8 @@ hash = "68d6016fa3707c434b3aca5db041c7518c70feb53d0183faa2502cc6efd4c827"
 metafile = true
 
 [[files]]
-file = "mods/bubble-neoforge-1.44.1.jar"
-hash = "89d334d523d2cea062248e3c3a8ec77c8e92ace0d44249adc226a4d99e45ea80"
+file = "mods/bubble-neoforge-1.46.0.jar"
+hash = "91dd6f3d4f017a114b90afbc21061a98acfb1a1e7204cef23a517908efaf8fcf"
 
 [[files]]
 file = "mods/cataclysm-dimension.pw.toml"
