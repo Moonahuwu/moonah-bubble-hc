@@ -735,6 +735,9 @@ public final class Wheel {
 					case "ragdoll" -> who.stream().filter(BubbleServer::counts)
 							.forEach(p -> Ragdolls.toss(p, (a.has("seconds") ? a.get("seconds").getAsInt() : 10) * 20));
 					case "extra_life" -> BubbleServer.addExtraLives(a.has("count") ? a.get("count").getAsInt() : 1);
+					case "house_money" -> Casino.freeAll(a.has("amount") ? a.get("amount").getAsDouble() : Casino.num("houseMoney"), "House Money");
+					case "jackpot_boost" -> Table.boostJackpot(a.has("amount") ? a.get("amount").getAsDouble() : Casino.num("jackpotBoost"));
+					case "ante" -> Table.ante();
 					default -> Bubble.LOG.warn("Wheel: unknown action type '{}' in slice '{}'", type, slice.name());
 				}
 			} catch (Exception ex) {
@@ -1301,7 +1304,10 @@ public final class Wheel {
 				    {"name": "Extra Life", "color": "#E8D44D", "actions": [{"type": "extra_life", "count": 1}]},
 				    {"name": "MORE MORE MORE", "color": "#FF4FD8", "actions": [{"type": "give", "item": "bubble:wheel_spin", "count": 1}]},
 				    {"name": "Hot Table", "color": "#FF7043", "actions": [{"type": "status", "kind": "hot_table", "seconds": 180}]},
-				    {"name": "Bad Beat", "color": "#4E342E", "actions": [{"type": "status", "kind": "bad_beat", "seconds": 180}]}
+				    {"name": "Bad Beat", "color": "#4E342E", "actions": [{"type": "status", "kind": "bad_beat", "seconds": 180}]},
+				    {"name": "House Money", "color": "#43A047", "actions": [{"type": "house_money"}]},
+				    {"name": "Jackpot Boost", "color": "#F9A825", "actions": [{"type": "jackpot_boost"}]},
+				    {"name": "Mandatory Ante", "color": "#B71C1C", "actions": [{"type": "ante"}]}
 				  ]
 				}""").getAsJsonObject();
 	}

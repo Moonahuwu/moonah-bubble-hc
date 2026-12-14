@@ -100,7 +100,7 @@ final class Director {
 			}
 			intense = 0;
 		}
-		if (Wheel.active()) {
+		if (Wheel.active() || WheelStatus.isOn("house_round")) {
 			return;
 		}
 		if (giftIn >= 0 && --giftIn <= 0) {

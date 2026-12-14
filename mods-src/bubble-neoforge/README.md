@@ -300,6 +300,41 @@ way through the run).
     you lose at the table brings a zombie right next to you (at most one a second; Dispel Magic gets you out of it).
   - **Roulette Roulette** (random event, `/bubble table roulette` to fire it by hand): a 15-slot roulette spins on
     everyone's screen. Red brings a zombie siege, black a supply drop, green the jackpot for everyone.
+- **The casino (1.46.0)**, everything around the live table. All of it is set in **Bubble menu > Admin > Casino**
+  (config/bubble-casino.json): one tab each for Chips, Items, Table, Events and Eidolons, plus a "Run now" tab to set
+  things off by hand. `/bubble casino [house|ante|dealer|stage|free <n>]` does the same from chat.
+  - **Table Chips** (item): worth 25 (set in Admin) at the table only, spent before Strange Matter, never sold, and
+    a slot machine pull costs one. They come from chests (15%, 1-3), elites and mini-bosses (50%, 2-4), each boss
+    helper (8), swarm kills (3%), every cleared stage (2 each), and now and then a quantum chest that's full of chips.
+  - **House money**: a free stake per player, spent first. A bet made with it pays only its winnings; losing it
+    costs nothing. Handed out by House Round, Last Call, Lucky Seat and the House Money slice.
+  - **Bets grow with the run**: the most you can bet starts at 100 and goes up 150 per stage cleared (never past the
+    table's own limit). The table screen shows your own limit, chips, house money and anything armed.
+  - **Table items** (right-click to arm, in chests at 2% and in the shop's Gamble tab under "Table"): Loaded Dice
+    (your next roulette bet pays double if it wins), Crash Shield (your next Crash bet comes back if it crashes on
+    you), Plinko Magnet (your next ball leans hard to one edge, towards the jackpot slots), Second Chance (takes back
+    your next blackjack bust; you stand instead).
+  - **Scratch cards**: right-click and rub the three panels off with the mouse; three of a kind wins (Strange Matter,
+    chips, a case, a Wheel Spin, a table item, diamonds; about 56% win something). Chests 6%, hostile kills 0.5%,
+    half of boss helpers, shop 40.
+  - **Slot machine** (block, shop 1500, chests 0.3%): right-click to pull (1 chip, or 20 Strange Matter). Three of a
+    kind pops prizes out of the front; 7-7-7 is 25 chips and a case; three skulls lets a zombie out; a pair gives
+    your chip back.
+  - **House Round** (random event, a gift): for 45 s mobs freeze and nobody takes damage (the director waits), everyone
+    gets 50 house money and is dealt a free bet in whatever's on, and the table opens on their screen.
+  - **The Dealer** (random event, a gift): a wandering trader in a long coat walks up to the group for 3 minutes.
+    Right-click it for a hand of high card (50; chips and house money work); higher card pays double. Kill it and it
+    drops 6 chips.
+  - **Last Call**: when your shop window has 10 seconds left, 25 house money.
+  - **Wheel slices** (mid-run): House Money (100 house money each), Jackpot Boost (+500 to the pot), Mandatory Ante
+    (everyone puts 10% of their Strange Matter, max 500, into one roulette spin, half on red and half on black;
+    the winners split it, green sends it all to the jackpot).
+  - **Table perks** (Eidolons screen, new "Table perks" tab): Cashback (5% a level of what you lose back each stage
+    and at the end of the run), High Roller (+50% a level on your biggest bet), Insurance (your first loss of 200+ a
+    run comes back, two with level 2), Lucky Seat (25 house money a level each stage). **Milestones** pay Eidolons:
+    winning the jackpot (5), three blackjack wins in a row (3), a 20x cash-out in Crash (3), each at most 3 times a run.
+  - This run's house money, losses and milestones live in bubble-casino-run.json in the world folder, so a new world
+    starts clean.
 - **Motion:** Bubble screens ease open; shop tiles lift on hover, the selected tab's highlight slides, the grid slides
   in on a tab change and your balance counts up/down.
 - **Edit mode (ops):** the Edit button in the shop. Click an item to change its price and amount, move it, or remove it.

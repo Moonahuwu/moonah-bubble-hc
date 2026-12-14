@@ -67,6 +67,13 @@ public final class Eidolons {
 			new Upgrade("haggler", "Haggler", "+5% Strange Matter when selling", new int[]{10, 20, 35, 60}),
 			new Upgrade("kit", "Head Start", "Start each run with tools (stone, iron, then armour)", new int[]{10, 30, 80}));
 
+	/** Table perks (the live table, see Casino): their own tab in the Eidolons screen. */
+	public static final List<Upgrade> TABLE_UPGRADES = List.of(
+			new Upgrade("cashback", "Cashback", "5% a level of what you lose at the table, back each stage", new int[]{10, 20, 35, 50}),
+			new Upgrade("high_roller", "High Roller", "+50% a level on the biggest bet you can make", new int[]{10, 25, 50}),
+			new Upgrade("insurance", "Insurance", "Your first loss of 200+ each run comes back (2 with level 2)", new int[]{15, 40}),
+			new Upgrade("lucky_seat", "Lucky Seat", "+25 house money a level (a free bet) each stage cleared", new int[]{8, 16, 32}));
+
 	public static final List<Cosmetic> COSMETICS = List.of(
 			new Cosmetic("trail_hearts", "trail", "Heart trail", 15, 0xFF6B8A),
 			new Cosmetic("trail_flame", "trail", "Flame trail", 15, 0xFF9A3C),
@@ -110,7 +117,7 @@ public final class Eidolons {
 			new Cosmetic("name_glow_void", "name", "Void glow", 70, 0xB266FF));
 
 	public static Upgrade upgrade(String id) {
-		return UPGRADES.stream().filter(u -> u.id.equals(id)).findFirst().orElse(null);
+		return java.util.stream.Stream.concat(UPGRADES.stream(), TABLE_UPGRADES.stream()).filter(u -> u.id.equals(id)).findFirst().orElse(null);
 	}
 
 	public static Cosmetic cosmetic(String id) {
@@ -631,6 +638,7 @@ public final class Eidolons {
 		if (server == null) {
 			return;
 		}
+		Casino.runEnding(); // the last table cashback, before Strange Matter turns into Eidolons
 		List<String> names = new ArrayList<>();
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 			Profile pr = profile(p);
@@ -658,6 +666,14 @@ public final class Eidolons {
 					.withStyle(ChatFormatting.GOLD), false);
 		}
 		save();
+	}
+
+	/** Eidolons for something that happened mid-run (Casino milestones). */
+	static void award(ServerPlayer p, long amount, String why) {
+		if (amount > 0) {
+			give(p, amount, why);
+			save();
+		}
 	}
 
 	private static void give(ServerPlayer p, long amount, String why) {

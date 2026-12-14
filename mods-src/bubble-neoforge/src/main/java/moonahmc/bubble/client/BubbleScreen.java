@@ -478,7 +478,8 @@ public final class BubbleScreen extends ScaledScreen {
 			{"Events & director", "What happens, how often", "events"},
 			{"Wheels", "Slices, weights, spin", "wheel"},
 			{"Objectives", "Goals and stages", "goals"},
-			{"Rules", "Revive, cooldown, falls", "rules"}};
+			{"Rules", "Revive, cooldown, falls", "rules"},
+			{"Casino", "Chips, items, table events", "casino"}};
 	private final long[] armed = new long[RUN.length];
 	private int statusAge;
 
@@ -488,7 +489,7 @@ public final class BubbleScreen extends ScaledScreen {
 
 	/** The Admin tab's height: status card, Run, Tuning (3 rows of tiles) and Players. */
 	private static int adminHeight() {
-		return 62 + 62 + 16 + 48 + 16 + 3 * 44 + 16 + 40 + 36;
+		return 62 + 62 + 16 + 48 + 16 + ((TUNING.length + 1) / 2) * 44 + 16 + 40 + 36;
 	}
 
 	private static boolean shopClosed() {
@@ -520,6 +521,7 @@ public final class BubbleScreen extends ScaledScreen {
 			case "goals" -> minecraft.setScreen(new GoalsEditorScreen(this));
 			case "rules" -> minecraft.setScreen(new RulesScreen(this));
 			case "currencies" -> minecraft.setScreen(new CurrencyAdminScreen(this));
+			case "casino" -> minecraft.setScreen(new CasinoAdminScreen(this));
 			default -> {
 			}
 		}
@@ -570,7 +572,7 @@ public final class BubbleScreen extends ScaledScreen {
 					() -> openPage(which)));
 		}
 		// Players
-		int playersTop = tilesTop + 3 * 44 + 16;
+		int playersTop = tilesTop + ((TUNING.length + 1) / 2) * 44 + 16;
 		addRenderableWidget(new Tile(left + 14, playersTop, tw, 40, "Currencies", "Strange Matter and Eidolons", () -> openPage("currencies")));
 	}
 
@@ -590,7 +592,7 @@ public final class BubbleScreen extends ScaledScreen {
 		ctx.drawString(font, Component.literal("RUN"), left + 16, rowA - 12, MUTED, false);
 		int tilesTop = rowA + 24 + 24 + 16;
 		ctx.drawString(font, Component.literal("TUNING"), left + 16, tilesTop - 12, MUTED, false);
-		ctx.drawString(font, Component.literal("PLAYERS"), left + 16, tilesTop + 3 * 44 + 4, MUTED, false);
+		ctx.drawString(font, Component.literal("PLAYERS"), left + 16, tilesTop + ((TUNING.length + 1) / 2) * 44 + 4, MUTED, false);
 	}
 
 	/** A card you click to open one of the admin pages. */

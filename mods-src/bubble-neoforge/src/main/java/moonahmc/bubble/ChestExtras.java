@@ -42,6 +42,7 @@ public final class ChestExtras extends LootModifier {
 		if (r.nextDouble() < Gamble.extra("chestWheelSpin", 0.03)) {
 			loot.add(new ItemStack(ModContent.WHEEL_SPIN.get()));
 		}
+		Casino.chestLoot(loot, r);
 		if (r.nextDouble() < Gamble.extra("chestPearls", 0.10)) {
 			loot.add(new ItemStack(net.minecraft.world.item.Items.ENDER_PEARL, 1 + r.nextInt(2)));
 		}

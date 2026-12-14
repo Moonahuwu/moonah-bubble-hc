@@ -320,7 +320,8 @@ public final class Quantum {
 		if (best == null) {
 			return false;
 		}
-		Block block = chestBlock();
+		boolean chips = Casino.quantumChips();
+		Block block = chips ? Blocks.CHEST : chestBlock();
 		BlockState st = block.defaultBlockState();
 		Direction facing = Direction.getNearest(p.getX() - (best.getX() + 0.5), 0, p.getZ() - (best.getZ() + 0.5));
 		if (st.hasProperty(BlockStateProperties.HORIZONTAL_FACING) && facing.getAxis().isHorizontal()) {
@@ -328,8 +329,10 @@ public final class Quantum {
 		}
 		level.setBlock(best, st, 3);
 		BlockEntity be = level.getBlockEntity(best);
-		String table = pickTable();
-		if (be instanceof RandomizableContainerBlockEntity r && table != null) {
+		String table = chips ? "table chips" : pickTable();
+		if (chips && be instanceof net.minecraft.world.level.block.entity.ChestBlockEntity c) {
+			Casino.fillChips(c);
+		} else if (be instanceof RandomizableContainerBlockEntity r && table != null) {
 			r.setLootTable(ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.parse(table)), RNG.nextLong());
 			r.setChanged();
 		}

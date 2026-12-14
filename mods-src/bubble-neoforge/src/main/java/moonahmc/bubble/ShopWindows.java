@@ -437,6 +437,7 @@ public final class ShopWindows {
 				Shop.sendCatalog(p);
 			} else if (open && left > 180 && left <= 200) {
 				p.displayClientMessage(Component.literal("The shop closes in 10 seconds").withStyle(ChatFormatting.YELLOW), true);
+				Casino.lastCall(p);
 			}
 		}
 	}

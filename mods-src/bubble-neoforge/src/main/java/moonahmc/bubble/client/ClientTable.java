@@ -26,6 +26,14 @@ final class ClientTable {
 	static boolean badBeat;
 	/** When someone last won the jackpot (the table's jackpot card flashes). */
 	static long jackpotAt;
+	/** Your wallet at the table (only while it's open): chips, what one's worth, house money, your biggest bet, what's armed. */
+	static int chips;
+	static int chipValue = 25;
+	static double free;
+	static double myMax;
+	static final List<String> armed = new ArrayList<>();
+	/** Admin > Casino: the settings list (ops only). */
+	static JsonObject casino;
 	static String said = "";
 	static long saidAt;
 
@@ -79,6 +87,28 @@ final class ClientTable {
 			}
 			case "ball" -> balls.add(new Ball(o, now));
 			case "jackpot" -> jackpotAt = now;
+			case "wallet" -> {
+				chips = o.get("chips").getAsInt();
+				chipValue = o.get("cv").getAsInt();
+				moonahmc.bubble.Casino.shownChipValue = chipValue;
+				free = o.get("free").getAsDouble();
+				myMax = o.get("max").getAsDouble();
+				armed.clear();
+				o.getAsJsonArray("armed").forEach(e -> armed.add(e.getAsString()));
+			}
+			case "scratch" -> net.minecraft.client.Minecraft.getInstance().setScreen(new ScratchScreen(o));
+			case "open" -> {
+				var mc = net.minecraft.client.Minecraft.getInstance();
+				if (mc.screen == null && mc.player != null) {
+					mc.setScreen(new TableScreen(null));
+				}
+			}
+			case "casino" -> {
+				casino = o;
+				if (net.minecraft.client.Minecraft.getInstance().screen instanceof CasinoAdminScreen s) {
+					s.refresh();
+				}
+			}
 			case "say" -> {
 				said = o.get("m").getAsString();
 				saidAt = now;
@@ -102,6 +132,10 @@ final class ClientTable {
 		jackpot = o.has("jackpot") ? o.get("jackpot").getAsDouble() : jackpot;
 		hot = o.has("hot") && o.get("hot").getAsBoolean();
 		badBeat = o.has("badBeat") && o.get("badBeat").getAsBoolean();
+		if (o.has("cv")) {
+			chipValue = o.get("cv").getAsInt();
+			moonahmc.bubble.Casino.shownChipValue = chipValue;
+		}
 	}
 
 	/** "3:12" until the switch. */
@@ -130,5 +164,10 @@ final class ClientTable {
 		game = "";
 		state = null;
 		balls.clear();
+		chips = 0;
+		free = 0;
+		myMax = 0;
+		armed.clear();
+		casino = null;
 	}
 }

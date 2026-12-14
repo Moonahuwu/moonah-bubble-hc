@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "bubble:block/slot_machine"
+    },
+    "facing=east": {
+      "model": "bubble:block/slot_machine",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "bubble:block/slot_machine",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "bubble:block/slot_machine",
+      "y": 270
+    }
+  }
+}

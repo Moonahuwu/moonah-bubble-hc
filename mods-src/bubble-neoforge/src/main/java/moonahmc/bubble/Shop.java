@@ -263,6 +263,28 @@ public final class Shop {
 				Bubble.LOG.info("Shop: merged {} tabs into Gear, Backpacks, Mods, Fun and Gamble (they're filter chips there now)", merged);
 			}
 		}
+		// 1.46.0: the casino's items, as a "Table" chip in the Gamble tab
+		if (defaultsSeen.add("+Gamble:table_items")) {
+			Object[][] offers = {{"bubble:scratch_card", 40}, {"bubble:loaded_dice", 150}, {"bubble:crash_shield", 150},
+					{"bubble:plinko_magnet", 200}, {"bubble:second_chance", 120}, {"bubble:slot_machine", 1500}};
+			for (JsonElement e : secs) {
+				JsonObject so = e.getAsJsonObject();
+				if (!"Gamble".equals(so.get("name").getAsString()) || !so.has("items")) {
+					continue;
+				}
+				for (Object[] o : offers) {
+					JsonObject item = new JsonObject();
+					item.addProperty("id", (String) o[0]);
+					item.addProperty("count", 1);
+					JsonObject io = new JsonObject();
+					io.add("item", item);
+					io.addProperty("price", (Integer) o[1]);
+					io.addProperty("group", "Table");
+					so.getAsJsonArray("items").add(io);
+				}
+				Bubble.LOG.info("Shop: added the table items (scratch cards, Loaded Dice...) to the Gamble tab");
+			}
+		}
 		// 1.29.0: the Boss Case (Cataclysm boss gear)
 		if (defaultsSeen.add("+Gamble:case:boss")) {
 			addCaseOffer(secs, "case:boss", bossCase());

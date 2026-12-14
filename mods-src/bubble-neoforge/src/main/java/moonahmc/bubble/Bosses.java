@@ -304,6 +304,7 @@ final class Bosses {
 			if (p.getRandom().nextInt(3) == 0) { // 1 in 3 also get a Shop Key
 				p.getInventory().placeItemBackInInventory(new ItemStack(ModContent.SHOP_KEY.get()));
 			}
+			Casino.bossReward(p);
 		}
 		ServerPlayer camOf = killer != null && helpers.contains(killer) ? killer : helpers.iterator().next();
 		cams.add(new Cam(camOf.getUUID(), boss.getId(), name.getString(), now() + CAM_DELAY));

@@ -105,6 +105,8 @@ public final class Table {
 	/** Roulette Roulette: where it lands (an index into ROULETTE_ORDER) and when the result is applied. */
 	private static int rrLanded = -1;
 	private static long rrAt;
+	/** 0 = Roulette Roulette, 1 = Mandatory Ante. */
+	private static int rrMode;
 	private static final boolean[] inRotation = {true, true, true, true};
 
 	// ------------------------------------------------------------------ state
@@ -123,7 +125,7 @@ public final class Table {
 	private static final ArrayDeque<Double> history = new ArrayDeque<>();
 	private static final ArrayDeque<JsonObject> feed = new ArrayDeque<>();
 
-	private record Ball(UUID id, String name, double bet, double mult, long due) {
+	private record Ball(UUID id, String name, double bet, double free, double mult, long due) {
 	}
 
 	private static final List<Ball> balls = new ArrayList<>();
@@ -140,6 +142,11 @@ public final class Table {
 		boolean doubled;
 		String result = "";
 		double paid;
+		/** The house-money part of the stake (only its winnings come back). */
+		double free;
+		/** Loaded Dice (roulette) / Crash Shield (crash) were armed for this bet. */
+		boolean dice;
+		boolean shield;
 
 		Bet(ServerPlayer p) {
 			id = p.getUUID();
@@ -225,7 +232,7 @@ public final class Table {
 				minutes = clamp(o.has("minutes") ? o.get("minutes").getAsInt() : 5, 1, 60);
 				minBet = clamp(o.has("minBet") ? o.get("minBet").getAsInt() : 5, 1, 1_000_000);
 				maxBet = clamp(o.has("maxBet") ? o.get("maxBet").getAsInt() : 1000, minBet, 10_000_000);
-				jackpot = o.has("jackpot") ? Math.max(JACKPOT_SEED, o.get("jackpot").getAsDouble()) : JACKPOT_SEED;
+				jackpot = o.has("jackpot") ? Math.max(seed(), o.get("jackpot").getAsDouble()) : seed();
 				if (o.has("games")) {
 					JsonObject g = o.getAsJsonObject("games");
 					for (int i = 0; i < GAMES.length; i++) {
@@ -339,7 +346,11 @@ public final class Table {
 		if (rrLanded >= 0 && now >= rrAt) {
 			int n = ROULETTE_ORDER[rrLanded];
 			rrLanded = -1;
-			rouletteOutcome(n);
+			if (rrMode == 1) {
+				anteOutcome(n);
+			} else {
+				rouletteOutcome(n);
+			}
 		}
 	}
 
@@ -396,22 +407,45 @@ public final class Table {
 	}
 
 	/** Takes a bet. False (and tells them why) if it's out of limits or they can't afford it. */
-	private static boolean take(ServerPlayer p, double bet) {
-		if (bet < minBet || bet > maxBet) {
-			say(p, "Bets are " + minBet + " to " + Matter.format(maxBet) + ".");
-			return false;
+	private static Casino.Stake take(ServerPlayer p, double bet) {
+		double max = Casino.maxFor(p, maxBet, minBet);
+		if (bet < minBet || bet > max) {
+			say(p, "Bets are " + minBet + " to " + Matter.format(max) + (max < maxBet ? " right now (more each stage cleared)." : "."));
+			return null;
 		}
-		if (!Matter.add(p, -bet)) {
+		Casino.Stake s = Casino.stake(p, bet);
+		if (s == null) {
 			say(p, "Not enough Strange Matter.");
-			return false;
+			return null;
 		}
 		feedPot(bet);
-		return true;
+		walletChanged(p.getUUID());
+		return s;
 	}
 
 	private static void feedPot(double bet) {
-		jackpot += bet * JACKPOT_CUT;
+		jackpot += bet * Casino.num("jackpotCut");
 		infoDirty = true;
+	}
+
+	/** The Dealer's hands feed the pot too. */
+	static void feedJackpot(double bet) {
+		feedPot(bet);
+	}
+
+	/** The Jackpot Boost slice. */
+	static void boostJackpot(double amount) {
+		jackpot += amount;
+		infoDirty = true;
+		if (server != null) {
+			server.getPlayerList().broadcastSystemMessage(Component.literal("★ ").withStyle(ChatFormatting.GOLD)
+					.append(Component.literal("Jackpot Boost: +" + Matter.format(amount)).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD))
+					.append(Component.literal(" (the table jackpot is " + Matter.format(Math.floor(jackpot)) + " now)").withStyle(ChatFormatting.GRAY)), false);
+		}
+	}
+
+	private static double seed() {
+		return Casino.num("jackpotSeed");
 	}
 
 	// ------------------------------------------------------------------ hot table, bad beat, the jackpot
@@ -421,8 +455,12 @@ public final class Table {
 	}
 
 	/** A winning payout, bigger during Hot Table. */
-	private static double win(double paid, double bet) {
+	static double win(double paid, double bet) {
 		return paid > bet && hot() ? paid * HOT : paid;
+	}
+
+	static void lostBet(UUID id) {
+		lost(id);
 	}
 
 	/** Bad Beat (wheel): a lost bet brings a zombie right next to you (at most one a second each). */
@@ -467,9 +505,10 @@ public final class Table {
 	/** Pays the whole pot to one player and starts it again. */
 	private static void jackpotTo(UUID id, String name, String how) {
 		double won = Math.floor(jackpot);
-		jackpot = JACKPOT_SEED;
+		jackpot = seed();
 		infoDirty = true;
 		pay(id, won);
+		Casino.milestone(id, "jackpot");
 		announceJackpot(name + " won the JACKPOT", how, won);
 		RunLog.add(RunLog.EVENT, name + " won the table jackpot (" + Matter.format(won) + ", " + how + ")");
 	}
@@ -485,7 +524,7 @@ public final class Table {
 		}
 		double won = Math.floor(jackpot);
 		double each = Math.floor(won / ps.size());
-		jackpot = JACKPOT_SEED;
+		jackpot = seed();
 		infoDirty = true;
 		for (ServerPlayer p : ps) {
 			pay(p.getUUID(), each);
@@ -522,6 +561,7 @@ public final class Table {
 		if (server == null || rrLanded >= 0 || !evenEmpty && server.getPlayerList().getPlayers().isEmpty()) {
 			return false;
 		}
+		rrMode = 0;
 		rrLanded = RNG.nextInt(ROULETTE_ORDER.length);
 		rrAt = now() + Wheel.SPIN_TICKS + 10;
 		List<String> names = new ArrayList<>();
@@ -550,13 +590,13 @@ public final class Table {
 
 	private static void refundAll() {
 		for (Ball b : balls) {
-			pay(b.id, b.bet * b.mult);
+			Casino.settle(b.id, b.bet * b.mult, b.bet, b.free); // already decided: it pays what it landed on
 		}
 		balls.clear();
 		if (phase != IDLE && phase != DONE) {
 			for (Bet b : bets.values()) {
 				if (b.cashed <= 0 && b.paid <= 0) {
-					pay(b.id, b.bet);
+					Casino.refund(b.id, b.bet, b.free);
 				}
 			}
 		}
@@ -632,6 +672,26 @@ public final class Table {
 		}
 		if (what.equals("admin")) {
 			admin(p, a);
+			return;
+		}
+		if (what.equals("casino")) {
+			if (p.hasPermissions(2)) {
+				sendTo(p, Casino.settingsMsg());
+			}
+			return;
+		}
+		if (what.equals("casinoSet")) {
+			Casino.set(p, str(a, "k"), a.has("v") ? a.get("v").getAsDouble() : 0);
+			return;
+		}
+		if (what.equals("casinoDo")) {
+			if (p.hasPermissions(2)) {
+				Casino.adminDo(p, str(a, "what"));
+			}
+			return;
+		}
+		if (what.equals("scratched")) {
+			Casino.deliver(p.getUUID());
 			return;
 		}
 		if (!on) {
@@ -736,18 +796,21 @@ public final class Table {
 		if (mine >= PLINKO_IN_FLIGHT) {
 			return;
 		}
-		if (!take(p, bet)) {
+		Casino.Stake s = take(p, bet);
+		if (s == null) {
 			return;
 		}
+		// Plinko Magnet: this ball leans hard one way (towards an edge slot)
+		double lean = Casino.useArmed(p.getUUID(), "plinko_magnet") ? (RNG.nextBoolean() ? 0.7 : 0.3) : 0.5;
 		StringBuilder path = new StringBuilder();
 		int right = 0;
 		for (int i = 0; i < PLINKO_ROWS; i++) {
-			boolean r = RNG.nextBoolean();
+			boolean r = RNG.nextDouble() < lean;
 			path.append(r ? 'R' : 'L');
 			right += r ? 1 : 0;
 		}
 		double mult = PLINKO[risk][right];
-		balls.add(new Ball(p.getUUID(), p.getGameProfile().getName(), bet, mult, now() + PLINKO_ROWS * PLINKO_ROW_TICKS + 4));
+		balls.add(new Ball(p.getUUID(), p.getGameProfile().getName(), bet, s.free(), mult, now() + PLINKO_ROWS * PLINKO_ROW_TICKS + 4));
 		JsonObject b = new JsonObject();
 		b.addProperty("t", "ball");
 		b.addProperty("id", p.getUUID().toString());
@@ -765,8 +828,7 @@ public final class Table {
 			Ball b = it.next();
 			if (now >= b.due) {
 				it.remove();
-				double won = win(b.bet * b.mult, b.bet);
-				pay(b.id, won);
+				double won = Casino.settle(b.id, win(b.bet * b.mult, b.bet), b.bet, b.free);
 				if (b.mult < 1) {
 					lost(b.id);
 				}
@@ -807,7 +869,8 @@ public final class Table {
 			say(p, "That's the most you can put on " + color + ".");
 			return;
 		}
-		if (!take(p, bet)) {
+		Casino.Stake s = take(p, bet);
+		if (s == null) {
 			return;
 		}
 		if (b == null) {
@@ -816,6 +879,11 @@ public final class Table {
 			bets.put(key, b);
 		}
 		b.bet += bet;
+		b.free += s.free();
+		if (!b.dice && Casino.useArmed(p.getUUID(), "loaded_dice")) {
+			b.dice = true;
+			say(p, "Loaded Dice: this bet pays double if it wins.");
+		}
 		if (phase == IDLE) {
 			setPhase(BETTING, BET_TICKS_ROULETTE);
 		} else {
@@ -833,8 +901,7 @@ public final class Table {
 				int c = List.of("green", "red", "black").indexOf(b.on);
 				if (c == color) {
 					double mult = c == 0 ? 14 : 2;
-					b.paid = win(b.bet * mult, b.bet);
-					pay(b.id, b.paid);
+					b.paid = Casino.settle(b.id, win(b.bet * mult, b.bet) * (b.dice ? 2 : 1), b.bet, b.free);
 					ding(b.id, true);
 					if (c == 0) {
 						bigWin(b.name, "Roulette green", mult, b.paid);
@@ -843,6 +910,7 @@ public final class Table {
 			}
 			for (Bet b : bets.values()) {
 				if (b.paid <= 0) {
+					Casino.settle(b.id, 0, b.bet, b.free);
 					lost(b.id);
 				}
 			}
@@ -869,11 +937,14 @@ public final class Table {
 			say(p, "You're already in this round.");
 			return;
 		}
-		if (!take(p, bet)) {
+		Casino.Stake s = take(p, bet);
+		if (s == null) {
 			return;
 		}
 		Bet b = new Bet(p);
 		b.bet = bet;
+		b.free = s.free();
+		b.shield = Casino.useArmed(p.getUUID(), "crash_shield");
 		b.auto = auto >= 1.01 ? Math.min(auto, CRASH_MAX) : 0;
 		bets.put(p.getUUID().toString(), b);
 		if (phase == IDLE) {
@@ -898,9 +969,11 @@ public final class Table {
 
 	private static void cash(Bet b, double m) {
 		b.cashed = m;
-		b.paid = win(b.bet * m, b.bet);
-		pay(b.id, b.paid);
+		b.paid = Casino.settle(b.id, win(b.bet * m, b.bet), b.bet, b.free);
 		ding(b.id, true);
+		if (m >= 20) {
+			Casino.milestone(b.id, "crash");
+		}
 		if (m >= CRASH_JACKPOT) {
 			jackpotTo(b.id, b.name, "cashed out at " + fmt(m) + "x in Crash");
 		}
@@ -927,7 +1000,15 @@ public final class Table {
 			}
 			if (m >= crashAt) {
 				for (Bet b : bets.values()) {
-					if (b.cashed <= 0) {
+					if (b.cashed <= 0 && b.shield) {
+						Casino.refund(b.id, b.bet, b.free); // Crash Shield
+						b.paid = b.bet;
+						ServerPlayer sp = server.getPlayerList().getPlayer(b.id);
+						if (sp != null) {
+							say(sp, "Crash Shield: your " + Matter.format(b.bet) + " came back.");
+						}
+					} else if (b.cashed <= 0) {
+						Casino.settle(b.id, 0, b.bet, b.free);
 						ding(b.id, false);
 						lost(b.id);
 					}
@@ -989,11 +1070,13 @@ public final class Table {
 					say(p, "The table is full this hand.");
 					return;
 				}
-				if (!take(p, bet)) {
+				Casino.Stake s = take(p, bet);
+				if (s == null) {
 					return;
 				}
 				b = new Bet(p);
 				b.bet = bet;
+				b.free = s.free();
 				bets.put(p.getUUID().toString(), b);
 				if (phase == IDLE) {
 					setPhase(BETTING, BET_TICKS_BLACKJACK);
@@ -1009,17 +1092,26 @@ public final class Table {
 					if (b.cards.size() != 2 || b.doubled) {
 						return;
 					}
-					if (!Matter.add(p, -b.bet)) {
+					Casino.Stake s = Casino.stake(p, b.bet);
+					if (s == null) {
 						say(p, "Not enough Strange Matter to double.");
 						return;
 					}
+					feedPot(b.bet);
+					b.free += s.free();
 					b.bet *= 2;
 					b.doubled = true;
 					b.cards.add(card());
 					b.done = true;
 				} else if (what.equals("hit")) {
 					b.cards.add(card());
-					b.done = total(b.cards) >= 21;
+					if (total(b.cards) > 21 && Casino.useArmed(p.getUUID(), "second_chance")) {
+						b.cards.remove(b.cards.size() - 1); // Second Chance: that card never happened, and you stand
+						b.done = true;
+						say(p, "Second Chance: the bust card is gone. You stand.");
+					} else {
+						b.done = total(b.cards) >= 21;
+					}
 				} else {
 					b.done = true;
 				}
@@ -1106,8 +1198,8 @@ public final class Table {
 				b.result = "Lose";
 				mult = 0;
 			}
-			b.paid = win(b.bet * mult, b.bet);
-			pay(b.id, b.paid);
+			b.paid = Casino.settle(b.id, win(b.bet * mult, b.bet), b.bet, b.free);
+			Casino.blackjackResult(b.id, mult > 1 ? 1 : mult == 1 ? 0 : -1);
 			ding(b.id, mult > 1);
 			if (mult < 1) {
 				lost(b.id);
@@ -1129,6 +1221,7 @@ public final class Table {
 		o.addProperty("jackpot", Math.floor(jackpot));
 		o.addProperty("hot", hot());
 		o.addProperty("badBeat", WheelStatus.isOn("bad_beat"));
+		o.addProperty("cv", Casino.chipValue());
 		return o;
 	}
 
@@ -1203,7 +1296,151 @@ public final class Table {
 	private static void sendState() {
 		if (server != null && !watchers.isEmpty()) {
 			toWatchers(state());
+			for (UUID id : watchers) {
+				ServerPlayer p = server.getPlayerList().getPlayer(id);
+				if (p != null) {
+					send(p, Casino.wallet(p, maxBet, minBet));
+				}
+			}
 		}
+	}
+
+	/** Chips, house money or what's armed changed for `id`: their table screen needs to know. */
+	static void walletChanged(UUID id) {
+		if (server != null && watchers.contains(id)) {
+			ServerPlayer p = server.getPlayerList().getPlayer(id);
+			if (p != null) {
+				send(p, Casino.wallet(p, maxBet, minBet));
+			}
+		}
+	}
+
+	/** A casino setting changed: banners and screens update. */
+	static void casinoChanged() {
+		infoDirty = true;
+		sendState();
+	}
+
+	/** False if their client can't take it (no Bubble). */
+	static boolean sendTo(ServerPlayer p, JsonObject o) {
+		if (!ServerPlayNetworking.canSend(p, Msg.ID)) {
+			return false;
+		}
+		ServerPlayNetworking.send(p, new Msg(o.toString()));
+		return true;
+	}
+
+	/** House Round: a free bet for `p` in whatever's on (it's paid with the house money they were just given). */
+	static void houseDeal(ServerPlayer p, double stake) {
+		if (!on || server == null || wantRotate) {
+			return;
+		}
+		double bet = Math.max(minBet, Math.min(stake, Casino.maxFor(p, maxBet, minBet)));
+		switch (GAMES[game]) {
+			case "plinko" -> drop(p, bet, 1);
+			case "roulette" -> {
+				if (phase == IDLE || phase == BETTING) {
+					rouletteBet(p, RNG.nextBoolean() ? "red" : "black", bet);
+				}
+			}
+			case "crash" -> {
+				if ((phase == IDLE || phase == BETTING) && !bets.containsKey(p.getUUID().toString())) {
+					crashBet(p, bet, 2.0);
+				}
+			}
+			case "blackjack" -> {
+				if ((phase == IDLE || phase == BETTING) && !bets.containsKey(p.getUUID().toString())) {
+					blackjack(p, "bet", bet);
+				}
+			}
+			default -> {
+			}
+		}
+	}
+
+	// ------------------------------------------------------------------ Mandatory Ante (a wheel slice)
+
+	private static double antePot;
+	private static final List<UUID> anteRed = new ArrayList<>();
+	private static final List<UUID> anteBlack = new ArrayList<>();
+
+	/** Everyone puts a share of their Strange Matter into one roulette spin: half are red, half black; winners split it. */
+	static boolean ante() {
+		if (server == null || rrLanded >= 0) {
+			return false;
+		}
+		List<ServerPlayer> in = new ArrayList<>(server.getPlayerList().getPlayers().stream().filter(BubbleServer::counts)
+				.filter(p -> Matter.balance(p) >= 1).toList());
+		if (in.isEmpty()) {
+			return false;
+		}
+		net.minecraft.Util.shuffle(in, RNG);
+		antePot = 0;
+		anteRed.clear();
+		anteBlack.clear();
+		List<String> red = new ArrayList<>();
+		List<String> black = new ArrayList<>();
+		for (int i = 0; i < in.size(); i++) {
+			ServerPlayer p = in.get(i);
+			double put = Math.floor(Math.min(Casino.num("anteMax"), Matter.balance(p) * Casino.num("antePercent")));
+			if (put < 1 || !Matter.add(p, -put)) {
+				continue;
+			}
+			antePot += put;
+			(i % 2 == 0 ? anteRed : anteBlack).add(p.getUUID());
+			(i % 2 == 0 ? red : black).add(p.getGameProfile().getName());
+			p.sendSystemMessage(Component.literal("Mandatory Ante: you put in " + Matter.format(put) + " and you're on ")
+					.withStyle(ChatFormatting.GRAY).append(Component.literal(i % 2 == 0 ? "RED" : "BLACK")
+							.withStyle(i % 2 == 0 ? ChatFormatting.RED : ChatFormatting.WHITE, ChatFormatting.BOLD)));
+		}
+		if (antePot <= 0) {
+			return false;
+		}
+		server.getPlayerList().broadcastSystemMessage(Component.literal("★ ").withStyle(ChatFormatting.GOLD)
+				.append(Component.literal("Mandatory Ante: " + Matter.format(antePot) + " on one spin!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD))
+				.append(Component.literal(" Red: " + (red.isEmpty() ? "nobody" : String.join(", ", red)) + ". Black: "
+						+ (black.isEmpty() ? "nobody" : String.join(", ", black)) + ". Green: it all goes in the jackpot.").withStyle(ChatFormatting.GRAY)), false);
+		rrMode = 1;
+		rrLanded = RNG.nextInt(ROULETTE_ORDER.length);
+		rrAt = now() + Wheel.SPIN_TICKS + 10;
+		List<String> names = new ArrayList<>();
+		List<Integer> colors = new ArrayList<>();
+		for (int n : ROULETTE_ORDER) {
+			int c = rouletteColor(n);
+			names.add(c == 0 ? "0 Jackpot" : c == 1 ? n + " Red" : n + " Black");
+			colors.add(c == 0 ? 0xFF2FA866 : c == 1 ? 0xFFC8362B : 0xFF2B2F36);
+		}
+		Wheel.sendSpin(new Wheel.Spin("Mandatory Ante", names, colors, rrLanded, Wheel.SPIN_TICKS), "Mandatory Ante: the roulette is spinning...");
+		return true;
+	}
+
+	private static void anteOutcome(int n) {
+		int c = rouletteColor(n);
+		List<UUID> won = c == 1 ? anteRed : c == 2 ? anteBlack : List.of();
+		if (won.isEmpty()) {
+			jackpot += antePot;
+			infoDirty = true;
+			server.getPlayerList().broadcastSystemMessage(Component.literal("Mandatory Ante landed on " + n + ": ").withStyle(ChatFormatting.GRAY)
+					.append(Component.literal(Matter.format(antePot) + " goes in the jackpot (" + Matter.format(Math.floor(jackpot)) + " now).")
+							.withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)), false);
+		} else {
+			double each = Math.floor(antePot / won.size());
+			List<String> names = new ArrayList<>();
+			for (UUID id : won) {
+				Casino.pay(id, each);
+				ServerPlayer p = server.getPlayerList().getPlayer(id);
+				names.add(p == null ? "?" : p.getGameProfile().getName());
+				if (p != null) {
+					p.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.7f, 1.3f);
+				}
+			}
+			server.getPlayerList().broadcastSystemMessage(Component.literal("Mandatory Ante landed on " + n + ", ").withStyle(ChatFormatting.GRAY)
+					.append(Component.literal((c == 1 ? "RED" : "BLACK") + " wins: " + String.join(", ", names) + " get " + Matter.format(each) + " each")
+							.withStyle(c == 1 ? ChatFormatting.RED : ChatFormatting.WHITE, ChatFormatting.BOLD)), false);
+		}
+		antePot = 0;
+		anteRed.clear();
+		anteBlack.clear();
 	}
 
 	private static void toWatchers(JsonObject o) {

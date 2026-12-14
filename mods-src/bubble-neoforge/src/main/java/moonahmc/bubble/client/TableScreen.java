@@ -293,7 +293,17 @@ final class TableScreen extends ScaledScreen {
 	}
 
 	private static double clampBet(double b) {
-		return Math.max(minBet(), Math.min(maxBet(), Math.floor(b)));
+		return Math.max(minBet(), Math.min(myMax(), Math.floor(b)));
+	}
+
+	/** The most you can bet (lower early in the run, more with High Roller). */
+	private static double myMax() {
+		return ClientTable.myMax > 0 ? ClientTable.myMax : maxBet();
+	}
+
+	/** Strange Matter, house money and chips together. */
+	private static double spendable() {
+		return ClientState.balance + ClientTable.free + (double) ClientTable.chips * ClientTable.chipValue;
 	}
 
 	// ------------------------------------------------------------------ widgets
@@ -327,7 +337,7 @@ final class TableScreen extends ScaledScreen {
 				switch (c) {
 					case "½" -> bet = clampBet(bet / 2);
 					case "×2" -> bet = clampBet(bet * 2);
-					case "Max" -> bet = clampBet(Math.min(maxBet(), ClientState.balance));
+					case "Max" -> bet = clampBet(Math.min(myMax(), spendable()));
 					default -> bet = clampBet(Integer.parseInt(c));
 				}
 				sound(SoundEvents.UI_BUTTON_CLICK.value(), 1.6f, 0.2f);
@@ -558,6 +568,19 @@ final class TableScreen extends ScaledScreen {
 			}
 		}
 		BubbleScreen.matterAmount(ctx, font, left + W - 22, top + 18, Matter.format(ClientState.balance), 0xFFB98CFF);
+		{
+			List<String> extra = new ArrayList<>();
+			if (ClientTable.chips > 0) {
+				extra.add(ClientTable.chips + (ClientTable.chips == 1 ? " chip" : " chips"));
+			}
+			if (ClientTable.free > 0) {
+				extra.add(Matter.format(ClientTable.free) + " house money");
+			}
+			if (!extra.isEmpty()) {
+				String t = "+ " + String.join("  ·  ", extra);
+				ctx.drawString(font, t, left + W - 22 - font.width(t), top + 30, GOLD, false);
+			}
+		}
 		String sub;
 		if (!ClientTable.on) {
 			sub = "The table is closed right now.";
@@ -599,9 +622,14 @@ final class TableScreen extends ScaledScreen {
 		ctx.pose().pushPose();
 		ctx.pose().translate(left + 40, by() + 20, 0);
 		ctx.pose().scale(1.3f, 1.3f, 1);
-		ctx.drawString(font, Matter.format(bet), 0, 0, bet > ClientState.balance ? LOSE : TEXT, false);
+		ctx.drawString(font, Matter.format(bet), 0, 0, bet > spendable() ? LOSE : TEXT, false);
 		ctx.pose().popPose();
-		ctx.drawString(font, "Bets " + Matter.format(minBet()) + " to " + Matter.format(maxBet()) + "   ·   space bar plays", left + 104, by() + 29, 0xFF5E6672, false);
+		String limits = "Bets " + Matter.format(minBet()) + " to " + Matter.format(myMax()) + (myMax() < maxBet() ? " (more each stage)" : "") + "   ·   space bar plays";
+		ctx.drawString(font, limits, left + 104, by() + 29, 0xFF5E6672, false);
+		if (!ClientTable.armed.isEmpty()) {
+			String t = "Armed: " + String.join(", ", ClientTable.armed);
+			ctx.drawString(font, t, left + W - 22 - font.width(t), by() + 29, GOLD, false);
+		}
 
 		if (st() == null) {
 			ctx.drawString(font, ClientTable.on ? "Pulling up a chair..." : "The table is closed.", gx() + 12, gy() + 12, MUTED, false);

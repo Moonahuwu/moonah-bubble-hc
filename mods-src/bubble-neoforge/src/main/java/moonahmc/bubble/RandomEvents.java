@@ -56,6 +56,8 @@ import java.util.List;
  *   {"type":"boss", "bosses":["bubble:tuff_witch"], "warning":8}  a boss comes for someone after a warning (see Bosses)
  *   {"type":"quantum"}                                          a quantum chest behind someone (see Quantum)
  *   {"type":"roulette_roulette"}                                a roulette on everyone's screen decides (see Table)
+ *   {"type":"house_round"}                                      the run pauses, everyone gets a free bet (see Casino)
+ *   {"type":"dealer"}                                           The Dealer walks up: high card for a stake (see Casino)
  * Each event can also say "kind": "threat" or "gift" (supply drops, free spins, ammo and shop windows are gifts by
  * default) and "danger": 1-3 (how likely it is to end a run). With the director on (see Director), events come when
  * the group has been calm for a while instead of on the timer, and dangerous ones are rarer early in the run.
@@ -197,7 +199,7 @@ public final class RandomEvents {
 		}
 		String type = e.def().has("type") ? e.def().get("type").getAsString() : "";
 		return switch (type) {
-			case "supply_drop", "wheel", "ammo_drop", "shop_window", "quantum" -> true;
+			case "supply_drop", "wheel", "ammo_drop", "shop_window", "quantum", "house_round", "dealer" -> true;
 			default -> false;
 		};
 	}
@@ -314,6 +316,8 @@ public final class RandomEvents {
 				}
 				case "quantum" -> Quantum.spawnFor(target) ? 1 : 0;
 				case "roulette_roulette" -> Table.rouletteRoulette() ? 1 : 0;
+				case "house_round" -> Casino.houseRound() ? 1 : 0;
+				case "dealer" -> Casino.dealer(target) ? 1 : 0;
 				case "shop_window" -> {
 					if (!BubbleServer.config.shopWindows) {
 						yield 0;
@@ -741,7 +745,11 @@ public final class RandomEvents {
 				    {"id": "quantum_chest", "name": "Quantum chest", "weight": 2, "type": "quantum", "kind": "gift",
 				     "message": "Something appeared behind someone. Once you see it, don't look away."},
 				    {"id": "roulette_roulette", "name": "Roulette Roulette", "weight": 2, "type": "roulette_roulette", "danger": 1,
-				     "message": "Red: a horde. Black: a supply drop. Green: the jackpot for everyone."}
+				     "message": "Red: a horde. Black: a supply drop. Green: the jackpot for everyone."},
+				    {"id": "house_round", "name": "House Round", "weight": 2, "type": "house_round", "kind": "gift",
+				     "message": "The house is paying. Nothing can hurt you for a bit."},
+				    {"id": "the_dealer", "name": "The Dealer", "weight": 2, "type": "dealer", "kind": "gift",
+				     "message": "Someone in a long coat wants to play a hand."}
 				  ]
 				}""").getAsJsonObject();
 		return root;

@@ -58,9 +58,9 @@ public final class EidolonScreen extends ScaledScreen {
 		fit();
 		left = (width - W) / 2;
 		top = (height - H) / 2;
-		String[] tabs = {"Upgrades", "Cosmetics", "Trails", "Names", "Hall of Fame"};
+		String[] tabs = {"Upgrades", "Cosmetics", "Trails", "Names", "Hall of Fame", "Table perks"};
 		int tx = left + 18;
-		for (int i = 0; i < tabs.length; i++) {
+		for (int i : new int[]{0, 5, 1, 2, 3, 4}) {
 			int index = i;
 			int w = font.width(tabs[i]) + 16;
 			BubbleScreen.FlatButton b = addRenderableWidget(new BubbleScreen.FlatButton(tx, top + 40, w, 16, Component.literal(tabs[i]), () -> {
@@ -77,9 +77,9 @@ public final class EidolonScreen extends ScaledScreen {
 		if (st == null) {
 			return;
 		}
-		if (tab == 0) {
-			for (int i = 0; i < Eidolons.UPGRADES.size(); i++) {
-				Eidolons.Upgrade u = Eidolons.UPGRADES.get(i);
+		if (tab == 0 || tab == 5) {
+			for (int i = 0; i < upgrades().size(); i++) {
+				Eidolons.Upgrade u = upgrades().get(i);
 				int lvl = st.upgrades().getOrDefault(u.id(), 0);
 				boolean max = lvl >= u.costs().length;
 				BubbleScreen.FlatButton b = addRenderableWidget(new BubbleScreen.FlatButton(left + W - 28 - 90, rowY(i) + 8, 90, 18,
@@ -215,6 +215,11 @@ public final class EidolonScreen extends ScaledScreen {
 		com.mojang.blaze3d.systems.RenderSystem.disableBlend();
 	}
 
+	/** Upgrades, or the table perks (the live table's own tab). */
+	private static java.util.List<Eidolons.Upgrade> upgrades() {
+		return tab == 5 ? Eidolons.TABLE_UPGRADES : Eidolons.UPGRADES;
+	}
+
 	private int rowY(int i) {
 		return top + 64 + i * 38;
 	}
@@ -251,9 +256,9 @@ public final class EidolonScreen extends ScaledScreen {
 		if (st == null) {
 			return;
 		}
-		if (tab == 0) {
-			for (int i = 0; i < Eidolons.UPGRADES.size(); i++) {
-				Eidolons.Upgrade u = Eidolons.UPGRADES.get(i);
+		if (tab == 0 || tab == 5) {
+			for (int i = 0; i < upgrades().size(); i++) {
+				Eidolons.Upgrade u = upgrades().get(i);
 				int y = rowY(i);
 				int lvl = st.upgrades().getOrDefault(u.id(), 0);
 				roundRect(ctx, left + 14, y, W - 28, 34, 6, CARD);
