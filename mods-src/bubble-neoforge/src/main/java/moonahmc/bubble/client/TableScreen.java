@@ -541,6 +541,21 @@ final class TableScreen extends ScaledScreen {
 		if (!ClientTable.name.isEmpty()) {
 			roundRect(ctx, nx, top + 14, font.width(ClientTable.name) + 14, 15, 7, 0x33F2C14E);
 			ctx.drawString(font, ClientTable.name, nx + 7, top + 18, GOLD, false);
+			int px = nx + font.width(ClientTable.name) + 14 + 5;
+			float pulse = 0.5f + 0.5f * (float) Math.sin(now() / 200.0);
+			if (ClientTable.hot) {
+				String t = "HOT \u00D71.5";
+				int w = font.width(t) + 12;
+				roundRect(ctx, px, top + 14, w, 15, 7, lerpColor(0x55FF7043, 0x99FF7043, pulse));
+				ctx.drawString(font, t, px + 6, top + 18, 0xFFFFD0B8, false);
+				px += w + 4;
+			}
+			if (ClientTable.badBeat) {
+				String t = "BAD BEAT";
+				int w = font.width(t) + 12;
+				roundRect(ctx, px, top + 14, w, 15, 7, lerpColor(0x558E3B9E, 0x998E3B9E, pulse));
+				ctx.drawString(font, t, px + 6, top + 18, 0xFFE8C8F0, false);
+			}
 		}
 		BubbleScreen.matterAmount(ctx, font, left + W - 22, top + 18, Matter.format(ClientState.balance), 0xFFB98CFF);
 		String sub;
@@ -574,7 +589,8 @@ final class TableScreen extends ScaledScreen {
 		}
 
 		roundRect(ctx, gx(), gy(), GW, GH, 6, CARD);
-		roundRect(ctx, sx(), gy(), sw(), GH, 6, CARD);
+		roundRect(ctx, sx(), gy(), sw(), GH - 32, 6, CARD);
+		drawJackpot(ctx);
 		roundRect(ctx, left + 14, by(), W - 28, 44, 6, CARD);
 		// bet
 		ctx.drawString(font, "YOUR BET", left + 24, by() + 6, MUTED, false);
@@ -650,6 +666,26 @@ final class TableScreen extends ScaledScreen {
 		ctx.drawString(font, "Switch to now (a round in play finishes first)", x, y + 120, MUTED, false);
 	}
 
+	private int sideBottom() {
+		return gy() + GH - 32;
+	}
+
+	/** The jackpot card under the side panel: what's in the pot, flashing gold when someone wins it. */
+	private void drawJackpot(GuiGraphics ctx) {
+		int x = sx();
+		int y = gy() + GH - 28;
+		long n = now();
+		float flash = Math.max(0, 1 - (n - ClientTable.jackpotAt) / 2500f);
+		float pulse = 0.5f + 0.5f * (float) Math.sin(n / 300.0);
+		int bg = lerpColor(0xFF2C2719, 0xFF5A4720, Math.max(flash, pulse * 0.25f));
+		roundRect(ctx, x, y, sw(), 28, 6, bg);
+		roundRect(ctx, x, y + 6, 3, 16, 1, GOLD);
+		ctx.drawString(font, "JACKPOT", x + 9, y + 4, lerpColor(0xFFC9A040, 0xFFFFFFFF, flash), false);
+		String pot = Matter.format(ClientTable.jackpot);
+		BubbleScreen.matterIcon(ctx, x + 9, y + 14, 9);
+		ctx.drawString(font, pot, x + 21, y + 15, GOLD, false);
+	}
+
 	private void drawSide(GuiGraphics ctx) {
 		int x = sx() + 8;
 		int y = gy() + 8;
@@ -668,7 +704,7 @@ final class TableScreen extends ScaledScreen {
 					String xs = x(m);
 					ctx.drawString(font, xs, x + w - font.width(xs), y, m >= 1 ? WIN : LOSE, false);
 					y += 11;
-					if (y > gy() + GH - 12) {
+					if (y > sideBottom() - 12) {
 						break;
 					}
 				}
@@ -703,11 +739,11 @@ final class TableScreen extends ScaledScreen {
 					String r = cash > 0 ? x(cash) : crashed ? "lost" : Matter.format(num(b, "b"));
 					ctx.drawString(font, r, x + w - font.width(r), y, cash > 0 ? WIN : crashed ? LOSE : MUTED, false);
 					y += 11;
-					if (y > gy() + GH - 56) {
+					if (y > sideBottom() - 56) {
 						break;
 					}
 				}
-				int hy = gy() + GH - 42;
+				int hy = sideBottom() - 42;
 				ctx.drawString(font, "Last crashes", x, hy, MUTED, false);
 				int i = 0;
 				for (JsonElement e : st().getAsJsonArray("history")) {
@@ -715,7 +751,7 @@ final class TableScreen extends ScaledScreen {
 					String s = x(c);
 					int cx = x + (i % 2) * (w / 2);
 					int cy = hy + 12 + (i / 2) * 10;
-					if (cy > gy() + GH - 10) {
+					if (cy > sideBottom() - 10) {
 						break;
 					}
 					ctx.drawString(font, s, cx, cy, c >= 2 ? WIN : c >= 1.2 ? 0xFFE0C060 : LOSE, false);
@@ -772,6 +808,14 @@ final class TableScreen extends ScaledScreen {
 			ctx.pose().translate(x + (sp - 2) / 2f, slotY + lift + 5, 0);
 			ctx.pose().scale(0.62f, 0.62f, 1);
 			ctx.drawString(font, label, -font.width(label) / 2, 0, 0xFF1D1410, false);
+			ctx.pose().popPose();
+		}
+		for (int s : new int[] {0, Table.PLINKO_ROWS}) {
+			int x = cx + (s - 6) * sp;
+			ctx.pose().pushPose();
+			ctx.pose().translate(x, slotY + 17, 0);
+			ctx.pose().scale(0.6f, 0.6f, 1);
+			ctx.drawString(font, "JACKPOT", -font.width("JACKPOT") / 2, 0, GOLD, false);
 			ctx.pose().popPose();
 		}
 		String me = me();
@@ -994,6 +1038,13 @@ final class TableScreen extends ScaledScreen {
 			int gy = (int) Math.round(bottom - (g - 1) / (yMax - 1) * h);
 			ctx.fill(x0, gy, x0 + w, gy + 1, 0x18FFFFFF);
 			ctx.drawString(font, x(g), x0 - 4 - font.width(x(g)), gy - 4, 0xFF5E6672, false);
+		}
+		if (yMax >= Table.CRASH_JACKPOT) {
+			int jy = (int) Math.round(bottom - (Table.CRASH_JACKPOT - 1) / (yMax - 1) * h);
+			for (int dx = 0; dx < w; dx += 6) {
+				ctx.fill(x0 + dx, jy, x0 + Math.min(w, dx + 3), jy + 1, 0xCCF2C14E);
+			}
+			ctx.drawString(font, "JACKPOT", x0 + w - font.width("JACKPOT"), jy - 9, GOLD, false);
 		}
 		boolean crashed = ph == Table.DONE;
 		int lineColor = crashed ? LOSE : WIN;

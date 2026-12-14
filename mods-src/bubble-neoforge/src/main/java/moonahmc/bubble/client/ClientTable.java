@@ -21,6 +21,11 @@ final class ClientTable {
 	static JsonObject state;
 	static long stateAt;
 	static final List<Ball> balls = new ArrayList<>();
+	static double jackpot;
+	static boolean hot;
+	static boolean badBeat;
+	/** When someone last won the jackpot (the table's jackpot card flashes). */
+	static long jackpotAt;
 	static String said = "";
 	static long saidAt;
 
@@ -73,6 +78,7 @@ final class ClientTable {
 				stateAt = now;
 			}
 			case "ball" -> balls.add(new Ball(o, now));
+			case "jackpot" -> jackpotAt = now;
 			case "say" -> {
 				said = o.get("m").getAsString();
 				saidAt = now;
@@ -93,6 +99,9 @@ final class ClientTable {
 		name = o.get("name").getAsString();
 		next = o.get("next").getAsString();
 		switchAt = now + o.get("rotateIn").getAsLong() * 50;
+		jackpot = o.has("jackpot") ? o.get("jackpot").getAsDouble() : jackpot;
+		hot = o.has("hot") && o.get("hot").getAsBoolean();
+		badBeat = o.has("badBeat") && o.get("badBeat").getAsBoolean();
 	}
 
 	/** "3:12" until the switch. */

@@ -91,6 +91,20 @@ public final class Table {
 	private static int minutes = 5;
 	private static int minBet = 5;
 	private static int maxBet = 1000;
+
+	/** The jackpot: a share of every bet goes in; edge-slot Plinko balls, 50x+ cash-outs and Roulette Roulette's green win it. */
+	private static double jackpot = 250;
+	public static final double JACKPOT_SEED = 250;
+	public static final double JACKPOT_CUT = 0.02;
+	public static final double CRASH_JACKPOT = 50;
+	/** Hot Table: winning payouts are this much bigger. */
+	public static final double HOT = 1.5;
+	private static boolean infoDirty;
+	private static String lastBuffs = "";
+	private static final Map<UUID, Long> lastBadBeat = new java.util.HashMap<>();
+	/** Roulette Roulette: where it lands (an index into ROULETTE_ORDER) and when the result is applied. */
+	private static int rrLanded = -1;
+	private static long rrAt;
 	private static final boolean[] inRotation = {true, true, true, true};
 
 	// ------------------------------------------------------------------ state
@@ -211,6 +225,7 @@ public final class Table {
 				minutes = clamp(o.has("minutes") ? o.get("minutes").getAsInt() : 5, 1, 60);
 				minBet = clamp(o.has("minBet") ? o.get("minBet").getAsInt() : 5, 1, 1_000_000);
 				maxBet = clamp(o.has("maxBet") ? o.get("maxBet").getAsInt() : 1000, minBet, 10_000_000);
+				jackpot = o.has("jackpot") ? Math.max(JACKPOT_SEED, o.get("jackpot").getAsDouble()) : JACKPOT_SEED;
 				if (o.has("games")) {
 					JsonObject g = o.getAsJsonObject("games");
 					for (int i = 0; i < GAMES.length; i++) {
@@ -243,6 +258,7 @@ public final class Table {
 		}
 		o.add("games", g);
 		o.addProperty("current", GAMES[game]);
+		o.addProperty("jackpot", Math.floor(jackpot));
 		try {
 			Files.writeString(file(), GSON.toJson(o));
 		} catch (Exception e) {
@@ -308,6 +324,23 @@ public final class Table {
 		if (now % 40 == 0 && !watchers.isEmpty()) {
 			sendState(); // keeps the countdowns honest
 		}
+		if (now % 40 == 0) {
+			String buffs = hot() + "/" + WheelStatus.isOn("bad_beat");
+			if (infoDirty || !buffs.equals(lastBuffs)) {
+				infoDirty = false;
+				lastBuffs = buffs;
+				save();
+				JsonObject i = info();
+				for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+					send(p, i);
+				}
+			}
+		}
+		if (rrLanded >= 0 && now >= rrAt) {
+			int n = ROULETTE_ORDER[rrLanded];
+			rrLanded = -1;
+			rouletteOutcome(n);
+		}
 	}
 
 	private static void rotate(int to) {
@@ -372,7 +405,147 @@ public final class Table {
 			say(p, "Not enough Strange Matter.");
 			return false;
 		}
+		feedPot(bet);
 		return true;
+	}
+
+	private static void feedPot(double bet) {
+		jackpot += bet * JACKPOT_CUT;
+		infoDirty = true;
+	}
+
+	// ------------------------------------------------------------------ hot table, bad beat, the jackpot
+
+	static boolean hot() {
+		return WheelStatus.isOn("hot_table");
+	}
+
+	/** A winning payout, bigger during Hot Table. */
+	private static double win(double paid, double bet) {
+		return paid > bet && hot() ? paid * HOT : paid;
+	}
+
+	/** Bad Beat (wheel): a lost bet brings a zombie right next to you (at most one a second each). */
+	private static void lost(UUID id) {
+		if (!WheelStatus.isOn("bad_beat") || WheelStatus.dispelled("bad_beat", id)) {
+			return;
+		}
+		ServerPlayer p = server.getPlayerList().getPlayer(id);
+		if (p == null || !BubbleServer.counts(p)) {
+			return;
+		}
+		long now = now();
+		if (now - lastBadBeat.getOrDefault(id, -100L) < 20) {
+			return;
+		}
+		lastBadBeat.put(id, now);
+		var level = p.serverLevel();
+		var z = net.minecraft.world.entity.EntityType.ZOMBIE.create(level);
+		if (z == null) {
+			return;
+		}
+		net.minecraft.world.phys.Vec3 at = p.position();
+		for (int i = 0; i < 12; i++) {
+			double a = RNG.nextDouble() * Math.PI * 2;
+			double d = 2 + RNG.nextDouble() * 2;
+			net.minecraft.core.BlockPos bp = net.minecraft.core.BlockPos.containing(p.getX() + Math.cos(a) * d, p.getY(), p.getZ() + Math.sin(a) * d);
+			if (level.getBlockState(bp).getCollisionShape(level, bp).isEmpty() && level.getBlockState(bp.above()).getCollisionShape(level, bp.above()).isEmpty()
+					&& !level.getBlockState(bp.below()).getCollisionShape(level, bp.below()).isEmpty()) {
+				at = net.minecraft.world.phys.Vec3.atBottomCenterOf(bp);
+				break;
+			}
+		}
+		z.moveTo(at.x, at.y, at.z, RNG.nextFloat() * 360, 0);
+		z.finalizeSpawn(level, level.getCurrentDifficultyAt(z.blockPosition()), net.minecraft.world.entity.MobSpawnType.EVENT, null);
+		z.setTarget(p);
+		level.addFreshEntity(z);
+		WheelStatus.markLeaving(z, 120);
+		level.sendParticles(net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE, at.x, at.y + 1, at.z, 12, 0.3, 0.5, 0.3, 0.02);
+		p.displayClientMessage(Component.literal("Bad beat!").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD), true);
+	}
+
+	/** Pays the whole pot to one player and starts it again. */
+	private static void jackpotTo(UUID id, String name, String how) {
+		double won = Math.floor(jackpot);
+		jackpot = JACKPOT_SEED;
+		infoDirty = true;
+		pay(id, won);
+		announceJackpot(name + " won the JACKPOT", how, won);
+		RunLog.add(RunLog.EVENT, name + " won the table jackpot (" + Matter.format(won) + ", " + how + ")");
+	}
+
+	/** Splits the pot between everyone playing. */
+	private static void jackpotSplit(String how) {
+		List<ServerPlayer> ps = server.getPlayerList().getPlayers().stream().filter(BubbleServer::counts).toList();
+		if (ps.isEmpty()) {
+			ps = server.getPlayerList().getPlayers();
+		}
+		if (ps.isEmpty()) {
+			return;
+		}
+		double won = Math.floor(jackpot);
+		double each = Math.floor(won / ps.size());
+		jackpot = JACKPOT_SEED;
+		infoDirty = true;
+		for (ServerPlayer p : ps) {
+			pay(p.getUUID(), each);
+		}
+		announceJackpot("JACKPOT for everyone", how + ": " + Matter.format(each) + " each", won);
+		RunLog.add(RunLog.EVENT, "The table jackpot was split (" + Matter.format(won) + ", " + how + ")");
+	}
+
+	private static void announceJackpot(String headline, String how, double won) {
+		server.getPlayerList().broadcastSystemMessage(Component.literal("★ ").withStyle(ChatFormatting.GOLD)
+				.append(Component.literal(headline + "!").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD))
+				.append(Component.literal(" " + Matter.format(won) + " Strange Matter (" + how + ")").withStyle(ChatFormatting.GRAY)), false);
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+			BubbleServer.title(p, Component.literal("JACKPOT").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+					Component.literal(headline.replace(" JACKPOT", " the jackpot") + ": " + Matter.format(won)).withStyle(ChatFormatting.YELLOW), 5, 60, 15);
+			p.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.8f, 1f);
+		}
+		JsonObject o = new JsonObject();
+		o.addProperty("t", "jackpot");
+		o.addProperty("m", headline + ": " + Matter.format(won));
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+			send(p, o);
+		}
+	}
+
+	// ------------------------------------------------------------------ Roulette Roulette (a random event)
+
+	/** Spins a roulette on everyone's screen: red = a horde, black = a supply drop, green = the jackpot for everyone. */
+	static boolean rouletteRoulette() {
+		return rouletteRoulette(false);
+	}
+
+	private static boolean rouletteRoulette(boolean evenEmpty) {
+		if (server == null || rrLanded >= 0 || !evenEmpty && server.getPlayerList().getPlayers().isEmpty()) {
+			return false;
+		}
+		rrLanded = RNG.nextInt(ROULETTE_ORDER.length);
+		rrAt = now() + Wheel.SPIN_TICKS + 10;
+		List<String> names = new ArrayList<>();
+		List<Integer> colors = new ArrayList<>();
+		for (int n : ROULETTE_ORDER) {
+			int c = rouletteColor(n);
+			names.add(c == 0 ? "0 Jackpot" : c == 1 ? n + " Horde" : n + " Supply");
+			colors.add(c == 0 ? 0xFF2FA866 : c == 1 ? 0xFFC8362B : 0xFF2B2F36);
+		}
+		Wheel.sendSpin(new Wheel.Spin("Roulette Roulette", names, colors, rrLanded, Wheel.SPIN_TICKS),
+				"Roulette Roulette is spinning: red = a horde, black = a supply drop, green = the jackpot for everyone...");
+		return true;
+	}
+
+	private static void rouletteOutcome(int n) {
+		int c = rouletteColor(n);
+		String what = c == 0 ? "GREEN: the jackpot for everyone!" : c == 1 ? "RED: here comes a horde." : "BLACK: a supply drop.";
+		server.getPlayerList().broadcastSystemMessage(Component.literal("Roulette Roulette landed on " + n + ", ").withStyle(ChatFormatting.GRAY)
+				.append(Component.literal(what).withStyle(c == 0 ? ChatFormatting.GREEN : c == 1 ? ChatFormatting.RED : ChatFormatting.WHITE, ChatFormatting.BOLD)), false);
+		switch (c) {
+			case 0 -> jackpotSplit("Roulette Roulette");
+			case 1 -> RandomEvents.fireId("zombie_siege", false);
+			default -> RandomEvents.fireId("supply_drop", true);
+		}
 	}
 
 	private static void refundAll() {
@@ -592,8 +765,14 @@ public final class Table {
 			Ball b = it.next();
 			if (now >= b.due) {
 				it.remove();
-				double won = b.bet * b.mult;
+				double won = win(b.bet * b.mult, b.bet);
 				pay(b.id, won);
+				if (b.mult < 1) {
+					lost(b.id);
+				}
+				if (b.mult == PLINKO[0][0] || b.mult == PLINKO[1][0] || b.mult == PLINKO[2][0]) {
+					jackpotTo(b.id, b.name, "Plinko edge slot");
+				}
 				addFeed(b.id, b.name, b.mult, won, b.bet);
 				ding(b.id, b.mult >= 1);
 				if (b.mult >= 10) {
@@ -654,12 +833,17 @@ public final class Table {
 				int c = List.of("green", "red", "black").indexOf(b.on);
 				if (c == color) {
 					double mult = c == 0 ? 14 : 2;
-					b.paid = b.bet * mult;
+					b.paid = win(b.bet * mult, b.bet);
 					pay(b.id, b.paid);
 					ding(b.id, true);
 					if (c == 0) {
 						bigWin(b.name, "Roulette green", mult, b.paid);
 					}
+				}
+			}
+			for (Bet b : bets.values()) {
+				if (b.paid <= 0) {
+					lost(b.id);
 				}
 			}
 			addHistory(rouletteResult);
@@ -714,9 +898,12 @@ public final class Table {
 
 	private static void cash(Bet b, double m) {
 		b.cashed = m;
-		b.paid = b.bet * m;
+		b.paid = win(b.bet * m, b.bet);
 		pay(b.id, b.paid);
 		ding(b.id, true);
+		if (m >= CRASH_JACKPOT) {
+			jackpotTo(b.id, b.name, "cashed out at " + fmt(m) + "x in Crash");
+		}
 		if (m >= 10) {
 			bigWin(b.name, "Crash", m, b.paid);
 		}
@@ -742,6 +929,7 @@ public final class Table {
 				for (Bet b : bets.values()) {
 					if (b.cashed <= 0) {
 						ding(b.id, false);
+						lost(b.id);
 					}
 				}
 				addHistory(crashAt);
@@ -918,9 +1106,12 @@ public final class Table {
 				b.result = "Lose";
 				mult = 0;
 			}
-			b.paid = b.bet * mult;
+			b.paid = win(b.bet * mult, b.bet);
 			pay(b.id, b.paid);
 			ding(b.id, mult > 1);
+			if (mult < 1) {
+				lost(b.id);
+			}
 		}
 		addHistory(d > 21 ? 0 : d);
 	}
@@ -935,6 +1126,9 @@ public final class Table {
 		o.addProperty("name", NAMES[game]);
 		o.addProperty("next", NAMES[nextGame()]);
 		o.addProperty("rotateIn", Math.max(0, rotateAt - now()));
+		o.addProperty("jackpot", Math.floor(jackpot));
+		o.addProperty("hot", hot());
+		o.addProperty("badBeat", WheelStatus.isOn("bad_beat"));
 		return o;
 	}
 
@@ -1057,6 +1251,11 @@ public final class Table {
 							admin("next", List.of(GAMES).indexOf(com.mojang.brigadier.arguments.StringArgumentType.getString(c, "game")));
 							return reply(c.getSource());
 						})))
+				.then(net.minecraft.commands.Commands.literal("roulette").executes(c -> {
+					boolean ok = rouletteRoulette(true);
+					c.getSource().sendSuccess(() -> Component.literal(ok ? "Roulette Roulette is spinning." : "One is already spinning."), false);
+					return ok ? 1 : 0;
+				}))
 				.then(net.minecraft.commands.Commands.literal("minutes")
 						.then(net.minecraft.commands.Commands.argument("n", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 60))
 								.executes(c -> {
@@ -1066,7 +1265,7 @@ public final class Table {
 	}
 
 	private static int reply(net.minecraft.commands.CommandSourceStack src) {
-		src.sendSuccess(() -> Component.literal(status() + " " + debug()), false);
+		src.sendSuccess(() -> Component.literal(status() + ", jackpot " + Matter.format(Math.floor(jackpot)) + (hot() ? ", HOT" : "") + " " + debug()), false);
 		return 1;
 	}
 

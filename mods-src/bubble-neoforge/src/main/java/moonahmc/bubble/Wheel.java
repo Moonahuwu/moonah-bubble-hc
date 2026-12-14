@@ -598,7 +598,7 @@ public final class Wheel {
 		return 0;
 	}
 
-	private static void sendSpin(Spin spin, String fallback) {
+	static void sendSpin(Spin spin, String fallback) {
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 			if (ServerPlayNetworking.canSend(p, Spin.ID)) {
 				ServerPlayNetworking.send(p, spin);
@@ -1299,7 +1299,9 @@ public final class Wheel {
 				    {"name": "Yeet", "color": "#FF8A65", "actions": [{"type": "yeet", "who": "random", "speed": 30}]},
 				    {"name": "Ragdoll roulette", "color": "#A1887F", "actions": [{"type": "status", "kind": "ragdoll_roulette", "seconds": 120}]},
 				    {"name": "Extra Life", "color": "#E8D44D", "actions": [{"type": "extra_life", "count": 1}]},
-				    {"name": "MORE MORE MORE", "color": "#FF4FD8", "actions": [{"type": "give", "item": "bubble:wheel_spin", "count": 1}]}
+				    {"name": "MORE MORE MORE", "color": "#FF4FD8", "actions": [{"type": "give", "item": "bubble:wheel_spin", "count": 1}]},
+				    {"name": "Hot Table", "color": "#FF7043", "actions": [{"type": "status", "kind": "hot_table", "seconds": 180}]},
+				    {"name": "Bad Beat", "color": "#4E342E", "actions": [{"type": "status", "kind": "bad_beat", "seconds": 180}]}
 				  ]
 				}""").getAsJsonObject();
 	}

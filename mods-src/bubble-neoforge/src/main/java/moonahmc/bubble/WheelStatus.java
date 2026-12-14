@@ -79,6 +79,8 @@ public final class WheelStatus {
 		DEFS.put("ice", new Def("🧊 Ice ground", BossEvent.BossBarColor.BLUE));
 		DEFS.put("fragile", new Def("🦴 Fragile mode", BossEvent.BossBarColor.WHITE));
 		DEFS.put("ragdoll_roulette", new Def("🎲 Ragdoll roulette", BossEvent.BossBarColor.PINK));
+		DEFS.put("hot_table", new Def("🔥 Hot Table: wins pay ×1.5", BossEvent.BossBarColor.RED));
+		DEFS.put("bad_beat", new Def("💀 Bad Beat: lose a bet, get a zombie", BossEvent.BossBarColor.PURPLE));
 	}
 
 	private static final int MAX_LAVA_BLOCKS = 6000;
@@ -98,7 +100,7 @@ public final class WheelStatus {
 	 * Statuses Dispel Magic leaves you in: the two that only pay out, and Fragile mode (one switch for the whole server,
 	 * so it can't be taken off one player).
 	 */
-	private static final java.util.Set<String> NOT_DISPELLED = java.util.Set.of("double_matter", "midas", "fragile");
+	private static final java.util.Set<String> NOT_DISPELLED = java.util.Set.of("double_matter", "midas", "fragile", "hot_table");
 
 	private WheelStatus() {
 	}

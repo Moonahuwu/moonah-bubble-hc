@@ -141,6 +141,10 @@ public final class ShopScreen extends ScaledScreen {
 		ctx.drawString(font, Component.literal(ClientTable.name).withStyle(ChatFormatting.BOLD), x + 21, y + 16, TEXT, false);
 		String next = "next: " + ClientTable.next + " in " + ClientTable.switchIn();
 		ctx.drawString(font, next, x + 21 + font.width(Component.literal(ClientTable.name).withStyle(ChatFormatting.BOLD)) + 8, y + 16, MUTED, false);
+		if (ClientTable.jackpot > 0) {
+			String pot = "Jackpot " + moonahmc.bubble.Matter.format(ClientTable.jackpot) + (ClientTable.hot ? "  \u00B7  HOT \u00D71.5" : "");
+			ctx.drawString(font, pot, x + w - font.width("Play \u203A") - 16 - 12 - font.width(pot), y + 10, 0xFFF2C14E, false);
+		}
 		String play = "Play \u203A";
 		int pw = font.width(play) + 16;
 		roundRect(ctx, x + w - pw - 6, y + 6, pw, 16, 5, hover ? 0xFFFFD36E : 0xFFF2C14E);

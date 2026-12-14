@@ -292,6 +292,14 @@ way through the run).
   - **Ops:** *Admin* at the top of the table: turn it on or off (off refunds open bets), how often it switches, the
     biggest bet, which games are in the rotation, and switch now. Also `/bubble table [on|off|next [game]|minutes <n>]`.
     Saved in `config/bubble-table.json`. The table ignores shop windows; it's always open unless an op turns it off.
+  - **Jackpot (1.45.0):** 2% of every table bet goes into a pot (starts at 250), shown on the banner and under the
+    table's side panel. Won by a Plinko ball in an edge slot, a Crash cash-out at 50× or more (the gold line), or a
+    green on Roulette Roulette (split between everyone playing). Announced with a title for everyone. `/bubble table`
+    shows the pot.
+  - **Hot Table** (wheel slice, 3 min): winning table payouts are ×1.5. **Bad Beat** (wheel slice, 3 min): every bet
+    you lose at the table brings a zombie right next to you (at most one a second; Dispel Magic gets you out of it).
+  - **Roulette Roulette** (random event, `/bubble table roulette` to fire it by hand): a 15-slot roulette spins on
+    everyone's screen. Red brings a zombie siege, black a supply drop, green the jackpot for everyone.
 - **Motion:** Bubble screens ease open; shop tiles lift on hover, the selected tab's highlight slides, the grid slides
   in on a tab change and your balance counts up/down.
 - **Edit mode (ops):** the Edit button in the shop. Click an item to change its price and amount, move it, or remove it.

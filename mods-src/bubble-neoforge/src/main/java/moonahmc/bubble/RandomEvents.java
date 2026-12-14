@@ -55,6 +55,7 @@ import java.util.List;
  *   {"type":"shop_window", "seconds":60}                        the shop opens for everyone for a while
  *   {"type":"boss", "bosses":["bubble:tuff_witch"], "warning":8}  a boss comes for someone after a warning (see Bosses)
  *   {"type":"quantum"}                                          a quantum chest behind someone (see Quantum)
+ *   {"type":"roulette_roulette"}                                a roulette on everyone's screen decides (see Table)
  * Each event can also say "kind": "threat" or "gift" (supply drops, free spins, ammo and shop windows are gifts by
  * default) and "danger": 1-3 (how likely it is to end a run). With the director on (see Director), events come when
  * the group has been calm for a while instead of on the timer, and dangerous ones are rarer early in the run.
@@ -175,6 +176,16 @@ public final class RandomEvents {
 	}
 
 	/** The director: a threat (gift false) or a gift now. True if something happened. */
+	/** Runs the event with this id (even if it's switched off); a random one of that kind if there's no such event. */
+	static boolean fireId(String id, boolean gift) {
+		for (Event e : events) {
+			if (e.id().equals(id)) {
+				return trigger(e, true, null);
+			}
+		}
+		return fire(gift);
+	}
+
 	static boolean fire(boolean gift) {
 		Event ev = pick(gift);
 		return ev != null && trigger(ev, announce, null);
@@ -302,6 +313,7 @@ public final class RandomEvents {
 					yield 1;
 				}
 				case "quantum" -> Quantum.spawnFor(target) ? 1 : 0;
+				case "roulette_roulette" -> Table.rouletteRoulette() ? 1 : 0;
 				case "shop_window" -> {
 					if (!BubbleServer.config.shopWindows) {
 						yield 0;
@@ -727,7 +739,9 @@ public final class RandomEvents {
 				    {"id": "aura_man", "name": "Aura Man", "weight": 1, "type": "boss", "bosses": ["bubble:aura_man"], "warning": 8,
 				     "distance": 18, "danger": 2, "message": "He's coming."},
 				    {"id": "quantum_chest", "name": "Quantum chest", "weight": 2, "type": "quantum", "kind": "gift",
-				     "message": "Something appeared behind someone. Once you see it, don't look away."}
+				     "message": "Something appeared behind someone. Once you see it, don't look away."},
+				    {"id": "roulette_roulette", "name": "Roulette Roulette", "weight": 2, "type": "roulette_roulette", "danger": 1,
+				     "message": "Red: a horde. Black: a supply drop. Green: the jackpot for everyone."}
 				  ]
 				}""").getAsJsonObject();
 		return root;
