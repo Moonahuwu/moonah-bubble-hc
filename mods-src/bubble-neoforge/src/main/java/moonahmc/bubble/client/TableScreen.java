@@ -82,6 +82,15 @@ final class TableScreen extends ScaledScreen {
 
 	private int lastPhase = -1;
 
+	/** When things were first drawn (keyed "w:id", "r:id:colour", "c:id"...), for pop-in and slide-in animations. */
+	private final java.util.Map<String, Long> born = new java.util.HashMap<>();
+	/** Cards on the blackjack table: key -> {arrive start, flip start, value}. */
+	private final java.util.Map<String, long[]> cardAnim = new java.util.HashMap<>();
+	private int dealtThisFrame;
+	private final java.util.Map<String, java.util.UUID> uuids = new java.util.HashMap<>();
+	private final double[] lastTotals = new double[3];
+	private final long[] totalBump = new long[3];
+
 	TableScreen(Screen parent) {
 		super(Component.literal("Live Table"));
 		this.parent = parent;
@@ -193,6 +202,66 @@ final class TableScreen extends ScaledScreen {
 
 	private static String secs(float ticks) {
 		return (int) Math.ceil(ticks / 20f) + "s";
+	}
+
+	private long born(String key) {
+		return born.computeIfAbsent(key, k -> now());
+	}
+
+	private static float clamp01(float t) {
+		return Math.max(0, Math.min(1, t));
+	}
+
+	private static float easeOut(float t) {
+		t = clamp01(t);
+		return 1 - (1 - t) * (1 - t) * (1 - t);
+	}
+
+	/** Overshoots a little and settles (pops). */
+	private static float easeBack(float t) {
+		t = clamp01(t);
+		float c1 = 1.70158f;
+		float c3 = c1 + 1;
+		return 1 + c3 * (t - 1) * (t - 1) * (t - 1) + c1 * (t - 1) * (t - 1);
+	}
+
+	private java.util.UUID uuid(String id) {
+		return uuids.computeIfAbsent(id, k -> {
+			try {
+				return java.util.UUID.fromString(k);
+			} catch (Exception e) {
+				return new java.util.UUID(0, 0);
+			}
+		});
+	}
+
+	private String nameOf(String id) {
+		var conn = minecraft.getConnection();
+		var info = conn == null ? null : conn.getPlayerInfo(uuid(id));
+		return info == null ? "?" : info.getProfile().getName();
+	}
+
+	/** Someone's face (their skin's head), `size` pixels, with a ring round it. */
+	private void face(GuiGraphics ctx, String id, float cx, float cy, int size, float scale, int ring) {
+		if (scale <= 0.01f) {
+			return;
+		}
+		var conn = minecraft.getConnection();
+		var info = conn == null ? null : conn.getPlayerInfo(uuid(id));
+		net.minecraft.client.resources.PlayerSkin skin = info != null ? info.getSkin() : net.minecraft.client.resources.DefaultPlayerSkin.get(uuid(id));
+		ctx.pose().pushPose();
+		ctx.pose().translate(cx, cy, 0);
+		ctx.pose().scale(scale, scale, 1);
+		if (ring != 0) {
+			roundRect(ctx, -size / 2 - 1, -size / 2 - 1, size + 2, size + 2, 2, ring);
+		}
+		net.minecraft.client.gui.components.PlayerFaceRenderer.draw(ctx, skin, -size / 2, -size / 2, size);
+		ctx.pose().popPose();
+	}
+
+	/** A face that pops in the first time it's drawn under `key`. */
+	private void popFace(GuiGraphics ctx, String key, String id, float cx, float cy, int size, int ring) {
+		face(ctx, id, cx, cy, size, easeBack((now() - born(key)) / 320f), ring);
 	}
 
 	private void sound(SoundEvent s, float pitch, float vol) {
@@ -394,6 +463,10 @@ final class TableScreen extends ScaledScreen {
 			rebuildWidgets();
 		}
 		int ph = phase();
+		if (ph != lastPhase && (ph == Table.IDLE || ph == Table.BETTING && lastPhase != Table.IDLE)) {
+			born.keySet().removeIf(k -> !k.startsWith("w:"));
+			cardAnim.clear();
+		}
 		if (ph != lastPhase && lastPhase != -1 && st() != null) {
 			switch (ClientTable.game) {
 				case "crash" -> {
@@ -478,8 +551,27 @@ final class TableScreen extends ScaledScreen {
 		} else {
 			sub = "Next: " + ClientTable.next + " in " + ClientTable.switchIn();
 		}
-		int watching = st() == null ? 0 : st().get("watching").getAsInt();
-		ctx.drawString(font, sub + (watching > 1 ? "   ·   " + watching + " at the table" : ""), left + 22, top + 39, MUTED, false);
+		ctx.drawString(font, sub, left + 22, top + 39, MUTED, false);
+		if (st() != null && st().has("watchers")) {
+			int hx = left + 22 + font.width(sub) + 14;
+			int i = 0;
+			String hover = null;
+			for (JsonElement e : st().getAsJsonArray("watchers")) {
+				if (i >= 12) {
+					break;
+				}
+				String id = e.getAsString();
+				float x = hx + i * 11 + 4.5f;
+				popFace(ctx, "w:" + id, id, x, top + 42.5f, 9, id.equals(me()) ? GOLD : 0xFF2A2F37);
+				if (mouseX >= x - 5 && mouseX < x + 5 && mouseY >= top + 37 && mouseY < top + 48) {
+					hover = nameOf(id);
+				}
+				i++;
+			}
+			if (hover != null) {
+				ctx.renderTooltip(font, Component.literal(hover), mouseX, mouseY);
+			}
+		}
 
 		roundRect(ctx, gx(), gy(), GW, GH, 6, CARD);
 		roundRect(ctx, sx(), gy(), sw(), GH, 6, CARD);
@@ -569,7 +661,10 @@ final class TableScreen extends ScaledScreen {
 				for (JsonElement e : st().getAsJsonArray("feed")) {
 					JsonObject f = e.getAsJsonObject();
 					double m = f.get("m").getAsDouble();
-					ctx.drawString(font, font.plainSubstrByWidth(f.get("n").getAsString(), w - 34), x, y, TEXT, false);
+					if (f.has("id")) {
+						face(ctx, f.get("id").getAsString(), x + 4, y + 3.5f, 8, 1, 0);
+					}
+					ctx.drawString(font, font.plainSubstrByWidth(f.get("n").getAsString(), w - 46), x + 11, y, TEXT, false);
 					String xs = x(m);
 					ctx.drawString(font, xs, x + w - font.width(xs), y, m >= 1 ? WIN : LOSE, false);
 					y += 11;
@@ -603,7 +698,8 @@ final class TableScreen extends ScaledScreen {
 				for (JsonObject b : bets()) {
 					double cash = num(b, "cash");
 					boolean me = b.get("id").getAsString().equals(me());
-					ctx.drawString(font, font.plainSubstrByWidth(b.get("n").getAsString(), w - 40), x, y, me ? GOLD : TEXT, false);
+					popFace(ctx, "l:" + b.get("id").getAsString(), b.get("id").getAsString(), x + 4, y + 3.5f, 8, 0);
+					ctx.drawString(font, font.plainSubstrByWidth(b.get("n").getAsString(), w - 52), x + 11, y, me ? GOLD : TEXT, false);
 					String r = cash > 0 ? x(cash) : crashed ? "lost" : Matter.format(num(b, "b"));
 					ctx.drawString(font, r, x + w - font.width(r), y, cash > 0 ? WIN : crashed ? LOSE : MUTED, false);
 					y += 11;
@@ -692,7 +788,7 @@ final class TableScreen extends ScaledScreen {
 			if (t < 4) { // falling onto the first peg
 				float f = t / 4f;
 				bx = cx;
-				bY = (y0 - 16) + (13) * f * f;
+				bY = (y0 - 18) + 15 * f * f;
 			} else {
 				float k = (t - 4) / Table.PLINKO_ROW_TICKS;
 				int seg = (int) Math.floor(k);
@@ -718,8 +814,8 @@ final class TableScreen extends ScaledScreen {
 					sound(b.mult >= 1 ? SoundEvents.EXPERIENCE_ORB_PICKUP : SoundEvents.NOTE_BLOCK_HAT.value(), b.mult >= 3 ? 1.6f : 1.1f, 0.35f);
 				}
 			}
-			int color = b.id.equals(me) ? GOLD : 0xFF000000 | (b.name.hashCode() & 0x7F7F7F) | 0x404040;
-			roundRect(ctx, Math.round(bx) - 2, Math.round(bY) - 2, 5, 5, 2, color);
+			int ring = b.id.equals(me) ? GOLD : 0xFF000000 | (b.name.hashCode() & 0x7F7F7F) | 0x404040;
+			face(ctx, b.id, bx, bY - 1, 8, 1, ring);
 		}
 	}
 
@@ -817,8 +913,19 @@ final class TableScreen extends ScaledScreen {
 			boolean lost = ph == Table.DONE && result >= 0 && Table.rouletteColor(result) != List.of(1, 0, 2).get(c);
 			roundRect(ctx, x, ty, colW, 16, 4, lost ? 0xFF2A2F37 : (cols[c] & 0x00FFFFFF) | 0x55000000);
 			ctx.drawString(font, heads[c], x + 6, ty + 4, lost ? MUTED : cols[c], false);
+			if (sum != lastTotals[c]) {
+				if (sum > lastTotals[c]) {
+					totalBump[c] = n;
+				}
+				lastTotals[c] = sum;
+			}
 			String total = Matter.format(sum);
-			ctx.drawString(font, total, x + colW - 6 - font.width(total), ty + 4, lost ? MUTED : TEXT, false);
+			float bump = 1 + 0.3f * (1 - clamp01((n - totalBump[c]) / 300f));
+			ctx.pose().pushPose();
+			ctx.pose().translate(x + colW - 6 - font.width(total) * bump, ty + 4 - (bump - 1) * 4, 0);
+			ctx.pose().scale(bump, bump, 1);
+			ctx.drawString(font, total, 0, 0, lost ? MUTED : TEXT, false);
+			ctx.pose().popPose();
 			int ly = ty + 20;
 			for (int i = 0; i < on.size(); i++) {
 				JsonObject b = on.get(i);
@@ -827,11 +934,18 @@ final class TableScreen extends ScaledScreen {
 					break;
 				}
 				boolean mine = b.get("id").getAsString().equals(me);
-				ctx.drawString(font, font.plainSubstrByWidth(b.get("n").getAsString(), colW - 44), x + 2, ly, lost ? MUTED : mine ? GOLD : TEXT, false);
+				String key = "r:" + b.get("id").getAsString() + ":" + colors[c];
+				int slide = Math.round((1 - easeOut((n - born(key)) / 260f)) * -14);
 				double paid = num(b, "paid");
+				if (paid > 0) {
+					float glow = 0.5f + 0.5f * (float) Math.sin(n / 180.0);
+					roundRect(ctx, x, ly - 2, colW, 12, 3, lerpColor(0x2236C27A, 0x5536C27A, glow));
+				}
+				popFace(ctx, key, b.get("id").getAsString(), x + 6 + slide, ly + 3.5f, 8, mine ? GOLD : 0);
+				ctx.drawString(font, font.plainSubstrByWidth(b.get("n").getAsString(), colW - 56), x + 13 + slide, ly, lost ? MUTED : mine ? GOLD : TEXT, false);
 				String amt = paid > 0 ? "+" + Matter.format(paid) : Matter.format(num(b, "b"));
 				ctx.drawString(font, amt, x + colW - 2 - font.width(amt), ly, paid > 0 ? WIN : lost ? LOSE : MUTED, false);
-				ly += 10;
+				ly += 12;
 			}
 		}
 	}
@@ -895,6 +1009,43 @@ final class TableScreen extends ScaledScreen {
 				ctx.fill(x0 + px, py - 1, x0 + px + 2, py + 1, lineColor);
 			}
 		}
+		// faces: still in = riding the tip; cashed out = popped off where they left; crashed = falling
+		if (ph == Table.RUN || ph == Table.DONE) {
+			float tipX = x0 + Math.min(1, t / xMax) * w;
+			float tipY = (float) (bottom - (m - 1) / (yMax - 1) * h);
+			long nowMs = now();
+			ctx.enableScissor(Math.round(gx() * uiScale), Math.round(gy() * uiScale), Math.round((gx() + GW) * uiScale), Math.round((gy() + GH) * uiScale));
+			int rider = 0;
+			for (JsonObject b : bets()) {
+				String id = b.get("id").getAsString();
+				double c = num(b, "cash");
+				if (c > 0) {
+					float cx = (float) (x0 + Math.min(1, Math.log(c) / Table.CRASH_K / xMax) * w);
+					float cy = (float) (bottom - (c - 1) / (yMax - 1) * h);
+					float pt = (nowMs - born("c:" + id)) / 600f;
+					float rise = easeOut(pt) * 12;
+					face(ctx, id, cx, cy - 6 - rise, 9, easeBack(pt), WIN);
+					ctx.pose().pushPose();
+					ctx.pose().translate(cx + 7, cy - 9 - rise, 0);
+					ctx.pose().scale(0.7f, 0.7f, 1);
+					ctx.drawString(font, x(c), 0, 0, WIN, true);
+					ctx.pose().popPose();
+				} else {
+					float rx = Math.max(x0 + 6, tipX - 8 - rider * 11);
+					float ry = tipY - 10;
+					if (crashed) {
+						float fall = age() / 20f;
+						ry += fall * fall * 160 + fall * 20;
+						rx -= fall * 30 * (rider % 2 == 0 ? 1 : -0.5f);
+					} else {
+						ry += (float) Math.sin(nowMs / 140.0 + rider) * 1.2f;
+					}
+					face(ctx, id, rx, ry, 9, 1, crashed ? LOSE : id.equals(me()) ? GOLD : 0xFF2A2F37);
+					rider++;
+				}
+			}
+			ctx.disableScissor();
+		}
 		// my cash-out line
 		JsonObject mine = mine();
 		if (mine != null && num(mine, "cash") > 0) {
@@ -941,10 +1092,14 @@ final class TableScreen extends ScaledScreen {
 		int step = 14;
 		int dx = gx() + GW / 2 - (Math.max(1, shown) * step + (cw - step)) / 2;
 		int dy = gy() + 24;
+		dealtThisFrame = 0;
+		// the shoe, top right
+		roundRect(ctx, gx() + GW - 34, gy() + 22, 22, 30, 3, 0x66000000);
+		card(ctx, gx() + GW - 33, gy() + 22, 0);
 		List<Integer> visible = new ArrayList<>();
 		for (int i = 0; i < shown; i++) {
 			int c = d.get(i).getAsInt();
-			card(ctx, dx + i * step, dy, c);
+			animCard(ctx, "d:" + i, c, dx + i * step, dy);
 			if (c > 0) {
 				visible.add(c);
 			}
@@ -972,14 +1127,21 @@ final class TableScreen extends ScaledScreen {
 			if (isMe) {
 				roundRect(ctx, x + 2, sy - 4, seatW - 4, GH - (sy - gy()) - 2, 5, 0xFF222A26);
 			}
-			String nm = font.plainSubstrByWidth(b.get("n").getAsString(), seatW - 8);
-			ctx.drawString(font, nm, x + seatW / 2 - font.width(nm) / 2, sy, isMe ? GOLD : TEXT, false);
+			String res0 = b.get("res").getAsString();
+			if (!res0.isEmpty() && num(b, "paid") > num(b, "b")) {
+				float glow = 0.5f + 0.5f * (float) Math.sin(now() / 180.0);
+				roundRect(ctx, x + 2, sy - 4, seatW - 4, GH - (sy - gy()) - 2, 5, lerpColor(0x2236C27A, 0x6636C27A, glow));
+			}
+			String nm = font.plainSubstrByWidth(b.get("n").getAsString(), seatW - 20);
+			int nw = font.width(nm) + 12;
+			popFace(ctx, "s:" + b.get("id").getAsString(), b.get("id").getAsString(), x + seatW / 2 - nw / 2 + 4.5f, sy + 3.5f, 9, isMe ? GOLD : 0);
+			ctx.drawString(font, nm, x + seatW / 2 - nw / 2 + 12, sy, isMe ? GOLD : TEXT, false);
 			JsonArray cards = b.getAsJsonArray("cards");
 			int n = cards.size();
 			int cs = Math.min(step, n <= 1 ? step : (seatW - 10 - cw) / (n - 1));
 			int cx = x + seatW / 2 - ((n - 1) * cs + cw) / 2;
 			for (int k = 0; k < n; k++) {
-				card(ctx, cx + k * cs, sy + 12, cards.get(k).getAsInt());
+				animCard(ctx, "h:" + b.get("id").getAsString() + ":" + k, cards.get(k).getAsInt(), cx + k * cs, sy + 12);
 			}
 			int total = b.get("total").getAsInt();
 			String res = b.get("res").getAsString();
@@ -995,6 +1157,46 @@ final class TableScreen extends ScaledScreen {
 			String amt = num(b, "paid") > 0 ? "+" + Matter.format(num(b, "paid")) : Matter.format(num(b, "b"));
 			ctx.drawString(font, amt, x + seatW / 2 - font.width(amt) / 2, sy + 58, num(b, "paid") > 0 ? WIN : MUTED, false);
 		}
+	}
+
+	/** A card that slides out of the shoe face down, then turns over (and turns over again if its value changes: the hole card). */
+	private void animCard(GuiGraphics ctx, String key, int value, int tx, int ty) {
+		long n = now();
+		long[] c = cardAnim.get(key);
+		if (c == null) {
+			long start = n + dealtThisFrame++ * 110L;
+			c = new long[] {start, start + 230, value};
+			cardAnim.put(key, c);
+		} else if (c[2] != value) {
+			c[1] = n;
+			c[2] = value;
+		}
+		float t = (n - c[0]) / 230f;
+		if (t < 0) {
+			return;
+		}
+		float e = easeOut(t);
+		float sx0 = gx() + GW - 33;
+		float sy0 = gy() + 22;
+		float x = sx0 + (tx - sx0) * e;
+		float y = sy0 + (ty - sy0) * e - (float) Math.sin(Math.PI * clamp01(t)) * 6;
+		float ft = (n - c[1]) / 170f;
+		int shown = value;
+		float scaleX = 1;
+		if (ft < 0) {
+			shown = 0;
+		} else if (ft < 1) {
+			scaleX = Math.max(0.05f, Math.abs(1 - 2 * ft));
+			if (ft < 0.5f) {
+				shown = 0;
+			}
+		}
+		ctx.pose().pushPose();
+		ctx.pose().translate(x + 10, y + 14, 0);
+		ctx.pose().scale(scaleX, 1, 1);
+		ctx.pose().translate(-10, -14, 0);
+		card(ctx, 0, 0, shown);
+		ctx.pose().popPose();
 	}
 
 	/** A playing card (0 = face down). */

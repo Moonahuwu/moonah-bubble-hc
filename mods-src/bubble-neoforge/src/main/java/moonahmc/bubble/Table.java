@@ -418,8 +418,9 @@ public final class Table {
 		}
 	}
 
-	private static void addFeed(String name, double mult, double won, double bet) {
+	private static void addFeed(UUID id, String name, double mult, double won, double bet) {
 		JsonObject f = new JsonObject();
+		f.addProperty("id", id.toString());
 		f.addProperty("n", name);
 		f.addProperty("m", mult);
 		f.addProperty("w", won);
@@ -445,10 +446,14 @@ public final class Table {
 		String what = str(a, "a");
 		if (what.equals("watch")) {
 			if (a.has("on") && a.get("on").getAsBoolean()) {
-				watchers.add(p.getUUID());
-				send(p, state());
-			} else {
-				watchers.remove(p.getUUID());
+				boolean joined = watchers.add(p.getUUID());
+				if (joined) {
+					sendState(); // everyone sees the new face at the table
+				} else {
+					send(p, state());
+				}
+			} else if (watchers.remove(p.getUUID())) {
+				sendState();
 			}
 			return;
 		}
@@ -589,7 +594,7 @@ public final class Table {
 				it.remove();
 				double won = b.bet * b.mult;
 				pay(b.id, won);
-				addFeed(b.name, b.mult, won, b.bet);
+				addFeed(b.id, b.name, b.mult, won, b.bet);
 				ding(b.id, b.mult >= 1);
 				if (b.mult >= 10) {
 					bigWin(b.name, "Plinko", b.mult, won);
@@ -942,6 +947,11 @@ public final class Table {
 		o.addProperty("max", maxBet);
 		o.addProperty("minutes", minutes);
 		o.addProperty("watching", watchers.size());
+		JsonArray seen = new JsonArray();
+		for (UUID id : watchers) {
+			seen.add(id.toString());
+		}
+		o.add("watchers", seen);
 		JsonArray rot = new JsonArray();
 		for (boolean b : inRotation) {
 			rot.add(b);

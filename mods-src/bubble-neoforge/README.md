@@ -276,6 +276,10 @@ way through the run).
   the order Plinko, Roulette, Blackjack, Crash; a round in play always finishes first. The switch shows on everyone's
   action bar, and wins of 10× or more (and roulette greens) are announced in chat. Bets are 5 to 1,000 by default, from
   your Strange Matter; the space bar plays (drop, bet, cash out). The server decides every result.
+  - **Faces (1.43.0):** everyone at the table shows as their skin's face along the top. Plinko balls are the dropper's
+    face, roulette bets slide in with the bettor's face, Crash players ride the tip of the curve (cashing out pops your
+    face off where you left; whoever's still on falls when it crashes), and blackjack seats have faces, with cards dealt
+    out of the shoe and turned over.
   - **Plinko:** 12 rows, low, medium or high risk (0.5–10×, 0.3–33×, 0.2–170×; about 99% back on average). Up to 6
     balls in the air at once; other players' balls fall on the same board.
   - **Roulette:** a 15-slot strip like CS. Red 1–7 and black 8–14 pay 2×, green 0 pays 14×. The first bet starts a
@@ -298,6 +302,18 @@ way through the run).
 - Balances are saved in the world (`bubble-matter.json`), so everyone starts at 0 in a new world. "Another life" keeps them.
 - Items from mods that aren't installed are hidden (and kept in the file). The default tabs list both Sophisticated
   Backpacks and Traveler's Backpack items, so whichever one is installed shows up.
+
+## Quantum chests (1.43.0)
+
+Every 3 to 8 minutes during a run, a loot chest turns up behind someone or tucked in a corner near them, somewhere
+nobody is looking. A faint chime where it appears is the only clue. It's a Lootr chest, so everyone who opens it gets
+their own loot (dungeon, mineshaft, desert and jungle temple loot; rarely buried treasure, bastion, end city or ancient
+city). It only exists while it's observed: once someone has seen it, the moment nobody can see it (not in front of
+anyone's eyes, or a wall in the way), it's gone, loot and all. Anything you put in it goes too. Never noticed, it fades
+after 2 minutes. At most 3 at once; none survive a server restart.
+
+- Settings: `config/bubble-quantum.json` (on/off, minutes between, how many at once, the loot tables and their weights).
+- Ops: `/bubble quantum` (status), `on` / `off`, `spawn [player]` (one behind them now). The Admin status card shows it.
 
 ## Creepers and other mobs
 

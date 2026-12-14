@@ -83,6 +83,7 @@ public final class AdminStatus {
 		}
 		out.add(ShopWindows.status(p));
 		out.add(Table.status());
+		out.add(Quantum.status());
 		out.add(Revive.statusLine());
 		return out;
 	}
