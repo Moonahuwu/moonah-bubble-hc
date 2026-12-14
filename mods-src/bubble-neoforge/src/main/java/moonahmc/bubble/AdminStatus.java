@@ -82,6 +82,7 @@ public final class AdminStatus {
 			out.add(next < 0 ? "Random events: waiting for the run" : "Random events: next in about " + clock(next));
 		}
 		out.add(ShopWindows.status(p));
+		out.add(Table.status());
 		out.add(Revive.statusLine());
 		return out;
 	}

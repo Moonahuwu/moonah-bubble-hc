@@ -1,0 +1,125 @@
+package moonahmc.bubble.client;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import moonahmc.bubble.Table;
+import moonahmc.bubble.client.net.ClientPlayNetworking;
+import net.minecraft.Util;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** What the client knows about the live table (server Table): which game is up, and when at the table, its whole state. */
+final class ClientTable {
+	static boolean on;
+	static String game = "";
+	static String name = "";
+	static String next = "";
+	/** When the table switches games (Util.getMillis()). */
+	static long switchAt;
+	/** The full state, only while the table screen is open (null before the first one). */
+	static JsonObject state;
+	static long stateAt;
+	static final List<Ball> balls = new ArrayList<>();
+	static String said = "";
+	static long saidAt;
+
+	/** A Plinko ball someone dropped; it falls on the client from `at`. */
+	static final class Ball {
+		final String id;
+		final String name;
+		final String path;
+		final int risk;
+		final double bet;
+		final double mult;
+		final long at;
+		boolean landed;
+
+		Ball(JsonObject o, long at) {
+			id = o.get("id").getAsString();
+			name = o.get("n").getAsString();
+			path = o.get("path").getAsString();
+			risk = o.get("risk").getAsInt();
+			bet = o.get("bet").getAsDouble();
+			mult = o.get("m").getAsDouble();
+			this.at = at;
+		}
+
+		int slot() {
+			int r = 0;
+			for (int i = 0; i < path.length(); i++) {
+				r += path.charAt(i) == 'R' ? 1 : 0;
+			}
+			return r;
+		}
+	}
+
+	private ClientTable() {
+	}
+
+	static void receive(String json) {
+		JsonObject o;
+		try {
+			o = JsonParser.parseString(json).getAsJsonObject();
+		} catch (Exception e) {
+			return;
+		}
+		long now = Util.getMillis();
+		switch (o.get("t").getAsString()) {
+			case "info" -> apply(o, now);
+			case "state" -> {
+				apply(o, now);
+				state = o;
+				stateAt = now;
+			}
+			case "ball" -> balls.add(new Ball(o, now));
+			case "say" -> {
+				said = o.get("m").getAsString();
+				saidAt = now;
+			}
+			default -> {
+			}
+		}
+	}
+
+	private static void apply(JsonObject o, long now) {
+		String g = o.get("game").getAsString();
+		if (!g.equals(game)) {
+			balls.clear();
+			state = null;
+		}
+		on = o.get("on").getAsBoolean();
+		game = g;
+		name = o.get("name").getAsString();
+		next = o.get("next").getAsString();
+		switchAt = now + o.get("rotateIn").getAsLong() * 50;
+	}
+
+	/** "3:12" until the switch. */
+	static String switchIn() {
+		long s = Math.max(0, (switchAt - Util.getMillis() + 999) / 1000);
+		return s / 60 + ":" + String.format(java.util.Locale.ROOT, "%02d", s % 60);
+	}
+
+	static void send(JsonObject o) {
+		ClientPlayNetworking.send(new Table.Act(o.toString()));
+	}
+
+	static void watch(boolean on) {
+		JsonObject o = new JsonObject();
+		o.addProperty("a", "watch");
+		o.addProperty("on", on);
+		send(o);
+		if (!on) {
+			balls.clear();
+		}
+	}
+
+	/** Left the server: forget it all. */
+	static void reset() {
+		on = false;
+		game = "";
+		state = null;
+		balls.clear();
+	}
+}

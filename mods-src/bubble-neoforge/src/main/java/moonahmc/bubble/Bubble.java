@@ -33,6 +33,7 @@ public final class Bubble {
 		Knockdown.init(); // the Knockdown item: things it has knocked out of the air, on their way down
 		CurrencyAdmin.init(); // ops: give/take/set Strange Matter and Eidolons
 		Gamble.init(); // case opening (shop Gamble tab)
+		Table.init(); // the live table on the Gamble side: Plinko, Roulette, Blackjack, Crash, switching every few minutes
 		Lobby.init(); // ready-up lobby at the start of a run
 		RunModifiers.init(); // wheel modifiers + upgrade attributes
 		Eidolons.init(); // permanent currency, upgrades, cosmetics, hall of fame, bets

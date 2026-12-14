@@ -271,6 +271,22 @@ way through the run).
     of the total; stored as `"odds": [..5 numbers..]`). Pick a tier to see its items: click one twice to remove it, or
     click anything in your inventory (shown below) to add a copy, enchantments and all (saved as a full `stack`).
     Saved to `config/bubble-cases.json` and used from the next case opened.
+- **Live table (1.42.0):** the Gamble side opens with a *LIVE TABLE* banner. Click it to sit down at whichever game is
+  up. Everyone at the table sees everyone's bets, balls, hands and cash-outs. The game switches every 5 minutes, in
+  the order Plinko, Roulette, Blackjack, Crash; a round in play always finishes first. The switch shows on everyone's
+  action bar, and wins of 10× or more (and roulette greens) are announced in chat. Bets are 5 to 1,000 by default, from
+  your Strange Matter; the space bar plays (drop, bet, cash out). The server decides every result.
+  - **Plinko:** 12 rows, low, medium or high risk (0.5–10×, 0.3–33×, 0.2–170×; about 99% back on average). Up to 6
+    balls in the air at once; other players' balls fall on the same board.
+  - **Roulette:** a 15-slot strip like CS. Red 1–7 and black 8–14 pay 2×, green 0 pays 14×. The first bet starts a
+    15 s countdown; you can bet on several colours.
+  - **Blackjack:** up to 6 seats, everyone plays at once (25 s to act). The dealer stands on 17, blackjack pays 3:2, and
+    you can double on your first two cards (no splits).
+  - **Crash:** the multiplier climbs (2× at 10 s, 4× at 20 s, 10× at 33 s) until it crashes at a random point (96% back
+    on average, up to 100×). Cash out in time, or set an auto cash-out before the round.
+  - **Ops:** *Admin* at the top of the table: turn it on or off (off refunds open bets), how often it switches, the
+    biggest bet, which games are in the rotation, and switch now. Also `/bubble table [on|off|next [game]|minutes <n>]`.
+    Saved in `config/bubble-table.json`. The table ignores shop windows; it's always open unless an op turns it off.
 - **Motion:** Bubble screens ease open; shop tiles lift on hover, the selected tab's highlight slides, the grid slides
   in on a tab change and your balance counts up/down.
 - **Edit mode (ops):** the Edit button in the shop. Click an item to change its price and amount, move it, or remove it.
