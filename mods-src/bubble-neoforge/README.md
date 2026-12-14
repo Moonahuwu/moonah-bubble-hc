@@ -565,11 +565,18 @@ With the director off, every 10 to 20 minutes of a run (not in the lobby) someth
 - **Free Wheel Spin:** the mid-run wheel spins by itself.
 - **Ammo drop:** a barrel of ammo lands 6-14 blocks from everyone who has a gun, with 4 magazines for each gun they're
   carrying and a beam over it. It only comes up when someone playing has a gun.
+- **The TUFF Witch** and **Aura Man (1.44.0):** a title warns everyone, then the boss comes for someone 8 seconds
+  later with a lightning strike, like the wheel's "Summon a boss". They pay out like any boss.
+- **Quantum chest (1.44.0, a gift):** a quantum chest appears behind someone (see Quantum chests).
+
+Any event can be fired by hand from Admin > Random events (announced or silent); these three are added to an existing
+`config/bubble-events.json` once.
 
 Event mobs hunt the player they spawned near, and leave again after a few minutes (they puff away) so they don't pile
 up. Announced events get a chat line, a title and a horn. Ops: `/bubble event [id] [silent]` (no id = a random one).
 Event types for your own: `horde` (`entity` or `entities`, `count`, `min`/`max` distance, `side`, `air`,
-`leave_after`), `status`, `supply_drop`, `wheel`, `ammo_drop` (`magazines`, `min`/`max` distance).
+`leave_after`), `status`, `supply_drop`, `wheel`, `ammo_drop` (`magazines`, `min`/`max` distance), `boss` (`bosses`,
+`warning` seconds, `distance`), `quantum`.
 
 ## Start-of-run wheel
 

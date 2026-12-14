@@ -53,6 +53,8 @@ import java.util.List;
  *   {"type":"supply_drop", "min":20, "max":40, "tables":[...]}  a loot chest lands nearby, with a beam of particles
  *   {"type":"wheel"}                                            a free spin of the mid-run wheel
  *   {"type":"shop_window", "seconds":60}                        the shop opens for everyone for a while
+ *   {"type":"boss", "bosses":["bubble:tuff_witch"], "warning":8}  a boss comes for someone after a warning (see Bosses)
+ *   {"type":"quantum"}                                          a quantum chest behind someone (see Quantum)
  * Each event can also say "kind": "threat" or "gift" (supply drops, free spins, ammo and shop windows are gifts by
  * default) and "danger": 1-3 (how likely it is to end a run). With the director on (see Director), events come when
  * the group has been calm for a while instead of on the timer, and dangerous ones are rarer early in the run.
@@ -184,7 +186,7 @@ public final class RandomEvents {
 		}
 		String type = e.def().has("type") ? e.def().get("type").getAsString() : "";
 		return switch (type) {
-			case "supply_drop", "wheel", "ammo_drop", "shop_window" -> true;
+			case "supply_drop", "wheel", "ammo_drop", "shop_window", "quantum" -> true;
 			default -> false;
 		};
 	}
@@ -295,6 +297,11 @@ public final class RandomEvents {
 				case "supply_drop" -> supplyDrop(target, d, loud);
 				case "ammo_drop" -> ammoDrop(playing, d, loud);
 				case "wheel" -> Wheel.spinMidRun(target) == null ? 1 : 0;
+				case "boss" -> { // with a warning title first, like the wheel's "Summon a boss"
+					Bosses.wheelBoss(playing, d);
+					yield 1;
+				}
+				case "quantum" -> Quantum.spawnFor(target) ? 1 : 0;
 				case "shop_window" -> {
 					if (!BubbleServer.config.shopWindows) {
 						yield 0;
@@ -714,7 +721,13 @@ public final class RandomEvents {
 				    {"id": "enderman_horde", "name": "Enderman pack", "weight": 2, "type": "horde", "entity": "minecraft:enderman", "count": 6,
 				     "min": 14, "max": 24, "leave_after": 300, "danger": 1, "message": "Pearls, delivered. Mind your eyes."},
 				    {"id": "shop_window", "name": "The shop's open", "weight": 2, "type": "shop_window", "seconds": 60, "kind": "gift",
-				     "message": "Everyone can shop for a minute."}
+				     "message": "Everyone can shop for a minute."},
+				    {"id": "tuff_witch", "name": "The TUFF Witch", "weight": 1, "type": "boss", "bosses": ["bubble:tuff_witch"], "warning": 8,
+				     "distance": 18, "danger": 2, "message": "Spread out. Her big potion curses everyone it lands on."},
+				    {"id": "aura_man", "name": "Aura Man", "weight": 1, "type": "boss", "bosses": ["bubble:aura_man"], "warning": 8,
+				     "distance": 18, "danger": 2, "message": "He's coming."},
+				    {"id": "quantum_chest", "name": "Quantum chest", "weight": 2, "type": "quantum", "kind": "gift",
+				     "message": "Something appeared behind someone. Once you see it, don't look away."}
 				  ]
 				}""").getAsJsonObject();
 		return root;
