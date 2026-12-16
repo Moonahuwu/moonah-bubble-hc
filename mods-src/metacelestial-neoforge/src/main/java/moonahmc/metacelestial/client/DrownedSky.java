@@ -18,9 +18,10 @@ import java.util.Random;
 
 /**
  * The arena's sky. No sun, no moon, no texture: a blood-dusk horizon fading to a near-black purple overhead, pink
- * stars, and the black hole in the south, far too close: its dark middle alone is fifty degrees across. It's the
- * picture HoleShader works out (BlackHole's flat drawing if that can't be used). In the last phase it shrinks, and
- * when the boss dies it all but goes out.
+ * stars, and the black hole in the south, far too close: its dark middle alone is over seventy degrees across, and
+ * its foot is under the horizon (the world is drawn over the sky, so the sea cuts it off). It's the picture HoleShader
+ * works out (BlackHole's flat drawing if that can't be used). In the last phase it shrinks, and when the boss dies it
+ * all but goes out.
  * <p>
  * The clouds are the game's own cloud map, drawn here as one flat sheet behind the hole and parted round its dark
  * middle. They drift west like the game's own; whenever the fight turns a corner (the entrance, a new phase, the
@@ -30,10 +31,13 @@ import java.util.Random;
 public final class DrownedSky extends DimensionSpecialEffects {
 	/** How far away the sky is drawn (it only has to be inside the far plane). */
 	private static final double FAR = 100;
-	/** How far off the hole's picture is drawn in the sky pass: near enough that its corners stay inside the far plane. */
-	private static final double HOLE_DISTANCE = 40;
+	/**
+	 * How far off the hole's picture is drawn in the sky pass: near enough that its corners (three and a half times as
+	 * far) stay inside the far plane at the shortest render distance.
+	 */
+	private static final double HOLE_DISTANCE = 26;
 	/** Half the angle the black body takes up in the sky. */
-	public static final double HOLE_ANGLE = Math.toRadians(26);
+	public static final double HOLE_ANGLE = Math.toRadians(36);
 	/** How fast the clouds race backward when the fight turns a corner, in blocks of cloud map a tick (they drift at 0.03). */
 	private static final double CLOUD_RUSH = 1.6;
 	private static final int ZENITH = 0x0A0411, BELOW = 0x0C0512;
@@ -204,7 +208,8 @@ public final class DrownedSky extends DimensionSpecialEffects {
 			double roll = Math.toRadians(14), tilt = Math.toRadians(15);
 			Vec3 over = UP.scale(Math.cos(roll)).add(RIGHT.scale(Math.sin(roll)));
 			Vec3 axis = over.scale(Math.cos(tilt)).subtract(HOLE.scale(Math.sin(tilt))).normalize();
-			BlackHole.draw(c, body * size, origin, axis, depth, false, holeBright(wet), time, ClientConfig.quality());
+			// (a ball this close shows more than its radius: this is the radius that looks HOLE_ANGLE wide)
+			BlackHole.draw(c, distance * Math.sin(HOLE_ANGLE) * size, origin, axis, depth, false, holeBright(wet), time, ClientConfig.quality());
 		}
 
 		if (flash > 0.01) {
@@ -224,10 +229,10 @@ public final class DrownedSky extends DimensionSpecialEffects {
 		if (fluid == FogType.LAVA || fluid == FogType.POWDER_SNOW) {
 			return;
 		}
-		// The picture is three times as wide as it is far, and all of it has to stay inside what the game draws (its far
-		// plane is four times the render distance). And no farther than it must be: packs lay their haze on by distance,
-		// and far enough out it swallows the hole.
-		double distance = Mth.clamp(mc.options.getEffectiveRenderDistance() * 16 * 1.5, 48, 150);
+		// The picture is nearly five times as wide as it is far, and all of it has to stay inside what the game draws (its
+		// far plane is four times the render distance; the picture's corners are 3.4 times as far as its middle). And no
+		// farther than it must be: packs lay their haze on by distance, and far enough out it swallows the hole.
+		double distance = Mth.clamp(mc.options.getEffectiveRenderDistance() * 16 * 1.1, 35, 150);
 		hole(cam, distance, true, time, wet(mc), partial);
 	}
 

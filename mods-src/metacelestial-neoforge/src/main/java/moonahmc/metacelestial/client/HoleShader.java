@@ -36,7 +36,8 @@ final class HoleShader {
 	static final double EXTENT = 8;
 	/** The dark middle's radius as it comes out, in hole radii: light aimed nearer than this never gets away. */
 	static final double SHADOW = 2.5;
-	private static final int PICTURE = 1024;
+	/** The painted picture's side in pixels: every one is worked out every frame, so no more than its rim needs to look smooth. */
+	private static final int PICTURE = 1536;
 	private static final int BLACK = 0xFF040302;
 
 	private static ShaderInstance shader;

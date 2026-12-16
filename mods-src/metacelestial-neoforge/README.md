@@ -24,7 +24,8 @@ in `pack/` yet.
 - **Metastellar Collapse**, a new debuff that takes your maximum health instead of your health, and a wall of light
   that deals it when a phase's task is left undone too long.
 - **Dying Stars**: packs of fast white wither skeletons that can't follow you under the water.
-- **The black hole in the sky** is five times as wide, worked out pixel by pixel, and shrinks as the fight ends.
+- **The black hole in the sky** is seven times as wide and so low that the horizon cuts off its foot. It is worked
+  out pixel by pixel, and shrinks as the fight ends.
 - **The sea floor** is made of the game's own sparkle particles and enchanting-table letters, in many more colours.
 - **Clouds** race backward whenever the fight turns a corner.
 - **Fallen Cherubs fly.** They used to hang in the air when the only player was in creative mode.
@@ -99,8 +100,8 @@ All of them need operator rights.
 ## The arena
 
 `metacelestial:the_drowned_heaven`: a flat sea 50,000 blocks across, always night, under a black hole in the southern
-sky that is far too close: its dark middle alone is fifty degrees across. It shrinks in the last phase and all but
-goes out when the boss dies.
+sky that is far too close: its dark middle alone is over seventy degrees across, and its foot is under the horizon.
+It shrinks in the last phase and all but goes out when the boss dies.
 
 - **You walk on the water.** Its top is solid from above for anything alive. **Sneak to sink**, swim as usual, come back
   up through it from below. Items and bullets go through. Landing on it never hurts. Steps on it chime and leave
@@ -291,8 +292,9 @@ And these were different before:
 - **The floor's lights are drawn on the water's surface**, placed where you would see them through it. Vanilla water is
   too murky for anything under it to glow. With a shader pack they are drawn on the floor itself.
 - **The black hole's light is bent, the sky behind it is not.** The picture follows light round the hole, so the far
-  side of its disk arches over the top; the stars and clouds behind it are only hidden, not smeared. Nothing reads the
-  screen back, so it works with every graphics setting.
+  side of its disk arches over the top; the stars and clouds behind it are only hidden, not smeared. One thing is not
+  as light would have it: that arch is pulled in onto the rim of the dark middle, where light alone would leave it
+  standing clear of it. Nothing reads the screen back, so it works with every graphics setting.
 - **Sounds** are vanilla sounds, repitched. The "glass-water" footstep is an amethyst step with a water drop under it,
   not a recorded sound.
 - **The way in** comes to rest 1.6 blocks off the ground (the spec says about 2), so you walk into it without jumping.
@@ -370,6 +372,18 @@ the launcher's own libraries and arguments, offline, into a copy of the test wor
   arena with the black hole drawn under BSL, and closed when asked. No crash report, and no error from this mod.
 - It was started from a script, not from the launcher's own window: the launcher was in use. 0.1.0 was started from
   the launcher itself, and the profile is made the same way.
+
+After all of that the black hole was made half as big again, lowered until the horizon cuts off its foot, and its
+arch pulled in onto its rim. With that build only these were run again:
+
+- **The whole way in singleplayer**, with only this mod: the ritual, the boss coming down out of the hole (which is
+  lower now), the fight, the death, the portal home. No error in the log.
+- **The hole looked at from nine places** (as you arrive, looking up at it, level with the sea, from the water line,
+  its top, to each side, from under water, and shrunk in phase 7), with only this mod and with Sodium, Iris and BSL:
+  the sea cuts off its foot, the arch lies along the top of the dark middle, and under BSL it is the painted one.
+  From under water it is a dim outline through the surface without a pack, and can't be seen at all under BSL.
+
+The runs above were not repeated with it, and the built jar was not started again outside the development client.
 
 Found by these runs and fixed before this build: you couldn't take a node on the next ring while still near the one
 you held; a pack of Dying Stars could kill an unarmoured player in seconds (now one hit a second from the lot); their

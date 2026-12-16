@@ -13,6 +13,11 @@
 //   - it gets away: nothing, except that a ray that only just got away, after skimming the hole, is the thin bright
 //     ring at the edge of the dark.
 //
+// One thing is not as light would have it. Seen from this little above the disk's plane, the far side's arch would
+// stand well clear of the dark middle, a second ring hanging over it. Here the picture outside the dark middle is
+// squeezed toward the middle's rim, over the top of the hole and under it, so the arch lies along the rim like a part
+// of it. Along the disk (to its left and right) nothing is squeezed, and the disk in front of the hole is untouched.
+//
 // The disk is streaks of noise. Matter near the hole goes round faster than matter far out, so a streak is always
 // being stretched; left alone it would wind up into mush. So the streaks are drawn twice, each copy wound for a while
 // and then swapped for a fresh one while the other is at its clearest: the winding never stops and never piles up.
@@ -33,6 +38,8 @@ const float R_OUT = 7.2;    // ...to here
 const float START = 14.0;   // where a ray starts, this far in front of the hole
 const float TILT = 0.30;    // how far from edge-on the disk is seen
 const float ROLL = 0.24;    // and how far the whole picture leans over
+const float RIM = 2.5;      // the dark middle's radius as it comes out, in hole radii
+const float HUG = 3.0;      // over and under the hole, what is outside the rim is drawn this many times nearer to it
 
 // the fight's colours
 const vec3 BONE = vec3(0.984, 0.973, 0.937);
@@ -110,13 +117,17 @@ void main() {
     float cr = cos(ROLL), sr = sin(ROLL);
     p = vec2(p.x * cr + p.y * sr, -p.x * sr + p.y * cr);
     float b = length(p);
+    // which ray this pixel shows: its own, or over and under the hole one from farther out (the squeeze)
+    float squeeze = 1.0 + (HUG - 1.0) * smoothstep(0.3, 0.9, abs(p.y) / max(b, 0.001));
+    vec2 q = b > RIM ? p * ((RIM + (b - RIM) * squeeze) / b) : p;
+    float bq = length(q);
 
     vec3 light = vec3(0.0);
     float hidden = 0.0;
 
     // only rays that pass near the hole or the disk are worth following
-    if (b < 5.6 || (abs(p.x) < R_OUT + 1.0 && abs(p.y) < 4.2)) {
-        vec3 x = vec3(p, -START);
+    if (bq < 5.6 || (abs(q.x) < R_OUT + 1.0 && abs(q.y) < 4.2)) {
+        vec3 x = vec3(q, -START);
         vec3 v = vec3(0.0, 0.0, 1.0);
         vec3 axis = normalize(vec3(0.0, cos(TILT), -sin(TILT)));
         vec3 e1 = vec3(1.0, 0.0, 0.0);
@@ -163,8 +174,8 @@ void main() {
         if (!gone && r < 2.2) {
             hidden = 1.0; // still circling the hole when its steps ran out: it wasn't coming back
         }
-        // the last light that gets away
-        float ring = exp(-max(0.0, closest - 1.5) * 7.0) * step(1.0, closest);
+        // the last light that gets away (as wide where the picture is squeezed as where it isn't)
+        float ring = exp(-max(0.0, closest - 1.5) * 7.0 / sqrt(squeeze)) * step(1.0, closest);
         light += (1.0 - hidden) * mix(GOLD, BONE, 0.7) * ring * 1.3;
     }
 

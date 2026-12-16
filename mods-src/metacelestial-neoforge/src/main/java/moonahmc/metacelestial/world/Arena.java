@@ -33,8 +33,11 @@ public final class Arena {
 	/** The top face of the sea bed. */
 	public static final double FLOOR = 59;
 	public static final double BORDER_SIZE = 50_000;
-	/** Which way the sky's black hole is: south, 40 degrees up. Players arrive facing it and the boss comes down from it. */
-	public static final Vec3 HOLE_DIR = new Vec3(0, Math.sin(Math.toRadians(40)), Math.cos(Math.toRadians(40)));
+	/**
+	 * Which way the sky's black hole is: south, 30 degrees up, which puts the foot of its dark middle under the horizon.
+	 * Players arrive facing it and the boss comes down from it.
+	 */
+	public static final Vec3 HOLE_DIR = new Vec3(0, Math.sin(Math.toRadians(30)), Math.cos(Math.toRadians(30)));
 
 	private Arena() {
 	}
