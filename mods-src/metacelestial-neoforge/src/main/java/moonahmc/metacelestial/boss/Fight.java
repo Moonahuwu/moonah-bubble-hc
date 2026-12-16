@@ -170,7 +170,7 @@ public final class Fight {
 		Vec3 rest = f.anchor.add(0, HOVER, 0);
 		if (entrance) {
 			f.entering = ENTRANCE_TICKS;
-			f.entranceFrom = rest.add(Arena.HOLE_DIR.scale(133));
+			f.entranceFrom = rest.add(Arena.HOLE_DIR.scale(118));
 			f.spawnBoss(f.entranceFrom);
 			Net.beam(arena, f.entranceFrom, rest.add(0, -HOVER, 0), 5, ENTRANCE_TICKS + 10, Palette.BONE);
 			arena.playSound(null, BlockPos.containing(rest), SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 6f, 0.6f);

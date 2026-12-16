@@ -104,6 +104,7 @@ public final class WorldFx {
 		Draw.forward = new Vec3(look.x, look.y, look.z);
 		fine = ClientConfig.quality() != ClientConfig.Quality.LOW;
 		Draw.smooth(ClientConfig.shaderPack());
+		Bend.begin(cam, time);
 		try {
 			draw(level);
 		} catch (RuntimeException e) {
@@ -130,6 +131,9 @@ public final class WorldFx {
 			// a shader pack owns the sky: the hole and the Orrery's stars are put in the world, behind everything else here
 			DrownedSky.inWorld(Minecraft.getInstance(), cam, time, partial);
 		}
+		if (arena) {
+			DrownedSky.bendLight(Minecraft.getInstance(), partial);
+		}
 		List<Entity> mine = new ArrayList<>();
 		for (Entity e : level.entitiesForRendering()) {
 			if (e instanceof SingularityPortal p) {
@@ -138,6 +142,8 @@ public final class WorldFx {
 				float open = p.open(partial);
 				if (open > 0.02f && near(c, 400)) {
 					BlackHole.draw(c, p.radius() * open, cam, null, true, 0.9 + 0.1 * Math.sin(time * 0.13), time, ClientConfig.quality());
+					// what is behind it crowds in round it
+					Bend.round(cam, c, p.radius() * open, p.radius() * open * 3.5, 1.6, 0);
 				}
 			} else if (e instanceof MetaTarget || e instanceof HaloGeyser || e instanceof FallenStarEntity || e instanceof AnomalyEntity
 					|| e instanceof MetaSkull || e instanceof SunderedHalo || e instanceof EggRitualEntity || e instanceof MetaIllusion) {
@@ -896,6 +902,8 @@ public final class WorldFx {
 			Vec3 v = Z.scale(Math.cos(lean)).add(Y.scale(Math.sin(lean)));
 			ring(c, X, v, 3.5, 0.1, Palette.BONE, 0.95);
 			ring(c, X, v, 3.8, 0.22, Palette.WOUND, 0.35);
+			// and it bends the light that passes it
+			Bend.round(cam, c, r, r * 2.4, 1.1, 0);
 		} else if (s.has(Net.VEIL_DOWN)) {
 			for (int i = 0; i < 10; i++) {
 				long seed = 0x51EDL + i + (long) Math.floor(time / 6) * 31;
@@ -1115,6 +1123,10 @@ public final class WorldFx {
 					Draw.beam(g, c.add(d.scale(far)), c.add(d.scale(far + size * 0.5 * (1 - k))), cam, 0.3, Palette.BONE, 0.7 * (1 - k));
 				}
 				glow(c, 1 + size * 0.5 * k, Palette.BONE, k * (1 - k) * 3.5);
+				if (size >= 5) {
+					// a big one drags what is behind it in with it, harder as it closes
+					Bend.round(cam, c, 0, size * 1.6 * (1 - out) + 0.5, 0.6 + 1.4 * k, 0);
+				}
 			}
 			case Net.NOVA -> {
 				// the blast wave, on the sea and in the air

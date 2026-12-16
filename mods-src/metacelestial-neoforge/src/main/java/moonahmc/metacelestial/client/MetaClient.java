@@ -1,10 +1,14 @@
 package moonahmc.metacelestial.client;
 
+import com.mojang.brigadier.arguments.DoubleArgumentType;
 import moonahmc.metacelestial.Content;
 import moonahmc.metacelestial.Net;
 import moonahmc.metacelestial.Metacelestial;
 import moonahmc.metacelestial.world.Arena;
 import net.minecraft.client.Minecraft;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.client.renderer.entity.NoopRenderer;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
@@ -14,6 +18,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
@@ -57,6 +62,7 @@ public final class MetaClient {
 			Remix.reload(manager);
 		}));
 		modBus.addListener(HoleShader::register);
+		modBus.addListener(Bend::register);
 		modBus.addListener((RegisterClientExtensionsEvent e) -> e.registerItem(new IClientItemExtensions() {
 			@Override
 			public BlockEntityWithoutLevelRenderer getCustomRenderer() {
@@ -95,7 +101,33 @@ public final class MetaClient {
 					AbyssFloor.renderSurface(e.getPoseStack().last().pose(), e.getCamera(), partial);
 				}
 				WorldFx.render(e.getPoseStack(), e.getCamera(), partial);
+			} else if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
+				// everything is drawn, a shader pack's last pass included: now the light can be bent
+				Bend.apply(e.getModelViewMatrix(), e.getProjectionMatrix());
 			}
 		});
+		// /metabend <pull> [twist] [ripples]: hang a lens eight blocks in front of you, to see what a setting does
+		NeoForge.EVENT_BUS.addListener((RegisterClientCommandsEvent e) -> e.getDispatcher().register(Commands.literal("metabend")
+				.then(Commands.literal("off").executes(c -> tryLens(c.getSource(), false, 0, 0, 0)))
+				.then(Commands.argument("pull", DoubleArgumentType.doubleArg(-0.9, 3))
+						.executes(c -> tryLens(c.getSource(), true, DoubleArgumentType.getDouble(c, "pull"), 0, 0))
+						.then(Commands.argument("twist", DoubleArgumentType.doubleArg(-6.3, 6.3))
+								.executes(c -> tryLens(c.getSource(), true, DoubleArgumentType.getDouble(c, "pull"), DoubleArgumentType.getDouble(c, "twist"), 0))
+								.then(Commands.argument("ripples", DoubleArgumentType.doubleArg(0, 0.3))
+										.executes(c -> tryLens(c.getSource(), true, DoubleArgumentType.getDouble(c, "pull"),
+												DoubleArgumentType.getDouble(c, "twist"), DoubleArgumentType.getDouble(c, "ripples"))))))));
+	}
+
+	private static int tryLens(CommandSourceStack source, boolean on, double pull, double twist, double ripples) {
+		Minecraft mc = Minecraft.getInstance();
+		if (!on || mc.player == null) {
+			Bend.tryLens(null, 0, 0, 0);
+			source.sendSuccess(() -> Component.literal("The lens is gone"), false);
+			return 1;
+		}
+		Bend.tryLens(mc.player.getEyePosition().add(mc.player.getLookAngle().scale(8)), pull, twist, ripples);
+		source.sendSuccess(() -> Component.literal(Bend.on() ? "A lens hangs eight blocks in front of where you stood. /metabend off takes it away"
+				: "Light bending is off (lightBending in config/metacelestial-client.json)"), false);
+		return 1;
 	}
 }

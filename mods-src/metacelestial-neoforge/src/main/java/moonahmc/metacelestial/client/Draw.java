@@ -214,6 +214,22 @@ public final class Draw {
 		restore();
 	}
 
+	/** Draw textured quads (`vtPaint`) with a program of our own, exactly as it paints them: nothing behind shows. */
+	public static void flushCopy(BufferBuilder buf, ShaderInstance shader) {
+		MeshData mesh = end(buf);
+		if (mesh == null) {
+			return;
+		}
+		RenderSystem.setShader(() -> shader);
+		RenderSystem.setShaderColor(1, 1, 1, 1);
+		RenderSystem.disableBlend();
+		RenderSystem.disableDepthTest();
+		RenderSystem.depthMask(false);
+		RenderSystem.disableCull();
+		BufferUploader.drawWithShader(mesh);
+		restore();
+	}
+
 	/** Draw as plain solid paint: no blending, and only the faces turned toward you. */
 	public static void flushSolid(BufferBuilder buf) {
 		boolean textured = AS_TEXTURED.remove(buf) != null;

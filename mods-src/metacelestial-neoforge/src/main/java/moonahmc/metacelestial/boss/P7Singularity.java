@@ -84,7 +84,7 @@ final class P7Singularity extends Phase {
 	Vec3 hover() {
 		if (transition > 0) {
 			// up at the hole for the first two thirds, then back down
-			return transition > TRANSITION / 3 ? hold.add(Arena.HOLE_DIR.scale(62)) : hold;
+			return transition > TRANSITION / 3 ? hold.add(Arena.HOLE_DIR.scale(55)) : hold;
 		}
 		return guardDown ? new Vec3(f.boss.getX(), Arena.SURFACE + 4, f.boss.getZ()) : null;
 	}

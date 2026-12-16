@@ -7,10 +7,31 @@ one player can finish it.
 It needs GeckoLib (already in the pack) and nothing else. It does not need Bubble or the pack's server, so it can be
 tried alone in singleplayer. Built for NeoForge 21.1.267.
 
-**Status: 0.2.1, second playable build.** It runs from the summoning to the way out. 0.2.0 reworked phases 2 and 3,
-added a debuff and a pack of adds, and changed most of what the fight looks like (see *New in 0.2.0*); 0.2.1 changes
-the black hole. It has been checked by scripted runs in a development client (see *What was tested*), not yet by
-people playing it, and it is not in `pack/` yet.
+**Status: 0.2.2, second playable build.** It runs from the summoning to the way out. 0.2.0 reworked phases 2 and 3,
+added a debuff and a pack of adds, and changed most of what the fight looks like (see *New in 0.2.0*); 0.2.1 and
+0.2.2 change the black hole, and 0.2.2 adds bent light. It has been checked by scripted runs in a development client
+(see *What was tested*), not yet by people playing it, and it is not in `pack/` yet.
+
+## New in 0.2.2
+
+- **No gap between the black hole and its ring.** Round the hole the disk used to start a little way off the dark
+  middle, and dark sky showed between the two. Now it reaches in to the rim everywhere. The band of the disk across
+  the front is as it was.
+- **Lower again**: 12 degrees up instead of 30, so the lowest third of the dark middle is under the horizon and the
+  sea cuts straight through it. The boss comes out of its middle low over the sea, and comets come in flatter.
+- **Bent light**, a new effect. Once the world is drawn, the finished picture is moved and stretched as if light had
+  been turned on its way to you: pulled in toward a point, pushed away from it, twisted round it, or in ripples. It
+  bends only what is behind the thing that bends it: you, your hand and whatever stands in front stay as they are.
+  It is used round the sky's black hole (the stars, the clouds and the hole's own disk crowd in to its rim), round
+  the way in and the way out, round the Horizon Veil in phase 7, and in the big implosions (the egg's collapse, the
+  start of the wall of light, the Veil closing and breaking, the boss's death).
+  - `/metabend <pull> [twist] [ripples]` hangs a lens eight blocks in front of you to see what the numbers do, and
+    `/metabend off` takes it away. Pull is -0.9 to 3 (below 0 pushes outward, like a magnifying glass), twist is in
+    radians, ripples 0 to 0.3. Anyone may use it; only you see it.
+  - `lightBending: false` in `config/metacelestial-client.json` turns all of it off.
+  - It works with a shader pack: it runs after the pack has finished the frame (see *Shader packs*).
+  - For whoever adds to the mod: `client/Bend.java`. Call `Bend.round`, `Bend.sky` or `Bend.ripples` every frame the
+    thing is there; up to eight lenses a frame.
 
 ## New in 0.2.1
 
@@ -93,7 +114,7 @@ The short way to the fight:
 | `/metacelestial status` | What the fight is doing. |
 | `/metacelestial reset` | End the fight and forget it. |
 
-All of them need operator rights.
+All of them need operator rights. `/metabend` (see *New in 0.2.2*) does not: it only changes what you see.
 
 ## Summoning
 
@@ -110,7 +131,8 @@ All of them need operator rights.
 ## The arena
 
 `metacelestial:the_drowned_heaven`: a flat sea 50,000 blocks across, always night, under a black hole in the southern
-sky that is far too close: its dark middle alone is over seventy degrees across, and its foot is under the horizon.
+sky that is far too close: its dark middle alone is over seventy degrees across, and the lowest third of it is under
+the horizon.
 It shrinks in the last phase and all but goes out when the boss dies.
 
 - **You walk on the water.** Its top is solid from above for anything alive. **Sneak to sink**, swim as usual, come back
@@ -252,6 +274,7 @@ for 30 seconds the fight is lost and the egg comes back at the overworld portal.
 | `clouds` | `SKY` | `SKY`: the arena's own flat clouds, behind the black hole. `VANILLA`: the game's clouds, tinted (they pass in front of the hole). `OFF`. |
 | `shaderPackLight` | 13 | Only with a shader pack on: the light the fight's creatures carry, 0 to 15. Without a pack it is always 15. Lower it if the white Wither burns out under your pack. |
 | `shaderPackGlow` | 0.4 | Only with a shader pack on: how brightly the Wither's eyes glow, 0.05 to 1. |
+| `lightBending` | `true` | Light bends round the black holes, the portals and the Veil: what is behind them is drawn stretched toward them. `false` leaves the picture as it is drawn (one pass over the screen less for the graphics card). |
 
 ### Shader packs
 
@@ -267,8 +290,13 @@ a plain white shape, its cracks and its eyes with it. So with a pack on, the cre
 15), the Wither's cracks are painted on its skin instead of glowing, and its eyes glow at `shaderPackGlow` (0.4) of
 their brightness. Both numbers were picked by eye under BSL.
 
+Bent light (0.2.2) needs nothing from a pack. It takes the frame the pack has finished, with all the pack did to it,
+and the depth the world was drawn with, and moves the frame's pixels. With a pack the hand is already in that frame;
+it is nearer than any lens, so it is left alone like everything else in front of one.
+
 Under another pack: if the Wither is a white blur, lower `shaderPackLight`; if it is dull, raise it. If the floor's
 lights are missing, set `abyssFloorMode` to `TEXTURE`. If the hole's picture is wrong, set `blackHoleQuality` to `LOW`.
+If the picture tears or smears round the hole or a portal, set `lightBending` to `false`.
 
 ### Other mods
 
@@ -301,10 +329,13 @@ And these were different before:
   7 it turns round the hole. `clouds: VANILLA` gives the spec's version.
 - **The floor's lights are drawn on the water's surface**, placed where you would see them through it. Vanilla water is
   too murky for anything under it to glow. With a shader pack they are drawn on the floor itself.
-- **The black hole's light is bent, the sky behind it is not.** The picture follows light round the hole, so the far
-  side of its disk arches over the top; the stars and clouds behind it are only hidden, not smeared. One thing is not
-  as light would have it: that arch is pulled in onto the rim of the dark middle, where light alone would leave it
-  standing clear of it. Nothing reads the screen back, so it works with every graphics setting.
+- **The black hole's light is bent in two steps.** Its picture follows light round the hole, so the far side of its
+  disk arches over the top. Two things in the picture are not as light would have it: that arch is pulled in onto the
+  rim of the dark middle, where light alone would leave it standing clear, and round the hole the disk is filled in
+  as far as the rim, where light alone would leave a dark gap. Then the finished frame is bent round the hole (*Bent
+  light*, 0.2.2), which crowds the stars and clouds in to the rim too. That second step is an effect, not a
+  calculation: it pulls by an amount picked by eye. It bends only the sky; the sea, the arena and whoever is in it are
+  in front of the hole.
 - **Sounds** are vanilla sounds, repitched. The "glass-water" footstep is an amethyst step with a water drop under it,
   not a recorded sound.
 - **The way in** comes to rest 1.6 blocks off the ground (the spec says about 2), so you walk into it without jumping.
@@ -315,7 +346,7 @@ And these were different before:
 
 By scripted runs of the development client (NeoForge 21.1.267): a script types the commands, aims the player's view,
 holds keys and takes screenshots; the logs were read and the screenshots looked at one by one. Nobody has played it
-yet. Everything below was run with 0.2.0 unless it says 0.2.1, and the game's window was never in focus.
+yet. Everything below was run with 0.2.0 unless it says 0.2.1 or 0.2.2, and the game's window was never in focus.
 
 With only this mod and GeckoLib, in singleplayer:
 
@@ -393,6 +424,29 @@ the launcher's own libraries and arguments, offline, into a copy of the test wor
   From under water it is a dim outline through the surface without a pack, and can't be seen at all under BSL.
 
 The runs above were not repeated with it, and the built jar was not started again outside the development client.
+
+0.2.2 is 0.2.1 with the black hole filled in and lowered, and with bent light (see *New in 0.2.2*). With 0.2.2 these
+were run, each once with only this mod and once with Sodium, Iris and BSL 10.1.8:
+
+- **The lens of `/metabend`** in front of a brick wall in the overworld, with a gold pillar standing between the
+  player and the lens: pull, push, twist and ripples each bend the wall; the pillar, the hand, the hotbar and the
+  chat are not bent; from the side the lens stays where it was hung; `/metabend off` leaves the picture as it was.
+- **The sky's hole** with the bending off and on, from the places of the 0.2.1 run: the disk meets the rim all the
+  way round, the horizon cuts through the dark middle, and with the bending on the picture has no streaks at the
+  screen's edge and no kink in the horizon. The boss, its cherubs and the player in front of the hole are not bent.
+- **Phase 7** with the bending off and on: without a pack the horizon behind the Veil rises toward it, also where
+  the Veil stands in front of the sky's hole and two lenses overlap. Under BSL the sea is too dark to see that;
+  nothing in the picture is torn.
+- **The whole way in singleplayer**: the ritual and the way in (bent), the boss coming out of the lowered hole, the
+  fight, the death, the way out (bent), home. No error in the log.
+
+- **The built jar** in the Prism profile of the 0.2.0 run, next to 47 other mods with Iris and BSL on, started
+  straight from Java as before: into a world, 25 seconds, closed. The game lists it as 0.2.2 and no error in the log
+  names it. That world is the overworld, so this run shows the jar loads, not the bending.
+
+Not run with 0.2.2: two players on a server, and the fight next to the pack's other mods. Not looked at: the bending
+while the picture moves (these were still pictures), what it costs in frames, and any pack other than BSL. The big
+implosions were not caught in a picture; they use the same lens as `/metabend`.
 
 Found by these runs and fixed before this build: you couldn't take a node on the next ring while still near the one
 you held; a pack of Dying Stars could kill an unarmoured player in seconds (now one hit a second from the lot); their

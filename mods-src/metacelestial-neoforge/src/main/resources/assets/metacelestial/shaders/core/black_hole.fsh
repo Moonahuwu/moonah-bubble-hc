@@ -13,10 +13,14 @@
 //   - it gets away: nothing, except that a ray that only just got away, after skimming the hole, is the thin bright
 //     ring at the edge of the dark.
 //
-// One thing is not as light would have it. Seen from this little above the disk's plane, the far side's arch would
-// stand well clear of the dark middle, a second ring hanging over it. Here the picture outside the dark middle is
-// squeezed toward the middle's rim, over the top of the hole and under it, so the arch lies along the rim like a part
-// of it. Along the disk (to its left and right) nothing is squeezed, and the disk in front of the hole is untouched.
+// Two things are not as light would have it, both so that no dark gap is left between the dark middle and the disk:
+//   - Seen from this little above the disk's plane, the far side's arch would stand well clear of the dark middle, a
+//     second ring hanging over it. Here the picture outside the dark middle is squeezed toward the middle's rim, over
+//     the top of the hole and under it, so the arch lies along the rim like a part of it. Along the disk (to its left
+//     and right) nothing is squeezed.
+//   - The disk has a hole in its middle wider than the dark middle looks, which showed as a dark wedge on either side.
+//     For pixels outside the dark middle the disk reaches further in (R_FILL), until it meets the rim. For pixels
+//     inside it the disk is as it was, so the band across the front of the hole is untouched.
 //
 // The disk is streaks of noise. Matter near the hole goes round faster than matter far out, so a streak is always
 // being stretched; left alone it would wind up into mush. So the streaks are drawn twice, each copy wound for a while
@@ -34,6 +38,7 @@ out vec4 fragColor;
 const float PI = 3.14159265;
 const float EXTENT = 8.0;   // from the picture's middle to its edge, in hole radii
 const float R_IN = 2.6;     // the disk, from here...
+const float R_FILL = 1.6;   // (from here, where it is seen outside the dark middle)
 const float R_OUT = 7.2;    // ...to here
 const float START = 14.0;   // where a ray starts, this far in front of the hole
 const float TILT = 0.30;    // how far from edge-on the disk is seen
@@ -86,9 +91,11 @@ vec3 ramp(float t) {
 }
 
 // the disk's light where a ray crosses it (rgb), and how solid it is there (a)
-vec4 disk(vec3 x, vec3 going, vec3 axis, vec3 e1, vec3 e2) {
+// (`outside`: 0 for a pixel inside the dark middle, 1 for one outside it)
+vec4 disk(vec3 x, vec3 going, vec3 axis, vec3 e1, vec3 e2, float outside) {
     float r = length(x);
-    if (r < R_IN || r > R_OUT) {
+    float inner = mix(R_IN, R_FILL, outside);
+    if (r < inner || r > R_OUT) {
         return vec4(0.0);
     }
     float turn = atan(dot(x, e2), dot(x, e1));
@@ -98,11 +105,13 @@ vec4 disk(vec3 x, vec3 going, vec3 axis, vec3 e1, vec3 e2) {
     float whole = Time * 0.0022;
     float n = streaks(r, turn - whole - (speed - 0.2) * t1 * cycle * 0.02) * (1.0 - abs(2.0 * t1 - 1.0))
             + streaks(r, turn - whole - (speed - 0.2) * t2 * cycle * 0.02 + 2.1) * (1.0 - abs(2.0 * t2 - 1.0));
-    float edge = smoothstep(R_IN, R_IN + 0.5, r) * (1.0 - smoothstep(R_OUT - 2.8, R_OUT, r));
-    float heat = pow(R_IN / r, 1.15);
+    float edge = smoothstep(inner, inner + mix(0.5, 0.3, outside), r) * (1.0 - smoothstep(R_OUT - 2.8, R_OUT, r));
+    // (the part that fills the gap is as hot and as fast as the disk's old inner edge, no more)
+    float hot = max(r, R_IN);
+    float heat = pow(R_IN / hot, 1.15);
     // the side turning toward the eye is brighter, the side turning away dimmer
     vec3 orbit = normalize(cross(axis, x));
-    float beta = 0.8 * sqrt(0.5 / r);
+    float beta = 0.8 * sqrt(0.5 / hot);
     float toward = dot(orbit, -going);
     float doppler = sqrt(1.0 - beta * beta) / (1.0 - beta * toward);
     float glow = heat * edge * (0.5 + 1.6 * n * n) * pow(doppler, 2.4);
@@ -121,6 +130,7 @@ void main() {
     float squeeze = 1.0 + (HUG - 1.0) * smoothstep(0.3, 0.9, abs(p.y) / max(b, 0.001));
     vec2 q = b > RIM ? p * ((RIM + (b - RIM) * squeeze) / b) : p;
     float bq = length(q);
+    float outside = smoothstep(RIM - 0.25, RIM + 0.05, b);
 
     vec3 light = vec3(0.0);
     float hidden = 0.0;
@@ -156,7 +166,7 @@ void main() {
             float nextSide = dot(next, axis);
             if (nextSide * side < 0.0) {
                 vec3 hit = mix(x, next, side / (side - nextSide));
-                vec4 d = disk(hit, normalize(v), axis, e1, e2);
+                vec4 d = disk(hit, normalize(v), axis, e1, e2, outside);
                 light += (1.0 - hidden) * d.rgb;
                 hidden += (1.0 - hidden) * d.a;
                 if (hidden > 0.995) {

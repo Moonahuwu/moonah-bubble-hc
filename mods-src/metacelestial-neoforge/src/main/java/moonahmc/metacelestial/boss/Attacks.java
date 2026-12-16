@@ -543,7 +543,7 @@ final class Attacks {
 	static void comet(Fight f, Vec3 target, int delay, double radius, int scatter) {
 		ServerLevel level = f.level;
 		Net.telegraph(level, Net.CIRCLE, target, radius, 0, 0, delay, Palette.WOUND);
-		Vec3 from = target.add(Arena.HOLE_DIR.scale(62)).add(0, 8, 0);
+		Vec3 from = target.add(Arena.HOLE_DIR.scale(55)).add(0, 8, 0);
 		MetaSkull c = MetaSkull.shoot(level, MetaSkull.COMET, from, target.subtract(from).scale(1.0 / delay), delay + 4, 0.28);
 		c.target = target;
 		c.onImpact = s -> {

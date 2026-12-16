@@ -19,9 +19,9 @@ import java.util.Random;
 /**
  * The arena's sky. No sun, no moon, no texture: a blood-dusk horizon fading to a near-black purple overhead, pink
  * stars, and the black hole in the south, far too close: its dark middle alone is over seventy degrees across, and
- * its foot is under the horizon (the world is drawn over the sky, so the sea cuts it off). It's the picture HoleShader
- * works out (BlackHole's flat drawing if that can't be used). In the last phase it shrinks, and when the boss dies it
- * all but goes out.
+ * its lowest third is under the horizon (the world is drawn over the sky, so the sea cuts it off). It's the picture
+ * HoleShader works out (BlackHole's flat drawing if that can't be used), and the light round it is bent (Bend). In the
+ * last phase it shrinks, and when the boss dies it all but goes out.
  * <p>
  * The clouds are the game's own cloud map, drawn here as one flat sheet behind the hole and parted round its dark
  * middle. They drift west like the game's own; whenever the fight turns a corner (the entrance, a new phase, the
@@ -234,6 +234,20 @@ public final class DrownedSky extends DimensionSpecialEffects {
 		// farther than it must be: packs lay their haze on by distance, and far enough out it swallows the hole.
 		double distance = Mth.clamp(mc.options.getEffectiveRenderDistance() * 16 * 1.1, 35, 150);
 		hole(cam, distance, true, time, wet(mc), partial);
+	}
+
+	/**
+	 * The hole bends the light round it: the stars, the clouds and the hole's own disk are drawn crowded in toward its
+	 * rim. Only the sky: the sea, the arena and who stands in it are in front of the hole and stay as they are.
+	 */
+	static void bendLight(Minecraft mc, float partial) {
+		FogType fluid = mc.gameRenderer.getMainCamera().getFluidInCamera();
+		double size = ClientFight.holeSize(partial);
+		if (fluid != FogType.NONE || size < 0.05) {
+			return;
+		}
+		double rim = Math.tan(HOLE_ANGLE) * size;
+		Bend.sky(HOLE, Math.atan(rim), Math.atan(rim * 1.9), Bend.ONLY_SKY, 1, 0.9, 0);
 	}
 
 	/**

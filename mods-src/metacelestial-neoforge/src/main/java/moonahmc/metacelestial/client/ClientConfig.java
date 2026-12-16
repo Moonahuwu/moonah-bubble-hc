@@ -24,6 +24,8 @@ import java.nio.file.Path;
  * Wither's white skin out until nothing on it can be seen. Lower is dimmer; 13 is white under BSL without the burn.</li>
  * <li><b>shaderPackGlow</b>: 0.05 to 1, only with a shader pack on: how brightly the Wither's eyes glow. At 1, BSL's
  * bloom turns them from magenta to white.</li>
+ * <li><b>lightBending</b>: true or false. Light bends round the black holes: what is behind them is drawn stretched
+ * and crowded round their rims (see Bend). False leaves every pixel where it was drawn.</li>
  * </ul>
  */
 public final class ClientConfig {
@@ -48,6 +50,7 @@ public final class ClientConfig {
 	public Clouds clouds = Clouds.SKY;
 	public int shaderPackLight = 13;
 	public float shaderPackGlow = 0.4f;
+	public boolean lightBending = true;
 
 	private static boolean shaders;
 	private static Method irisInstance, irisInUse;
