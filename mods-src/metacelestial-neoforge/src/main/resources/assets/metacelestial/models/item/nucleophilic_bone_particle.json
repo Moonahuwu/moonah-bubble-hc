@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "metacelestial:item/nucleophilic_bone_particle"
+  }
+}

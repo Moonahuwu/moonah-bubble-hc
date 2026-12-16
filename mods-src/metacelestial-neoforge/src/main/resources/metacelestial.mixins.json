@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "package": "moonahmc.metacelestial.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "LiquidBlockMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "client": [
+    "ClientLevelMixin"
+  ]
+}

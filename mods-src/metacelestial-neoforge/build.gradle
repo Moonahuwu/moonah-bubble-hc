@@ -1,0 +1,58 @@
+plugins {
+	id 'java-library'
+	id 'net.neoforged.moddev' version '2.0.148'
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+	archivesName = 'metacelestial-neoforge'
+}
+
+neoForge {
+	version = project.neo_version
+
+	mods {
+		metacelestial {
+			sourceSet sourceSets.main
+		}
+	}
+
+	runs {
+		// Dev server for testing (./gradlew runServer), runs in run/
+		server {
+			server()
+			programArgument '--nogui'
+		}
+		// Dev client for looking at the renderers (./gradlew runClient), also runs in run/
+		client {
+			client()
+		}
+	}
+}
+
+dependencies {
+	// GeckoLib: needed (the boss's models and animations). Also on the dev runs' classpath.
+	implementation files('libs/geckolib-neoforge-1.21.1-4.9.3.jar')
+	// Jade: only to compile the optional integration (compat/JadeCompat). The mod runs without it.
+	compileOnly files('libs/Jade-1.21.1-NeoForge-15.10.6.jar')
+}
+
+jar {
+	// dev-only test harnesses (kept out of git too) never ship
+	exclude 'moonahmc/metacelestial/dev/**'
+}
+
+processResources {
+	def props = [version: project.version, neo_version: project.neo_version]
+	inputs.properties props
+	filesMatching("META-INF/neoforge.mods.toml") {
+		expand props
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 21
+	it.options.encoding = 'UTF-8'
+}

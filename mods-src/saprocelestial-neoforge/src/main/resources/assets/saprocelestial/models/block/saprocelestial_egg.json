@@ -1,7 +1,0 @@
-{
-  "parent": "minecraft:block/dragon_egg",
-  "textures": {
-    "particle": "saprocelestial:block/saprocelestial_egg",
-    "all": "saprocelestial:block/saprocelestial_egg"
-  }
-}

@@ -1,0 +1,26 @@
+{
+  "type": "metacelestial:the_drowned_heaven",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "metacelestial:drowned_heaven",
+      "lakes": false,
+      "features": false,
+      "structure_overrides": [],
+      "layers": [
+        {
+          "block": "minecraft:bedrock",
+          "height": 7
+        },
+        {
+          "block": "metacelestial:abyss_floor",
+          "height": 4
+        },
+        {
+          "block": "minecraft:water",
+          "height": 4
+        }
+      ]
+    }
+  }
+}
