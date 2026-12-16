@@ -23,6 +23,7 @@ that file, drop it where it says, and press continue. It only asks once.
 | `pack/` | The modpack, in [packwiz](https://packwiz.infra.link/) format. Mods from Modrinth and CurseForge are small `.pw.toml` files (a download link and a hash), not jars. Our own Bubble jar and the Lucky Block pack (`addons/`) are stored as files. |
 | `mods-src/bubble-neoforge/` | Source of the Bubble mod: the bubble itself, the shop, the wheels, random events, objectives and more. See its README. |
 | `mods-src/lucky-addon/` | `build_addon.py` builds the Lucky Block outcome pack. |
+| `mods-src/saprocelestial-neoforge/` | Source of the Saprocelestial Wither, a raid boss in its own mod. Not in `pack/` yet: it can be tried alone in singleplayer. See its README. |
 | `update-pack.py` | Brings `pack/` in line with the host's Prism instance. |
 | `sync-bubble-hc-mods.py` | Copies the host's instance to the server, then runs `update-pack.py`. |
 | `make-instance.py` | Builds the importable Prism instance zip for the release. |

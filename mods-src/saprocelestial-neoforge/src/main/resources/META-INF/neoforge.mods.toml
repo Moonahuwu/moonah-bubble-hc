@@ -1,0 +1,36 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+
+[[mods]]
+modId = "saprocelestial"
+version = "${version}"
+displayName = "The Saprocelestial Wither"
+authors = "MoonahMC"
+description = '''
+A seven-phase boss fight above a drowned heaven: turn a dragon egg with a Nether Star, summon a Wither next to it, and follow it through the singularity.
+'''
+
+[[mixins]]
+config = "saprocelestial.mixins.json"
+
+[[dependencies.saprocelestial]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.saprocelestial]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1,1.21.2)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.saprocelestial]]
+modId = "geckolib"
+type = "required"
+versionRange = "[4.7,)"
+ordering = "AFTER"
+side = "BOTH"
