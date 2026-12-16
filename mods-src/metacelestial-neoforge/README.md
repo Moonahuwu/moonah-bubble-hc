@@ -7,10 +7,35 @@ one player can finish it.
 It needs GeckoLib (already in the pack) and nothing else. It does not need Bubble or the pack's server, so it can be
 tried alone in singleplayer. Built for NeoForge 21.1.267.
 
-**Status: 0.2.2, second playable build.** It runs from the summoning to the way out. 0.2.0 reworked phases 2 and 3,
-added a debuff and a pack of adds, and changed most of what the fight looks like (see *New in 0.2.0*); 0.2.1 and
-0.2.2 change the black hole, and 0.2.2 adds bent light. It has been checked by scripted runs in a development client
-(see *What was tested*), not yet by people playing it, and it is not in `pack/` yet.
+**Status: 0.2.3, second playable build.** It runs from the summoning to the way out. 0.2.0 reworked phases 2 and 3,
+added a debuff and a pack of adds, and changed most of what the fight looks like (see *New in 0.2.0*); 0.2.1 to
+0.2.3 change the black hole, 0.2.2 adds bent light, and 0.2.3 gives the debuff hearts of its own. It has been checked
+by scripted runs in a development client (see *What was tested*), not yet by people playing it, and it is not in
+`pack/` yet.
+
+## New in 0.2.3
+
+- **The black hole has one outline.** Its light used to end in a shoulder on each side: thin over the top of the
+  hole, then a bulge, then the tip. Now the outline is a circle round the dark middle over the top of the hole, and
+  from where it leaves that circle, one parabola lying on its side out to the tip of the disk. So the light narrows
+  steadily from the hole to each tip, and the streaks in it run along that curve. Nothing is moved: the top of the
+  arch and the tips are where they were.
+- **The arc under the hole is a thin crescent.** It used to widen toward the band across the front and leave a bright
+  streak standing on the horizon at the hole's foot. Now it stays close along the rim and goes out before it reaches
+  the band. The thin bright line round the dark middle goes out there with it, so it no longer shows through the
+  band as a stroke at the hole's foot.
+- **No kink where the band crosses the rim.** The bent light round the hole (0.2.2) began all at once at the rim, so
+  the streaks of the band across the front broke there. Now it comes in over the first quarter of its width and
+  the band runs on through the rim.
+- **The hole bends the clouds.** Near the hole the arena's clouds are drawn out into arcs round it, and what shows
+  just outside the hole is the cloud that is really behind it. Farther out they are only shifted a little, and from
+  about two thirds of the way round the sky not at all. This is the arena's own clouds (`clouds: SKY`, the default);
+  the game's clouds (`VANILLA`) pass in front of the hole, so their light is not bent. `lightBending: false` turns
+  it off with the rest of the bent light.
+- **Metastellar Collapse has hearts of its own.** While the debuff is on you, your hearts are pure black with a rim
+  that runs from orange to white, like the bright side of a black hole's disk. They show whatever else you have
+  (Wither, poison); absorption hearts stay gold. The four pictures are in
+  `assets/metacelestial/textures/gui/sprites/hud/heart`, and a resource pack can replace them like any heart.
 
 ## New in 0.2.2
 
@@ -143,7 +168,7 @@ It shrinks in the last phase and all but goes out when the boss dies.
   particles, words in the enchanting table's alphabet, the enchantment glint as a haze and the End portal's stars at
   the bottom. It glows under the boss and under attacks that are about to land.
 - **The clouds** drift west. At the entrance, at every new phase and at the death they race back east for a few
-  seconds.
+  seconds. Near the hole its pull bends their light: they are drawn out into arcs round it.
 - **Halo Geysers**: mint rings on the water. Step in or fly through one and it throws you about 40 blocks up, with a
   moment of slow falling to open an elytra.
 - Leaving: the way out is the portal the boss leaves when it dies. `/metacelestial tp` also takes you home.
@@ -182,6 +207,9 @@ It shrinks in the last phase and all but goes out when the boss dies.
 A debuff. It works like Wither, except that it takes your **maximum** health: every 2.5 seconds you lose 5% of it,
 down to 3 hearts at the least. When it runs out, or milk cures it, all of it comes back at once (the health you lost
 with it doesn't). Being brought back as a Fallen Star, leaving the arena and the end of the fight clear it.
+
+While it is on you, your hearts are black with a rim that runs from orange to white (Wither's are dark grey with a
+dark red rim), in a hardcore world too.
 
 You get it from the Eye's gaze (phase 3) and from the **wall of light**: when a task is left undone too long, a ring
 closes on the boss, and a second later a wall races out from it across the whole sea. Everyone it passes over takes 8%
@@ -271,10 +299,10 @@ for 30 seconds the fight is lost and the egg comes back at the overworld portal.
 |---|---|---|
 | `blackHoleQuality` | `MEDIUM` | `MEDIUM` and `HIGH` work the sky's hole out pixel by pixel (`HIGH` follows each ray of light further: a cleaner edge, more work for the graphics card). `LOW` is a flat drawing, for a weak graphics card. |
 | `abyssFloorMode` | `PLANE` | `PLANE` draws the moving floor of lights. `TEXTURE` only uses the floor block's own animated texture, for shader packs that drop the floor. |
-| `clouds` | `SKY` | `SKY`: the arena's own flat clouds, behind the black hole. `VANILLA`: the game's clouds, tinted (they pass in front of the hole). `OFF`. |
+| `clouds` | `SKY` | `SKY`: the arena's own flat clouds, behind the black hole, their light bent round it. `VANILLA`: the game's clouds, tinted (they pass in front of the hole, unbent). `OFF`. |
 | `shaderPackLight` | 13 | Only with a shader pack on: the light the fight's creatures carry, 0 to 15. Without a pack it is always 15. Lower it if the white Wither burns out under your pack. |
 | `shaderPackGlow` | 0.4 | Only with a shader pack on: how brightly the Wither's eyes glow, 0.05 to 1. |
-| `lightBending` | `true` | Light bends round the black holes, the portals and the Veil: what is behind them is drawn stretched toward them. `false` leaves the picture as it is drawn (one pass over the screen less for the graphics card). |
+| `lightBending` | `true` | Light bends round the black holes, the portals and the Veil: what is behind them is drawn stretched toward them, and the arena's clouds are drawn out into arcs round the sky's hole. `false` leaves the picture as it is drawn (one pass over the screen less for the graphics card). |
 
 ### Shader packs
 
@@ -330,12 +358,18 @@ And these were different before:
 - **The floor's lights are drawn on the water's surface**, placed where you would see them through it. Vanilla water is
   too murky for anything under it to glow. With a shader pack they are drawn on the floor itself.
 - **The black hole's light is bent in two steps.** Its picture follows light round the hole, so the far side of its
-  disk arches over the top. Two things in the picture are not as light would have it: that arch is pulled in onto the
-  rim of the dark middle, where light alone would leave it standing clear, and round the hole the disk is filled in
-  as far as the rim, where light alone would leave a dark gap. Then the finished frame is bent round the hole (*Bent
-  light*, 0.2.2), which crowds the stars and clouds in to the rim too. That second step is an effect, not a
-  calculation: it pulls by an amount picked by eye. It bends only the sky; the sea, the arena and whoever is in it are
-  in front of the hole.
+  disk arches over the top. Three things in the picture are not as light would have it: that arch is pulled in onto
+  the rim of the dark middle, where light alone would leave it standing clear; round the hole the disk is filled in as
+  far as the rim, where light alone would leave a dark gap; and the light is squeezed, direction by direction, until
+  its outline is a circle over the hole and a parabola out to each tip (0.2.3), where light alone gives an outline
+  with a bulge in it. Then the finished frame is bent round the hole (*Bent light*, 0.2.2), which crowds the stars in
+  to the rim too. That second step is an effect, not a calculation: it pulls by an amount picked by eye. It bends
+  only the sky; the sea, the arena and whoever is in it are in front of the hole.
+- **The clouds' light is bent in their own drawing**, not by that second step (0.2.3). The cloud behind the hole is
+  not in the frame, so no moving of the frame's pixels could bring it out; the cloud sheet is drawn with each point
+  showing the cloud its light came from. The rule is the one for light passing something heavy (twice as far from the
+  hole, half as much turned), let go of far from the hole so that the far sky is left alone; how strong it is was
+  picked by eye.
 - **Sounds** are vanilla sounds, repitched. The "glass-water" footstep is an amethyst step with a water drop under it,
   not a recorded sound.
 - **The way in** comes to rest 1.6 blocks off the ground (the spec says about 2), so you walk into it without jumping.
@@ -346,7 +380,8 @@ And these were different before:
 
 By scripted runs of the development client (NeoForge 21.1.267): a script types the commands, aims the player's view,
 holds keys and takes screenshots; the logs were read and the screenshots looked at one by one. Nobody has played it
-yet. Everything below was run with 0.2.0 unless it says 0.2.1 or 0.2.2, and the game's window was never in focus.
+yet. Everything below was run with 0.2.0 unless it says 0.2.1, 0.2.2 or 0.2.3, and the game's window was never in
+focus.
 
 With only this mod and GeckoLib, in singleplayer:
 
@@ -447,6 +482,35 @@ were run, each once with only this mod and once with Sodium, Iris and BSL 10.1.8
 Not run with 0.2.2: two players on a server, and the fight next to the pack's other mods. Not looked at: the bending
 while the picture moves (these were still pictures), what it costs in frames, and any pack other than BSL. The big
 implosions were not caught in a picture; they use the same lens as `/metabend`.
+
+0.2.3 is 0.2.2 with the hole's outline redrawn, its clouds bent, and hearts for Metastellar Collapse (see *New in
+0.2.3*). With 0.2.3 these were run, each once with only this mod and once with Sodium, Iris and BSL 10.1.8:
+
+- **The sky's hole** from ten places (as you arrive, looking up at it, its top, straight overhead, to each side, up
+  and to each side, level with the sea, with your back to it), then with the boss in front of it and shrunk in
+  phase 7: the light narrows from the hole to each tip in one sweep with no shoulder in it, and the band across the
+  front runs through the rim and down to the sea with no bright line and no kink. What is left there is the edge of
+  the dark middle, showing faintly through the dim outer part of the band.
+- **The clouds**: near the hole they are drawn out into arcs along its arch, farther out they are the usual squares,
+  and with your back to the hole they are as they were. With `lightBending` off (two of the places again) they are
+  straight everywhere. Under BSL they are dim, and bent the same.
+- **The hearts**, in survival, standing on the sea: red before; black with the orange-to-white rim while the debuff
+  is on, a half heart among them; paler for the blink after a hit; still the debuff's hearts with Wither on as well;
+  absorption hearts gold; red again the moment the effects are cleared.
+- **The whole way in singleplayer**: the ritual, the way in, the fight, the death, the way out, home. No error in the
+  log.
+
+With only this mod, the development dedicated server was started and listed 0.2.3: the hearts are added to a part of
+the game a server doesn't have, and it has to start without it.
+
+The built jar was started once in the Prism profile of the 0.2.0 run, next to 47 other mods with Iris and BSL on,
+straight from Java as before: into a world, 25 seconds, closed. The game lists it as 0.2.3 and no error in the log
+names it. That world is the overworld, so this run shows the jar loads, not the arena.
+
+Not run with 0.2.3: two players on a server, the fight next to the pack's other mods, a hardcore world (the debuff's
+hearts are the same four pictures there), and any pack other than BSL. Not looked at: the hole and the clouds while
+the picture moves (these were still pictures), and what the clouds' web costs in frames.
+
 
 Found by these runs and fixed before this build: you couldn't take a node on the next ring while still near the one
 you held; a pack of Dying Stars could kill an unarmoured player in seconds (now one hit a second from the lot); their

@@ -21,6 +21,7 @@
 //   [0] = (the direction to its middle, x y z; the angle of what sits in its middle and is left alone)
 //   [1] = (the angle where the bending ends; bent from this distance on; over this many blocks it comes in; pull)
 //   [2] = (twist; ripple size; number of ripples; where the ripples are in their run, 0 to 1)
+//   [3] = (over this part of its width, from the inner edge, the pull and the twist come in; 0: all of it at once)
 // Angles are in radians from the lens's middle.
 
 uniform sampler2D Sampler0;   // the frame
@@ -86,6 +87,10 @@ void main() {
     // the turned ray: at another angle from the lens's middle, and turned round it
     float u = (angle - inner) / (outer - inner);
     float w = (1.0 - u) * (1.0 - u) * (1.0 - u);          // all of it at the inner edge, none at the outer
+    // (unless it is to come in gently: then what crosses the inner edge runs on without a kink, and is bent farther out)
+    if (Lens[3].x > 0.0) {
+        w *= smoothstep(0.0, Lens[3].x, u);
+    }
     float bent = inner + (angle - inner) * (1.0 + Lens[1].w * w * much)
             + Lens[2].y * much * (outer - inner) * 4.0 * u * (1.0 - u) * sin(6.2831853 * (u * Lens[2].z - Lens[2].w));
     bent = clamp(bent, 0.0, 3.1);

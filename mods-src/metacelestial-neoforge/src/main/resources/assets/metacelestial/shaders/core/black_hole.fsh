@@ -13,7 +13,8 @@
 //   - it gets away: nothing, except that a ray that only just got away, after skimming the hole, is the thin bright
 //     ring at the edge of the dark.
 //
-// Two things are not as light would have it, both so that no dark gap is left between the dark middle and the disk:
+// Three things are not as light would have it. The first two are so that no dark gap is left between the dark middle
+// and the disk, the third so that the whole thing has one clean outline:
 //   - Seen from this little above the disk's plane, the far side's arch would stand well clear of the dark middle, a
 //     second ring hanging over it. Here the picture outside the dark middle is squeezed toward the middle's rim, over
 //     the top of the hole and under it, so the arch lies along the rim like a part of it. Along the disk (to its left
@@ -21,6 +22,12 @@
 //   - The disk has a hole in its middle wider than the dark middle looks, which showed as a dark wedge on either side.
 //     For pixels outside the dark middle the disk reaches further in (R_FILL), until it meets the rim. For pixels
 //     inside it the disk is as it was, so the band across the front of the hole is untouched.
+//   - How hard the picture is squeezed is set, direction by direction, by the outline it should end up with (see
+//     `outline`): over the hole a circle round the dark middle, and from where that circle is left, one parabola lying
+//     on its side, out to the disk's tip. So the light narrows steadily from the hole to the tip, in one curve with
+//     no shoulder in it. Under the hole the arc of light from the disk's far side is kept only where it lies close
+//     along the rim; it goes out before it would reach the band across the front and stand off it. The thin ring at
+//     the edge of the dark goes out with it: through the band it showed as a stroke across the band's streaks.
 //
 // The disk is streaks of noise. Matter near the hole goes round faster than matter far out, so a streak is always
 // being stretched; left alone it would wind up into mush. So the streaks are drawn twice, each copy wound for a while
@@ -46,6 +53,17 @@ const float ROLL = 0.24;    // and how far the whole picture leans over
 const float RIM = 2.5;      // the dark middle's radius as it comes out, in hole radii
 const float HUG = 3.0;      // over and under the hole, what is outside the rim is drawn this many times nearer to it
 
+// Where the light of the disk's far side ends if nothing is squeezed, in hole radii from the middle: every 5 degrees
+// from along the disk (the first) to straight over the hole (the last). Measured by following rays as main does, with
+// the numbers above. If R_OUT, TILT or START change, these are wrong and the outline gets a shoulder again.
+const float FAR_EDGE[19] = float[19](7.633, 7.663, 7.370, 6.980, 6.615, 6.315, 6.082, 5.900, 5.760, 5.650,
+        5.562, 5.495, 5.442, 5.400, 5.367, 5.343, 5.325, 5.317, 5.312);
+// The outline the light is given over the hole:
+const float TIP = 7.633;    // the disk's tip, where nothing is squeezed (the first of FAR_EDGE)
+const float ARCH = 3.437;   // the arch's outer edge straight over the hole: RIM + (the last of FAR_EDGE - RIM) / HUG
+// the parabola x = TIP - TAPER * y * y that touches the circle of radius ARCH: (TIP + sqrt(TIP * TIP - ARCH * ARCH)) / (2 * ARCH * ARCH)
+const float TAPER = 0.6114;
+
 // the fight's colours
 const vec3 BONE = vec3(0.984, 0.973, 0.937);
 const vec3 GOLD = vec3(0.949, 0.831, 0.541);
@@ -67,6 +85,28 @@ float ringNoise(vec2 p, float period) {
     float a = hash(vec2(x0, i.y)), b = hash(vec2(x1, i.y));
     float c = hash(vec2(x0, i.y + 1.0)), d = hash(vec2(x1, i.y + 1.0));
     return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+// FAR_EDGE at any angle (radians up from the disk's line, 0 to a quarter turn), smoothly between its entries
+float farEdge(float angle) {
+    float t = clamp(angle / (PI * 0.5) * 18.0, 0.0, 18.0);
+    int i = int(min(floor(t), 17.0));
+    float f = t - float(i);
+    // (past either end the list runs back on itself, as the picture is the same on both sides of those two lines)
+    float p0 = FAR_EDGE[i == 0 ? 1 : i - 1];
+    float p1 = FAR_EDGE[i];
+    float p2 = FAR_EDGE[i + 1];
+    float p3 = FAR_EDGE[i == 17 ? 17 : i + 2];
+    return p1 + 0.5 * f * (p2 - p0 + f * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3 + f * (3.0 * (p1 - p2) + p3 - p0)));
+}
+
+// How far from the middle the light should end, in the direction whose angle up from the disk's line has this cosine
+// and sine: the circle over the hole, and below where the parabola touches it, the parabola.
+float outline(float cs, float sn) {
+    if (cs < 1.0 / (2.0 * TAPER * ARCH)) {
+        return ARCH;
+    }
+    return 2.0 * TIP / (cs + sqrt(cs * cs + 4.0 * TAPER * TIP * sn * sn));
 }
 
 // streaks: long round the disk, fine across it
@@ -126,11 +166,20 @@ void main() {
     float cr = cos(ROLL), sr = sin(ROLL);
     p = vec2(p.x * cr + p.y * sr, -p.x * sr + p.y * cr);
     float b = length(p);
-    // which ray this pixel shows: its own, or over and under the hole one from farther out (the squeeze)
-    float squeeze = 1.0 + (HUG - 1.0) * smoothstep(0.3, 0.9, abs(p.y) / max(b, 0.001));
+    // which ray this pixel shows: its own, or over and under the hole one from farther out (the squeeze). Over the
+    // hole, by as much as brings the light's own edge in this direction onto the outline; under it, more and more
+    // from a little below the disk's line on
+    float cs = abs(p.x) / max(b, 0.001), sn = abs(p.y) / max(b, 0.001);
+    float squeeze = p.y >= 0.0
+            ? (farEdge(atan(sn, cs)) - RIM) / (outline(cs, sn) - RIM)
+            : 1.0 + (HUG - 1.0) * smoothstep(0.42, 0.92, sn);
     vec2 q = b > RIM ? p * ((RIM + (b - RIM) * squeeze) / b) : p;
     float bq = length(q);
     float outside = smoothstep(RIM - 0.25, RIM + 0.05, b);
+    // under the hole, how much is kept of the light a ray meets after it has been round the back (the under-arc)
+    float underArc = p.y < 0.0 ? mix(1.0, smoothstep(0.5, 0.85, sn), outside) : 1.0;
+    // ...and of the thin ring at the edge of the dark: none where the band across the front lies over the rim
+    float ringKept = p.y < 0.0 ? max(1.0 - smoothstep(0.0, 0.2, sn), smoothstep(0.5, 0.85, sn)) : 1.0;
 
     vec3 light = vec3(0.0);
     float hidden = 0.0;
@@ -147,6 +196,7 @@ void main() {
         float side = dot(x, axis);
         float closest = 1000.0;
         bool gone = false;
+        bool crossed = false;
         float r = length(x);
         for (int i = 0; i < 160; i++) {
             if (float(i) >= Steps) {
@@ -167,6 +217,10 @@ void main() {
             if (nextSide * side < 0.0) {
                 vec3 hit = mix(x, next, side / (side - nextSide));
                 vec4 d = disk(hit, normalize(v), axis, e1, e2, outside);
+                if (crossed) {
+                    d *= underArc;
+                }
+                crossed = true;
                 light += (1.0 - hidden) * d.rgb;
                 hidden += (1.0 - hidden) * d.a;
                 if (hidden > 0.995) {
@@ -186,7 +240,7 @@ void main() {
         }
         // the last light that gets away (as wide where the picture is squeezed as where it isn't)
         float ring = exp(-max(0.0, closest - 1.5) * 7.0 / sqrt(squeeze)) * step(1.0, closest);
-        light += (1.0 - hidden) * mix(GOLD, BONE, 0.7) * ring * 1.3;
+        light += (1.0 - hidden) * mix(GOLD, BONE, 0.7) * ring * ringKept * 1.3;
     }
 
     // a haze round all of it, gone before the picture's edge

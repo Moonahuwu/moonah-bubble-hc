@@ -105,7 +105,7 @@ public final class Bend {
 		if (far < Math.max(inner, 0.05)) {
 			return; // the eye is inside the thing
 		}
-		add(to.scale(1 / far), Math.atan(inner / far), Math.atan(outer / far), far, Math.max(0.5, outer * 0.5), pull, twist, 0, 0, 0);
+		add(to.scale(1 / far), Math.atan(inner / far), Math.atan(outer / far), far, Math.max(0.5, outer * 0.5), pull, twist, 0, 0, 0, 0);
 	}
 
 	/**
@@ -116,9 +116,12 @@ public final class Bend {
 	 * @param outerAngle the half-angle where the bending ends
 	 * @param beyond     only what is at least this many blocks away is bent ({@link #ONLY_SKY}: the sky and no more)...
 	 * @param feather    ...and fully only this many blocks farther still
+	 * @param easeIn     over this part of the lens's width, from its inner edge, the bending comes in (0: all of it at
+	 *                   the inner edge). For a middle with something lying across its edge, which would show a kink there
 	 */
-	public static void sky(Vec3 toward, double innerAngle, double outerAngle, double beyond, double feather, double pull, double twist) {
-		add(toward.normalize(), innerAngle, outerAngle, beyond, feather, pull, twist, 0, 0, 0);
+	public static void sky(Vec3 toward, double innerAngle, double outerAngle, double beyond, double feather, double pull, double twist,
+						   double easeIn) {
+		add(toward.normalize(), innerAngle, outerAngle, beyond, feather, pull, twist, 0, 0, 0, easeIn);
 	}
 
 	/**
@@ -137,11 +140,11 @@ public final class Bend {
 			return;
 		}
 		add(to.scale(1 / far), Math.atan(inner / far), Math.atan(outer / far), beyond, Math.max(0.5, (outer - inner) * 0.5), 0, 0, size, rings,
-				run - Math.floor(run));
+				run - Math.floor(run), 0);
 	}
 
 	private static void add(Vec3 axis, double inner, double outer, double beyond, double feather, double pull, double twist, double ripple,
-							double rings, double run) {
+							double rings, double run, double easeIn) {
 		if (count >= MAX || !on() || outer <= inner || outer <= 0) {
 			return;
 		}
@@ -159,7 +162,8 @@ public final class Bend {
 		l[9] = (float) ripple;
 		l[10] = (float) rings;
 		l[11] = (float) run;
-		l[12] = l[13] = l[14] = l[15] = 0;
+		l[12] = (float) Math.max(0, Math.min(1, easeIn));
+		l[13] = l[14] = l[15] = 0;
 	}
 
 	/**

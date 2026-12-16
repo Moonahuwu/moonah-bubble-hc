@@ -7,6 +7,8 @@ modId = "metacelestial"
 version = "${version}"
 displayName = "The Metacelestial Wither"
 authors = "MoonahMC"
+# one more kind of heart for the health bar (the Metastellar Collapse hearts): see client/CollapseHearts
+enumExtensions = "META-INF/enumextensions.json"
 description = '''
 A seven-phase boss fight above a drowned heaven: turn a dragon egg with a Nether Star, summon a Wither next to it, and follow it through the singularity.
 '''

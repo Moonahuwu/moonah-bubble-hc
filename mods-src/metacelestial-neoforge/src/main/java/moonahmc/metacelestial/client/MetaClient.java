@@ -80,6 +80,7 @@ public final class MetaClient {
 				SeaSteps.tick(mc);
 			}
 		});
+		NeoForge.EVENT_BUS.addListener(CollapseHearts::choose);
 		NeoForge.EVENT_BUS.addListener((RenderFrameEvent.Pre e) -> {
 			Minecraft mc = Minecraft.getInstance();
 			HoleShader.paint(mc, e.getPartialTick().getGameTimeDeltaPartialTick(false));

@@ -24,9 +24,11 @@ import java.util.Random;
  * last phase it shrinks, and when the boss dies it all but goes out.
  * <p>
  * The clouds are the game's own cloud map, drawn here as one flat sheet behind the hole and parted round its dark
- * middle. They drift west like the game's own; whenever the fight turns a corner (the entrance, a new phase, the
- * death) they race back the other way for a few seconds. In the last phase they turn round the hole. (Client setting
- * `clouds`: VANILLA puts the game's real clouds back, tinted by ClientLevelMixin; they pass in front of the hole.)
+ * middle. The hole bends their light: near it they are drawn out into arcs round it, and what shows just outside it is
+ * the cloud that is really behind it (see clouds). They drift west like the game's own; whenever the fight turns a
+ * corner (the entrance, a new phase, the death) they race back the other way for a few seconds. In the last phase they
+ * turn round the hole. (Client setting `clouds`: VANILLA puts the game's real clouds back, tinted by ClientLevelMixin;
+ * they pass in front of the hole, so their light is not bent.)
  */
 public final class DrownedSky extends DimensionSpecialEffects {
 	/** How far away the sky is drawn (it only has to be inside the far plane). */
@@ -47,9 +49,28 @@ public final class DrownedSky extends DimensionSpecialEffects {
 	private static final double CLOUD_HEIGHT = 12, CLOUD_BLOCKS = 9.5;
 	/** One copy of the cloud map, in blocks (256 cells of 12, as the game's clouds). */
 	private static final double CLOUD_TILE = 12 * 256;
-	/** The sheet is a fan of rings round the point overhead, each this many degrees up from the horizon. */
-	private static final double[] CLOUD_RING = {90, 82, 74, 67, 60, 54, 48, 43, 38, 33.5, 29, 25, 21.5, 18, 15, 12.5, 10.5, 8.5, 7};
-	private static final int CLOUD_SEGMENTS = 72;
+	/**
+	 * The sheet is drawn as a web round the hole: rings this many degrees out from its dark middle's rim (close
+	 * together near the hole, where the light is bent hardest), each of CLOUD_SEGMENTS pieces.
+	 */
+	private static final double[] CLOUD_RING;
+	private static final int CLOUD_SEGMENTS = 96;
+	/** Round the hole's middle, one step for each piece of a ring: the cosine and sine of how far round. */
+	private static final double[] ROUND_COS = new double[CLOUD_SEGMENTS + 1], ROUND_SIN = new double[CLOUD_SEGMENTS + 1];
+	/** The web's corners, worked out anew every frame into the same lists: place, where on the cloud map, colour. */
+	private static double[] webX, webY, webZ, webU, webV;
+	private static int[] webColor;
+	/** Where the web's corners are put: on a flat sheet this high over the eye (only the direction matters; this keeps them inside FAR). */
+	private static final double CLOUD_SHEET = 6;
+	/** No cloud is drawn under this many degrees over the horizon, and all of it from CLOUD_FADE degrees higher. */
+	private static final double CLOUD_LOW = 7, CLOUD_FADE = 7;
+	private static final double SIN_LOW = Math.sin(Math.toRadians(CLOUD_LOW)), SIN_FULL = Math.sin(Math.toRadians(CLOUD_LOW + CLOUD_FADE));
+	/**
+	 * How the hole bends the clouds' light. A cloud seen `a` from the hole's middle is really CLOUD_PULL squared times
+	 * the rim's angle squared, over `a`, nearer to it (the rule for light passing a heavy thing: twice as far out, half
+	 * as much). From CLOUD_BENT_FROM rim angles out the bending lets go, and from CLOUD_BENT_TO there is none.
+	 */
+	private static final double CLOUD_PULL = 0.9, CLOUD_BENT_FROM = 1.6, CLOUD_BENT_TO = 3.4;
 	private static double cloudDrift, cloudTurn, cloudTime = -1;
 
 	private static final int STARS = 2200;
@@ -62,6 +83,24 @@ public final class DrownedSky extends DimensionSpecialEffects {
 	private static final Vec3 UP = RIGHT.cross(HOLE).normalize();
 
 	static {
+		double[] ring = new double[80];
+		int rings = 0;
+		for (double out = 0; out < 180; out += out < 12 ? 1 : out < 36 ? 2 : 3) {
+			ring[rings++] = out;
+		}
+		CLOUD_RING = java.util.Arrays.copyOf(ring, rings);
+		for (int i = 0; i <= CLOUD_SEGMENTS; i++) {
+			ROUND_COS[i] = Math.cos(Math.PI * 2 * i / CLOUD_SEGMENTS);
+			ROUND_SIN[i] = Math.sin(Math.PI * 2 * i / CLOUD_SEGMENTS);
+		}
+		int corners = rings * (CLOUD_SEGMENTS + 1);
+		webX = new double[corners];
+		webY = new double[corners];
+		webZ = new double[corners];
+		webU = new double[corners];
+		webV = new double[corners];
+		webColor = new int[corners];
+
 		Random r = new Random(0x5A9120CE1E571A1L);
 		for (int i = 0; i < STARS; i++) {
 			double x, y, z, len;
@@ -239,6 +278,9 @@ public final class DrownedSky extends DimensionSpecialEffects {
 	/**
 	 * The hole bends the light round it: the stars, the clouds and the hole's own disk are drawn crowded in toward its
 	 * rim. Only the sky: the sea, the arena and who stands in it are in front of the hole and stay as they are.
+	 * <p>
+	 * The bending comes in over the first quarter of the lens, not all at once at the rim: the band of the disk that
+	 * lies across the front of the hole crosses the rim, and its streaks would show a kink there.
 	 */
 	static void bendLight(Minecraft mc, float partial) {
 		FogType fluid = mc.gameRenderer.getMainCamera().getFluidInCamera();
@@ -247,13 +289,19 @@ public final class DrownedSky extends DimensionSpecialEffects {
 			return;
 		}
 		double rim = Math.tan(HOLE_ANGLE) * size;
-		Bend.sky(HOLE, Math.atan(rim), Math.atan(rim * 1.9), Bend.ONLY_SKY, 1, 0.9, 0);
+		Bend.sky(HOLE, Math.atan(rim), Math.atan(rim * 1.9), Bend.ONLY_SKY, 1, 0.9, 0, 0.25);
 	}
 
 	/**
 	 * The clouds: one flat sheet over your head, the game's cloud map on it, clear round the hole and fading out toward
 	 * the horizon. It slides as you move and drifts west like the game's own. When the sky dims (the last phase) the
 	 * whole sheet turns round the point under the hole, the nearer the faster.
+	 * <p>
+	 * The hole bends the sheet's light (unless the client's lightBending is off). Every corner of the web is a direction
+	 * you look in; what it shows is the cloud in another direction, nearer the hole's middle, where that light really
+	 * came from before the hole turned it. So close to the hole the clouds are crowded toward its rim and drawn out
+	 * round it, and the cloud behind the hole shows as arcs just outside it. This is done here, in the sheet's own
+	 * drawing, and not by Bend: Bend can only move what is already in the frame, and the cloud behind the hole isn't.
 	 */
 	private static void clouds(Vec3 cam, double time, double dim, double flash) {
 		double dt = cloudTime < 0 ? 0 : Mth.clamp(time - cloudTime, 0, 5);
@@ -269,45 +317,91 @@ public final class DrownedSky extends DimensionSpecialEffects {
 		v0 -= Math.floor(v0);
 		int rgb = Draw.lit(Palette.mix(Palette.BLUSH, ClientFight.skyFlashColor, (float) (flash * 0.5)), 0.4 * (1 - 0.5 * dim) + 0.4 * flash);
 		double size = ClientFight.holeSize((float) (time - Math.floor(time)));
-		double clear = HOLE_ANGLE * 1.02 * size, full = HOLE_ANGLE * 1.02 * size + Math.toRadians(16);
+		// the dark middle's rim, as an angle from the hole's middle
+		double rim = Math.atan(Math.tan(HOLE_ANGLE) * size);
+		double clear = rim * 1.02, full = clear + Math.toRadians(10);
+		double pull = ClientConfig.config.lightBending ? CLOUD_PULL * CLOUD_PULL * rim * rim : 0;
+		double lowSin = Math.sin(Math.toRadians(CLOUD_LOW - 3)), lowCos = Math.cos(Math.toRadians(CLOUD_LOW - 3));
 
-		int rings = CLOUD_RING.length;
-		double[] x = new double[rings * (CLOUD_SEGMENTS + 1)], z = new double[x.length], u = new double[x.length], v = new double[x.length];
-		int[] color = new int[x.length];
+		int rings = 0;
+		while (rings < CLOUD_RING.length && rim + Math.toRadians(CLOUD_RING[rings]) < Math.PI - 0.02) {
+			rings++;
+		}
+		int across = CLOUD_SEGMENTS + 1;
+		double[] x = webX, y = webY, z = webZ, u = webU, v = webV;
+		int[] color = webColor;
+		// (the whole sheet turns as one until the last phase; only then does each corner need a turn of its own)
+		double tc = Math.cos(cloudTurn), ts = Math.sin(cloudTurn);
 		for (int j = 0; j < rings; j++) {
-			double up = Math.toRadians(CLOUD_RING[j]);
-			double d = j == 0 ? 0 : CLOUD_HEIGHT / Math.tan(up);
+			// this ring is seen `a` from the hole's middle, and shows the cloud that is `from` from it
+			double a = Math.max(1e-4, rim + Math.toRadians(CLOUD_RING[j]));
+			double t = Mth.clamp((a - rim * CLOUD_BENT_FROM) / Math.max(1e-4, rim * (CLOUD_BENT_TO - CLOUD_BENT_FROM)), 0, 1);
+			double from = a - pull / a * (1 - t * t * (3 - 2 * t));
+			double cosA = Math.cos(a), sinA = Math.sin(a), cosF = Math.cos(from), sinF = Math.sin(from);
+			double nearHole = Mth.clamp((a - clear) / (full - clear), 0, 1);
 			for (int i = 0; i <= CLOUD_SEGMENTS; i++) {
-				int k = j * (CLOUD_SEGMENTS + 1) + i;
-				double a = Math.PI * 2 * i / CLOUD_SEGMENTS;
-				x[k] = Math.cos(a) * d;
-				z[k] = Math.sin(a) * d;
-				// which bit of the map shows here: this place, turned round the point under the hole
-				double rx = x[k] - px, rz = z[k] - pz;
-				double turn = cloudTurn + twist / (1 + Math.sqrt(rx * rx + rz * rz) / 9);
-				double cos = Math.cos(turn), sin = Math.sin(turn);
-				u[k] = u0 + (px + rx * cos - rz * sin) * CLOUD_BLOCKS / CLOUD_TILE;
-				v[k] = v0 + (pz + rx * sin + rz * cos) * CLOUD_BLOCKS / CLOUD_TILE;
-				double len = Math.sqrt(d * d + CLOUD_HEIGHT * CLOUD_HEIGHT);
-				double fromHole = Math.acos(Mth.clamp((x[k] * HOLE.x + CLOUD_HEIGHT * HOLE.y + z[k] * HOLE.z) / len, -1, 1));
-				double alpha = 0.82 * Mth.clamp((fromHole - clear) / (full - clear), 0, 1) * Mth.clamp((CLOUD_RING[j] - 7) / 7, 0, 1);
-				color[k] = Draw.argb(rgb, alpha);
+				int k = j * across + i;
+				double cos = ROUND_COS[i], sin = ROUND_SIN[i];
+				// (out from the hole's middle, across the sky)
+				double ox = UP.x * cos + RIGHT.x * sin, oy = UP.y * cos + RIGHT.y * sin, oz = UP.z * cos + RIGHT.z * sin;
+				// the direction this corner is seen in...
+				double dx = HOLE.x * cosA + ox * sinA, dy = HOLE.y * cosA + oy * sinA, dz = HOLE.z * cosA + oz * sinA;
+				// ...and the direction its cloud is in
+				double sx = HOLE.x * cosF + ox * sinF, sy = HOLE.y * cosF + oy * sinF, sz = HOLE.z * cosF + oz * sinF;
+				// (the lower of the two decides how much of the cloud is there: none near the horizon)
+				color[k] = Draw.argb(rgb, 0.82 * nearHole * overHorizon(Math.min(dy, sy)));
+				// The corner's place on the sheet. A direction too near the horizon (or under it) has none, so it is lifted
+				// to just under where the clouds end: it only ever closes a piece whose other corners are drawn.
+				if (dy < lowSin) {
+					double flat = Math.sqrt(dx * dx + dz * dz);
+					if (flat < 1e-6) {
+						dx = 1;
+						flat = 1;
+					}
+					dx = dx / flat * lowCos;
+					dz = dz / flat * lowCos;
+					dy = lowSin;
+				}
+				x[k] = dx / dy * CLOUD_SHEET;
+				y[k] = CLOUD_SHEET;
+				z[k] = dz / dy * CLOUD_SHEET;
+				// which bit of the map shows here: where the cloud's direction meets the sheet, turned round the point under the hole
+				sy = Math.max(sy, 0.035);
+				double rx = sx / sy * CLOUD_HEIGHT - px, rz = sz / sy * CLOUD_HEIGHT - pz;
+				if (twist != 0) {
+					double turn = cloudTurn + twist / (1 + Math.sqrt(rx * rx + rz * rz) / 9);
+					tc = Math.cos(turn);
+					ts = Math.sin(turn);
+				}
+				u[k] = u0 + (px + rx * tc - rz * ts) * CLOUD_BLOCKS / CLOUD_TILE;
+				v[k] = v0 + (pz + rx * ts + rz * tc) * CLOUD_BLOCKS / CLOUD_TILE;
 			}
 		}
 		BufferBuilder buf = Draw.texQuads();
 		for (int j = 0; j < rings - 1; j++) {
 			for (int i = 0; i < CLOUD_SEGMENTS; i++) {
-				int a = j * (CLOUD_SEGMENTS + 1) + i, b = a + 1, c = b + CLOUD_SEGMENTS + 1, e = a + CLOUD_SEGMENTS + 1;
+				int a = j * across + i, b = a + 1, c = b + across, e = a + across;
 				if ((color[a] | color[b] | color[c] | color[e]) >>> 24 == 0) {
 					continue;
 				}
-				Draw.vtPaint(buf, x[a], CLOUD_HEIGHT, z[a], u[a], v[a], color[a]);
-				Draw.vtPaint(buf, x[b], CLOUD_HEIGHT, z[b], u[b], v[b], color[b]);
-				Draw.vtPaint(buf, x[c], CLOUD_HEIGHT, z[c], u[c], v[c], color[c]);
-				Draw.vtPaint(buf, x[e], CLOUD_HEIGHT, z[e], u[e], v[e], color[e]);
+				Draw.vtPaint(buf, x[a], y[a], z[a], u[a], v[a], color[a]);
+				Draw.vtPaint(buf, x[b], y[b], z[b], u[b], v[b], color[b]);
+				Draw.vtPaint(buf, x[c], y[c], z[c], u[c], v[c], color[c]);
+				Draw.vtPaint(buf, x[e], y[e], z[e], u[e], v[e], color[e]);
 			}
 		}
 		Draw.flushTex(buf, CLOUDS, false, false);
+	}
+
+	/** How much of a cloud is there in a direction this far up (the sine of its angle over the horizon): 0 near the horizon, 1 from CLOUD_LOW + CLOUD_FADE degrees. */
+	private static double overHorizon(double up) {
+		if (up <= SIN_LOW) {
+			return 0;
+		}
+		if (up >= SIN_FULL) {
+			return 1;
+		}
+		return (Math.toDegrees(Math.asin(up)) - CLOUD_LOW) / CLOUD_FADE;
 	}
 
 	/** A little square on the sky in direction (x, y, z), `half` wide at the sky's distance. */
