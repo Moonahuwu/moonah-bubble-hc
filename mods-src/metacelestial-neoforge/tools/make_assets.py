@@ -54,9 +54,9 @@ VEIN_EDGE = np.array([168.0, 120.0, 64.0])
 
 # ---------------------------------------------------------------------------------------------------- helpers
 
-def rng_for(name):
-    """A random generator that is the same every run for the same name."""
-    return np.random.default_rng(zlib.crc32(name.encode("utf-8")))
+def rng_for(name, seed=None):
+    """A random generator that is the same every run for the same name, or for the seed given in the name's place."""
+    return np.random.default_rng(zlib.crc32(name.encode("utf-8")) if seed is None else seed)
 
 
 def canvas(w, h, color=None):
@@ -571,7 +571,7 @@ def seraph_skulls():
 
 def meta_moth():
     """For the vanilla Vex model (32x32): a pale body, dusty wings that thin out toward their tips."""
-    rng = rng_for("sapro_moth")  # (the name it was first drawn under: a new one would deal it new spots)
+    rng = rng_for("meta_moth", seed=0xA3578056)  # (the seed it was first drawn with: another would deal it new spots)
     pale = SHADOW + (BONE - SHADOW) * 0.92
     img = canvas(32, 32, pale)
     img[..., :3] *= (1.0 - 0.07 * rng.random((32, 32)))[..., None]
@@ -655,7 +655,7 @@ def fallen_cherub():
 
 def egg_block():
     """16x16, tiles: the dragon egg model takes odd bits of it for each of its steps."""
-    rng = rng_for("saprocelestial_egg")  # (as the moth: its first name, so it stays the same egg)
+    rng = rng_for("metacelestial_egg", seed=0x31E3AFC9)  # (as the moth: its first seed, so it stays the same egg)
     soft = fbm(rng, 16, 16, 3, 3, 2)
     k = 1.0 - 0.10 * soft - 0.03 * rng.random((16, 16))
     col = SHADOW + (BONE - SHADOW) * k[..., None]

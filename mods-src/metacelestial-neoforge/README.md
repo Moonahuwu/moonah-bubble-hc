@@ -269,8 +269,8 @@ lights are missing, set `abyssFloorMode` to `TEXTURE`. If the hole's picture is 
 
 ## Where it differs from the spec
 
-The spec (`saprocelestial_wither.md`, under the fight's old name) is the first design. Since 0.2.0 these are different
-on purpose, by its author's notes after the first playtest:
+The spec (`metacelestial_wither.md`) is the first design. Since 0.2.0 these are different on purpose, by its author's
+notes after the first playtest:
 
 - **Phase 2** is the drag-by-looking Orrery, not rings turned by hitting rune nodes, and there are no guide stars in
   the sky.
