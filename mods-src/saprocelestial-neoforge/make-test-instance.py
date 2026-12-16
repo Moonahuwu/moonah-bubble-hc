@@ -7,9 +7,14 @@ copied too (once), so it plays like the pack.
 
 Usage, from this folder, after `gradlew build`:
     python make-test-instance.py              all the pack's mods
-    python make-test-instance.py --minimal    only GeckoLib, Sodium, Iris, JEI, Jade, TACZ and what they need (starts much faster)
+    python make-test-instance.py --fight      the mods a fight meets: guns, gear, HUD and rendering mods (FIGHT below)
+    python make-test-instance.py --minimal    only GeckoLib, Sodium, Iris, JEI, Jade, TACZ (starts much faster)
+    python make-test-instance.py --mods tacz,jade,distanthorizons      your own list of mod ids
+With a list, every mod on it is copied together with the mods it can't run without.
 
 Options:
+    --shader <name>    turn on a shader pack from the instance's shaderpacks folder, by the start of its file name
+                       (--shader BSL). `--shader off` turns shaders off.
     --prism <folder>   Prism Launcher's data folder (default: %APPDATA%/PrismLauncher)
     --from <name>      the instance to copy mods from (default: MoonahBubbleHC)
     --name <name>      the instance to make (default: SaprocelestialTest)
@@ -30,6 +35,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # never copied: they need the pack's server (and an older copy of this mod would clash with the new one)
 LEAVE_OUT = ("bubble", "automodpack", "saprocelestial")
 MINIMAL = ("geckolib", "sodium", "iris", "jei", "jade", "tacz")
+# --fight: what a fight in the pack runs into, without the pack's machines, worlds and menus
+FIGHT = (
+    "geckolib",
+    # drawing: the renderer, shader packs, far terrain, the mods that decide what is drawn at all
+    "sodium", "iris", "distanthorizons", "entityculling", "moreculling", "modernfix", "ferritecore", "lithium",
+    # what sits on the screen during a fight
+    "jei", "jade", "journeymap", "appleskin", "advancementplaques", "legendarytooltips",
+    # weapons and gear
+    "tacz", "apotheosis", "simplyswords", "simplybows", "cataclysm", "artifacts", "relics", "reliquified_artifacts",
+    "curios", "mekanism", "mekanismtools", "immersive_aircraft", "aether",
+    # players: how they move, look, die and sound
+    "notenoughanimations", "skinlayers3d", "ragdoll_corpse", "ragdoll_reactions", "sound_physics_remastered",
+)
 # copied from the pack instance's game folder the first time only
 EXTRAS = ("options.txt", "config", "tacz", "shaderpacks", "resourcepacks", "fancymenu_data", "defaultconfigs")
 
@@ -54,20 +72,99 @@ def properties(path):
 
 
 def mod_info(jar):
-    """(the mod ids in a jar, the mod ids they can't run without)"""
+    """(the mod ids a jar brings, the mod ids it can't run without). The jars packed inside it count too: the Aether
+    carries Accessories, and Accessories needs owo-lib, which is a jar of its own."""
+    ids, needs = [], []
+
+    def read(z, depth):
+        try:
+            toml = tomllib.load(io.BytesIO(z.read("META-INF/neoforge.mods.toml")))
+        except Exception:
+            toml = {}
+        ids.extend(m.get("modId", "") for m in toml.get("mods", []) if isinstance(m, dict))
+        dependencies = toml.get("dependencies", {})
+        for deps in (dependencies.values() if isinstance(dependencies, dict) else []):
+            # usually a list of tables ([[dependencies.modid]]), now and then one table ([dependencies.modid])
+            for dep in (deps if isinstance(deps, list) else [deps]):
+                if not isinstance(dep, dict) or not dep.get("modId"):
+                    continue
+                kind = str(dep.get("type", "required")).lower()
+                if kind == "required" and dep.get("mandatory", True) and dep.get("modId") not in ("minecraft", "neoforge"):
+                    needs.append(dep.get("modId"))
+        if depth < 3:
+            for inner in z.namelist():
+                if inner.endswith(".jar") and inner.startswith(("META-INF/jarjar/", "META-INF/jars/")):
+                    try:
+                        with zipfile.ZipFile(io.BytesIO(z.read(inner))) as nested:
+                            read(nested, depth + 1)
+                    except Exception:
+                        pass
+
     try:
         with zipfile.ZipFile(jar) as z:
-            toml = tomllib.load(io.BytesIO(z.read("META-INF/neoforge.mods.toml")))
+            read(z, 0)
     except Exception:
         return [], []
-    ids = [m.get("modId", "") for m in toml.get("mods", [])]
-    needs = []
-    for deps in toml.get("dependencies", {}).values():
-        for dep in deps:
-            kind = str(dep.get("type", "required")).lower()
-            if kind == "required" and dep.get("mandatory", True) and dep.get("modId") not in ("minecraft", "neoforge"):
-                needs.append(dep.get("modId"))
-    return ids, needs
+    return ids, [n for n in needs if n not in ids]
+
+
+def plain(text):
+    return "".join(c for c in text.lower() if c.isalnum())
+
+
+def pick(found, wanted_ids):
+    """The jars for these mod ids and for everything they can't run without. Returns (jars, ids nothing provides)."""
+    info = {base: mod_info(path) for base, path in found.items()}
+    by_id = {}
+    for base, (ids, _) in info.items():
+        for mod_id in ids:
+            by_id.setdefault(mod_id, base)
+
+    def provider(mod_id):
+        if mod_id in by_id:
+            return by_id[mod_id]
+        # library jars carry no mod id: go by the file name (kotlinforforge-5.13.0-all.jar)
+        for base in sorted(found):
+            if plain(base).startswith(plain(mod_id)):
+                return base
+        return None
+
+    wanted, missing, queue = set(), [], list(wanted_ids)
+    while queue:
+        mod_id = queue.pop()
+        base = provider(mod_id)
+        if base is None:
+            if mod_id not in missing:
+                missing.append(mod_id)
+        elif base not in wanted:
+            wanted.add(base)
+            queue += info[base][1]
+    return wanted, missing
+
+
+def turn_on_shader(game, start):
+    """Sets Iris to use the shader pack whose file name starts with `start` (or turns shaders off)."""
+    cfg = os.path.join(game, "config", "iris.properties")
+    lines = [l.rstrip("\n") for l in open(cfg, encoding="utf-8")] if os.path.exists(cfg) else []
+    if start.lower() == "off":
+        pack = None
+    else:
+        packs = [f for f in sorted(os.listdir(os.path.join(game, "shaderpacks"))) if f.lower().endswith(".zip")] \
+            if os.path.isdir(os.path.join(game, "shaderpacks")) else []
+        match = [f for f in packs if f.lower().startswith(start.lower())]
+        if not match:
+            sys.exit(f"No shader pack starting with '{start}' in the instance's shaderpacks folder (there: {', '.join(packs) or 'none'}).")
+        pack = match[0]
+    keep = [l for l in lines if not l.startswith(("enableShaders=", "shaderPack="))]
+    keep.append("enableShaders=" + ("true" if pack else "false"))
+    if pack:
+        keep.append("shaderPack=" + pack)
+    else:
+        keep += [l for l in lines if l.startswith("shaderPack=")]
+    os.makedirs(os.path.dirname(cfg), exist_ok=True)
+    with open(cfg, "w", encoding="utf-8") as f:
+        f.write("\n".join(keep) + "\n")
+    return pack
 
 
 def built_jar():
@@ -84,7 +181,14 @@ def main():
     source = os.path.join(prism, "instances", option("--from", "MoonahBubbleHC"))
     name = option("--name", "SaprocelestialTest")
     target = os.path.join(prism, "instances", name)
-    minimal = "--minimal" in sys.argv
+    wanted_ids, which = None, ""
+    if "--mods" in sys.argv:
+        wanted_ids, which = [m.strip() for m in option("--mods", "").split(",") if m.strip()] + ["geckolib"], " (your list)"
+    elif "--fight" in sys.argv:
+        wanted_ids, which = list(FIGHT), " (the fight set)"
+    elif "--minimal" in sys.argv:
+        wanted_ids, which = list(MINIMAL), " (minimal set)"
+    shader = option("--shader", "")
     if not os.path.isdir(os.path.join(prism, "instances")):
         sys.exit(f"Prism Launcher's instances folder isn't at {prism}. Say where it is with --prism <folder>.")
     source_game = os.path.join(source, "minecraft")
@@ -141,20 +245,9 @@ def main():
     if not any(b.lower().startswith("geckolib") for b in found):
         sys.exit("GeckoLib isn't in the pack instance or in libs/. Run `python get-libs.py` first.")
 
-    if minimal:
-        info = {base: mod_info(path) for base, path in found.items()}
-        by_id = {}
-        for base, (ids, _) in info.items():
-            for mod_id in ids:
-                by_id.setdefault(mod_id, base)
-        wanted, queue = set(), [m for m in MINIMAL if m in by_id]
-        while queue:
-            mod_id = queue.pop()
-            base = by_id.get(mod_id)
-            if base is None or base in wanted:
-                continue
-            wanted.add(base)
-            queue += info[base][1]
+    missing = []
+    if wanted_ids is not None:
+        wanted, missing = pick(found, wanted_ids)
         found = {base: path for base, path in found.items() if base in wanted}
 
     for old in glob.glob(os.path.join(mods, "*.jar")):
@@ -175,10 +268,17 @@ def main():
                 shutil.copy2(src, dst)
             copied.append(extra)
 
+    pack = turn_on_shader(game, shader) if shader else None
+
     print(f"Instance '{name}' is ready at {target}")
-    print(f"  {len(found)} mods copied from the pack" + (" (minimal set)" if minimal else "") + f", plus {os.path.basename(jar)}")
+    print(f"  {len(found)} mods copied from the pack{which}, plus {os.path.basename(jar)}")
+    if missing:
+        # a mod that comes inside another mod's jar is fine; a real gap shows as a "missing mods" screen at start
+        print("  not found as jars of their own (fine if another mod carries them): " + ", ".join(sorted(missing)))
     if copied:
         print("  copied once from the pack instance: " + ", ".join(copied))
+    if shader:
+        print("  shader pack: " + (pack + " is on" if pack else "off"))
     print("Open Prism Launcher (restart it if the instance isn't listed), launch it, and make a creative world with cheats.")
 
 

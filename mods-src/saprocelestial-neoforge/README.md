@@ -23,9 +23,22 @@ gradlew build                       (the jar goes to build/libs)
 python make-test-instance.py        (makes or updates the instance "SaprocelestialTest")
 ```
 
-Then start **SaprocelestialTest** in Prism Launcher and make a creative world with cheats on. `--minimal` copies only
-GeckoLib, Sodium, Iris, JEI, Jade and TACZ with what they need, which starts much faster. Run the script again after
-every build; it replaces the mods and keeps your worlds and settings.
+Then start **SaprocelestialTest** in Prism Launcher and make a creative world with cheats on. Run the script again
+after every build; it replaces the mods and keeps your worlds and settings.
+
+Which mods go in, and what else the script can do:
+
+| Option | What it does |
+|---|---|
+| (none) | Every mod of the pack. |
+| `--fight` | The mods a fight runs into, 47 jars: Sodium, Iris, Distant Horizons, the culling mods, JEI, Jade, JourneyMap, TACZ, Apotheosis, Simply Swords, Cataclysm, Artifacts, Relics, Mekanism, Immersive Aircraft, the Aether, the ragdoll mods and a few more. The list is `FIGHT` in the script. |
+| `--minimal` | Only GeckoLib, Sodium, Iris, JEI, Jade and TACZ. Starts much faster. |
+| `--mods a,b,c` | Your own list of mod ids. |
+| `--shader BSL` | Turns on the shader pack whose file name starts with that. `--shader off` turns shaders off. |
+| `--name <name>` | The instance to make, so you can keep more than one. |
+
+With `--fight`, `--minimal` and `--mods`, each mod comes with the mods it can't run without, the ones packed inside
+other jars included.
 
 The short way to the fight:
 
@@ -247,6 +260,10 @@ With other mods next to it:
   and the Aether, whose bundled Accessories mod can't start in a development client): the tour of the arena and the
   phases, and the whole way through, winning. No errors. JourneyMap draws the boss on its minimap, and Advancement
   Plaques shows *Event Horizon* as a plaque.
+- **The fight set with BSL on** (what `make-test-instance.py --fight --shader BSL` picks, without the Aether: 45 mods,
+  among them Distant Horizons, the culling mods, JourneyMap, TACZ, Apotheosis, Cataclysm, Mekanism and the ragdoll
+  mods): the tour and the whole way through again, winning. Everything draws as in *Shader packs*, and no error comes
+  from this mod.
 
 In the real launcher (Prism Launcher, the instance `make-test-instance.py` makes: the built jar next to the 111 pack
 mods it copies, the Aether and Jade included):
@@ -256,8 +273,9 @@ mods it copies, the Aether and Jade included):
   game was closed: the world saved and the game ended normally. No crash and no error from this mod.
 - Nothing was fought there. This only shows that the built jar loads and runs next to everything else.
 
-Not tested yet: a fight by a person, more than one player at once, and balance. The numbers in the config are the
-spec's and have never met a real build.
+Not tested yet: a fight by a person, more than one player at once, a shader pack in the real launcher (the launcher
+run above had shaders off; an instance made with `--fight` was only checked for missing dependencies), and balance.
+The numbers in the config are the spec's and have never met a real build.
 
 ## Building
 
