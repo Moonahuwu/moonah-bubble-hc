@@ -1,6 +1,7 @@
 package moonahmc.metacelestial;
 
 import moonahmc.metacelestial.boss.BoneParticles;
+import moonahmc.metacelestial.boss.Collapse;
 import moonahmc.metacelestial.boss.FallenStars;
 import moonahmc.metacelestial.boss.Fields;
 import moonahmc.metacelestial.world.Arena;
@@ -17,7 +18,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * The Metacelestial Wither: a dragon egg turned with a Nether Star, a Wither summoned next to it, a singularity to a
- * drowned heaven, and a seven-phase boss there. Everything is in this mod; it only needs GeckoLib.
+ * drowned heaven, and a seven-phase boss there. Everything is in this mod; it only needs GeckoLib (for the Halo).
  */
 @Mod(Metacelestial.MOD_ID)
 public final class Metacelestial {
@@ -36,6 +37,7 @@ public final class Metacelestial {
 		BoneParticles.init(); // bone particles drift up and are pulled to players
 		Fields.init(); // inversion fields (the Nucleoagglomerate and the Anomaly)
 		FallenStars.init(); // dying in the arena: a star teammates can touch
+		Collapse.init(); // Metastellar Collapse gives back the maximum health it took when it ends
 		NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> MetaCommand.register(e.getDispatcher()));
 	}
 

@@ -29,6 +29,12 @@ neoForge {
 		client {
 			client()
 		}
+		// A second dev client with its own folder and name (./gradlew runClient2), to try two players on runServer
+		client2 {
+			client()
+			gameDirectory = project.file('run/second')
+			programArguments.addAll('--username', 'Dev2')
+		}
 	}
 }
 

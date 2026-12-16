@@ -90,7 +90,9 @@ public final class Fight {
 	private int focusTicks;
 	/** 0..1: how much of the sky's black hole the boss has eaten (phase 7). */
 	float skyDim;
-	private boolean boneSeen;
+	private boolean boneSeen, starsSeen;
+	/** Ticks until the next pack of Dying Stars. */
+	private int starsIn = 400;
 	private Vec3 entranceFrom;
 
 	private record Task(int at, Runnable run) {
@@ -309,7 +311,13 @@ public final class Fight {
 			}
 		}
 		int stars = FallenStars.count(level);
-		int count = Math.max(1, live.size() + stars);
+		int count = live.size() + stars;
+		for (ServerPlayer p : live) {
+			if (FallenStars.isFallen(p)) {
+				count--; // a star whose game mode something else changed is still one player, not two
+			}
+		}
+		count = Math.max(1, count);
 		if (count != n) {
 			n = count;
 			maxHp = maxFor(n); // hp is a share, so the bar stays where it is
@@ -357,6 +365,7 @@ public final class Fight {
 		if (current != this || dying > 0) {
 			return;
 		}
+		tickStars();
 		boss.mood(staggerTicks > 0 ? MetaWither.MOOD_STAGGER : logic.mood());
 		nova.tick();
 		moveBoss();
@@ -574,6 +583,47 @@ public final class Fight {
 		}
 	}
 
+	// ------------------------------------------------------------------ Dying Stars
+
+	/** Every dyingStarsEverySeconds a pack of Dying Stars arrives near someone (never during a Nova or a stagger). */
+	private void tickStars() {
+		int every = Metacelestial.config.dyingStarsEverySeconds * 20;
+		if (every <= 0 || nova.charging() || staggerTicks > 0 || --starsIn > 0) {
+			return;
+		}
+		starsIn = every;
+		stars();
+	}
+
+	/** Bring a pack in now: dyingStarsBase + one a player, never more than dyingStarsCap + two a player at once. */
+	public int stars() {
+		List<ServerPlayer> targets = targets();
+		if (targets.isEmpty()) {
+			return 0;
+		}
+		int have = level.getEntities(Content.DYING_STAR.get(), Entity::isAlive).size();
+		int count = Math.min(Metacelestial.config.dyingStarsBase + n, Metacelestial.config.dyingStarsCap + 2 * n - have);
+		if (count <= 0) {
+			return 0;
+		}
+		if (!starsSeen) {
+			starsSeen = true;
+			Net.banner(level, "metacelestial.banner.dying_stars", Palette.BONE, 140);
+		}
+		sound(SoundEvents.WITHER_SKELETON_AMBIENT, 0.5f);
+		for (int i = 0; i < count; i++) {
+			ServerPlayer t = targets.get(i % targets.size());
+			double a = random.nextDouble() * Math.PI * 2, r = 13 + random.nextDouble() * 7;
+			Vec3 at = new Vec3(t.getX() + Math.cos(a) * r, Arena.SURFACE, t.getZ() + Math.sin(a) * r);
+			// a second of warning on the water, then it's there
+			later(1 + i * 5, () -> {
+				Net.telegraph(level, Net.CIRCLE, at, 1.4, 0, 0, 20, Palette.BONE);
+				later(20, () -> DyingStar.spawn(this, at));
+			});
+		}
+		return count;
+	}
+
 	void boneDropped() {
 		if (!boneSeen) {
 			boneSeen = true;
@@ -763,7 +813,11 @@ public final class Fight {
 		current = null;
 		sweep(level);
 		FallenStars.fightOver(level, result == ArenaState.WON);
+		for (ServerPlayer p : level.players()) {
+			Collapse.clear(p); // the fight is over: everyone's maximum health is whole again
+		}
 		Net.toLevel(level, Net.FightState.NONE);
+		Net.toLevel(level, Net.Orrery.NONE);
 	}
 
 	/** Everything the fight made that's still in the world goes. */
@@ -771,7 +825,7 @@ public final class Fight {
 		List<Entity> gone = new ArrayList<>();
 		for (Entity e : arena.getAllEntities()) {
 			if (e instanceof MetaWither || e instanceof MetaSkull || e instanceof MetaTarget || e instanceof HaloGeyser || e instanceof MetaMoth
-					|| e instanceof FallenCherub || e instanceof SunderedHalo || e instanceof MetaIllusion) {
+					|| e instanceof FallenCherub || e instanceof SunderedHalo || e instanceof MetaIllusion || e instanceof DyingStar) {
 				gone.add(e);
 			}
 		}
@@ -791,13 +845,14 @@ public final class Fight {
 	/** Someone left the arena: nothing the fight did to them goes with them. */
 	public static void leftArena(ServerPlayer p) {
 		P6Wheel.gravity(p, false);
+		Collapse.clear(p);
 	}
 
 	static void sweepAdds(ServerLevel arena) {
 		List<Entity> gone = new ArrayList<>();
 		for (Entity e : arena.getAllEntities()) {
 			if (e instanceof MetaSkull || e instanceof MetaTarget || e instanceof MetaMoth || e instanceof FallenCherub || e instanceof SunderedHalo
-					|| e instanceof MetaIllusion) {
+					|| e instanceof MetaIllusion || e instanceof DyingStar) {
 				gone.add(e);
 			}
 		}
@@ -835,7 +890,7 @@ public final class Fight {
 		float gate = dying > 0 ? dying / (float) DEATH_TICKS : logic.gateProgress();
 		Net.toLevel(level, new Net.FightState(true, boss.getId(), boss.getX(), boss.getY(), boss.getZ(), (byte) phase, (float) hp, (float) logic.floor(), flags,
 				logic.gate(), gate, nova.charge(), nova.staggerShare(), (float) nova.radius(), nova.meter(), n, logic.wheel(), logic.wheelLeft(),
-				logic.orrery(), skyDim));
+				logic.watched(), logic.patience(), skyDim));
 	}
 
 	/** A sound from the boss, loud enough for the whole fight. */

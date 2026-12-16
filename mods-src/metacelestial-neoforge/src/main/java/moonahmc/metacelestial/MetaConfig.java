@@ -16,7 +16,7 @@ public final class MetaConfig {
 
 	// ---- the boss
 	/** Health for one player. */
-	public double bossBaseHealth = 3000;
+	public double bossBaseHealth = 5000;
 	/** Extra health, as a share of the base, for each player after the first. Worked out again whenever someone comes or goes. */
 	public double bossPartyScaling = 0.8;
 	/** Nobody this close for bossLeashSeconds: it heals back to the start of the phase and the phase's mechanic starts over. */
@@ -57,10 +57,37 @@ public final class MetaConfig {
 	/** Damage, as a share of the boss's health, that cancels a charging Nova. */
 	public double novaStaggerThresholdPct = 8;
 
+	// ---- Metastellar Collapse (the debuff) and what brings it
+	/** While it lasts, this often, you lose collapseSharePct of your maximum health. (The Wither effect ticks every 2.) */
+	public double collapseTickSeconds = 2.5;
+	public double collapseSharePct = 5;
+	/** Your maximum health never goes under this (half hearts). */
+	public double collapseMinHealth = 6;
+	/** A mechanic left undone this long: the boss answers with a Collapse wave, and again every time it runs out. */
+	public int mechanicPatienceSeconds = 45;
+	/** How long the debuff from that wave lasts. */
+	public int collapsePunishSeconds = 15;
+
+	// ---- Dying Stars (the white skeletons)
+	public int dyingStarsEverySeconds = 40;
+	/** How many come at once: this, and one more for each player. */
+	public int dyingStarsBase = 2;
+	/** Never more than this alive, and two more for each player. */
+	public int dyingStarsCap = 4;
+	/** Half hearts a hit of theirs does, before your armour. */
+	public double dyingStarDamage = 2;
+
 	// ---- phases
-	public int phase2ScrambleSeconds = 20;
-	public double phase3FacetWindowSeconds = 2;
-	public double phase3FacetWindowSoloSeconds = 6;
+	/** Phase 2: blocks a second a node you hold moves along its ring. */
+	public double phase2NodeSpeed = 18;
+	/** Phase 3: the Eye needs this many hits, and this many more for each player. */
+	public int phase3EyeHits = 5;
+	public int phase3EyeHitsPerPlayer = 3;
+	/** Phase 3: how long the player it looks at has to shoot it. */
+	public double phase3EyeSeconds = 6;
+	public double phase3EyeSoloSeconds = 8;
+	/** Phase 3: how long Metastellar Collapse lasts on someone who let the Eye's time run out. */
+	public int phase3EyeCollapseSeconds = 8;
 	public double phase5HaloOrbitMin = 80;
 	public double phase5HaloOrbitMax = 130;
 	/** Blocks per second. */
@@ -102,7 +129,7 @@ public final class MetaConfig {
 	}
 
 	public void clamp() {
-		bossBaseHealth = in(bossBaseHealth, 20, 10_000_000, 3000);
+		bossBaseHealth = in(bossBaseHealth, 20, 10_000_000, 5000);
 		bossPartyScaling = in(bossPartyScaling, 0, 10, 0.8);
 		bossLeashRadius = in(bossLeashRadius, 32, 1000, 128);
 		bossLeashSeconds = Math.max(2, Math.min(600, bossLeashSeconds));
@@ -126,9 +153,21 @@ public final class MetaConfig {
 		novaChargeSeconds = Math.max(2, Math.min(30, novaChargeSeconds));
 		novaRadius = in(novaRadius, 16, 1000, 200);
 		novaStaggerThresholdPct = in(novaStaggerThresholdPct, 0.1, 100, 8);
-		phase2ScrambleSeconds = Math.max(5, Math.min(600, phase2ScrambleSeconds));
-		phase3FacetWindowSeconds = in(phase3FacetWindowSeconds, 0.25, 60, 2);
-		phase3FacetWindowSoloSeconds = in(phase3FacetWindowSoloSeconds, 0.25, 60, 6);
+		collapseTickSeconds = in(collapseTickSeconds, 0.25, 60, 2.5);
+		collapseSharePct = in(collapseSharePct, 0, 50, 5);
+		collapseMinHealth = in(collapseMinHealth, 1, 1000, 6);
+		mechanicPatienceSeconds = Math.max(10, Math.min(3600, mechanicPatienceSeconds));
+		collapsePunishSeconds = Math.max(1, Math.min(600, collapsePunishSeconds));
+		dyingStarsEverySeconds = Math.max(5, Math.min(3600, dyingStarsEverySeconds));
+		dyingStarsBase = Math.max(0, Math.min(32, dyingStarsBase));
+		dyingStarsCap = Math.max(0, Math.min(64, dyingStarsCap));
+		dyingStarDamage = in(dyingStarDamage, 0, 1000, 2);
+		phase2NodeSpeed = in(phase2NodeSpeed, 2, 200, 18);
+		phase3EyeHits = Math.max(1, Math.min(500, phase3EyeHits));
+		phase3EyeHitsPerPlayer = Math.max(0, Math.min(100, phase3EyeHitsPerPlayer));
+		phase3EyeSeconds = in(phase3EyeSeconds, 1, 120, 6);
+		phase3EyeSoloSeconds = in(phase3EyeSoloSeconds, 1, 120, 8);
+		phase3EyeCollapseSeconds = Math.max(1, Math.min(600, phase3EyeCollapseSeconds));
 		phase5HaloOrbitMin = in(phase5HaloOrbitMin, 16, 400, 80);
 		phase5HaloOrbitMax = in(phase5HaloOrbitMax, phase5HaloOrbitMin, 400, 130);
 		phase5HaloSpeed = in(phase5HaloSpeed, 1, 60, 10);

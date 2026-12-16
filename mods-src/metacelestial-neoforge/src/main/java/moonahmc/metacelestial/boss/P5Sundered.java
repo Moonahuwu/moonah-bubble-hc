@@ -1,5 +1,6 @@
 package moonahmc.metacelestial.boss;
 
+import moonahmc.metacelestial.Metacelestial;
 import moonahmc.metacelestial.Net;
 import moonahmc.metacelestial.Palette;
 import moonahmc.metacelestial.world.Arena;
@@ -22,12 +23,17 @@ import java.util.List;
  * under the Halo's orbit, so an elytra and one firework is enough to reach it.
  * <p>
  * Alone: the body doesn't attack while the Halo is anchored, and the anchor lasts 12 seconds.
+ * <p>
+ * The Halo has a clock too (twice mechanicPatienceSeconds, and hurting the Halo winds it back up): leave it alone that
+ * long and the body answers with a Metastellar Collapse.
  */
 final class P5Sundered extends Phase {
 	private SunderedHalo halo;
 	private boolean broken;
 	private Vec3 hold;
 	private int cherubIn = 200;
+	private int patience, patienceFull;
+	private float haloSeen = 1;
 	// the tether
 	private int tetherIn = 160, tetherTicks, tetherHits;
 	private ServerPlayer tethered;
@@ -51,6 +57,7 @@ final class P5Sundered extends Phase {
 	void start() {
 		hold = new Vec3(f.anchor.x, Arena.SURFACE + Fight.HOVER, f.anchor.z);
 		f.boss.anim("phase", "split");
+		patience = patienceFull = Metacelestial.config.mechanicPatienceSeconds * 40;
 		halo = SunderedHalo.spawn(f, f.boss.center().add(0, 3, 0));
 		f.placeGeysers(true);
 		attackIn = 120;
@@ -87,6 +94,15 @@ final class P5Sundered extends Phase {
 			halo = SunderedHalo.spawn(f, f.boss.center().add(0, 3, 0)); // its chunk went away under it
 		}
 		tickTether();
+		// the Halo's clock: any damage to it winds it back up
+		float health = halo.health();
+		if (health < haloSeen - 0.001f) {
+			haloSeen = health;
+			patience = patienceFull;
+		} else if (--patience <= 0) {
+			patience = patienceFull;
+			Attacks.stellarCollapse(f, Metacelestial.config.collapsePunishSeconds);
+		}
 		// alone, the body waits while you have the Halo anchored
 		if (f.solo() && halo.anchored()) {
 			return;
@@ -235,6 +251,11 @@ final class P5Sundered extends Phase {
 	@Override
 	float gateProgress() {
 		return halo == null || halo.isRemoved() ? 0 : 1f - halo.health();
+	}
+
+	@Override
+	float patience() {
+		return broken || patienceFull <= 0 ? -1 : Math.max(0f, patience / (float) patienceFull);
 	}
 
 	@Override

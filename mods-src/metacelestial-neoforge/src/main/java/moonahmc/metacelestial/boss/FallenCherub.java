@@ -8,17 +8,17 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * A Fallen Cherub: a rotting white winged skeleton. It circles a player a few blocks up and fires a slow bolt every few
  * seconds (an Ossified one, so it can be shot down, but it drops nothing). Little health; fun to shoot.
+ * <p>
+ * It flies by its own rules (see travel): no gravity, no gliding, just a pull toward where it wants to be. With nobody
+ * it can hurt in reach it circles whoever is there (a player in creative mode too), and with nobody at all, the boss.
  */
 public final class FallenCherub extends Monster {
 	private double orbit;
@@ -28,11 +28,7 @@ public final class FallenCherub extends Monster {
 		super(type, level);
 		setNoGravity(true);
 		xpReward = 3;
-		orbit = random.nextDouble() * Math.PI * 2;
-		if (!level.isClientSide) {
-			setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.ELYTRA)); // its wings
-			setDropChance(EquipmentSlot.CHEST, 0f);
-		}
+		orbit = random.nextDouble() * Math.PI * 2; // its wings are the renderer's: it wears nothing
 	}
 
 	@Override
@@ -48,20 +44,22 @@ public final class FallenCherub extends Monster {
 			discard();
 			return;
 		}
-		Player target = level.getNearestPlayer(getX(), getY(), getZ(), 96, e -> e instanceof Player p && !p.isCreative() && !p.isSpectator());
+		Player target = level.getNearestPlayer(getX(), getY(), getZ(), 128, e -> e instanceof Player p && !p.isCreative() && !p.isSpectator());
 		if (target == null) {
-			setDeltaMovement(getDeltaMovement().scale(0.9));
+			// nobody it can hurt: it still flies, round whoever is here to watch
+			target = level.getNearestPlayer(getX(), getY(), getZ(), 128, e -> !e.isSpectator());
+		}
+		orbit += 0.02;
+		if (target == null) {
+			setTarget(null);
+			Fight f = Fight.get();
+			Vec3 c = f != null && f.boss != null ? f.boss.center() : position();
+			fly(new Vec3(c.x + Math.cos(orbit) * 14, Math.max(Arena.SURFACE + 4, c.y + 4 + Math.sin(orbit * 2.3) * 2), c.z + Math.sin(orbit) * 14));
 			return;
 		}
 		setTarget(target);
-		orbit += 0.02;
-		Vec3 want = new Vec3(target.getX() + Math.cos(orbit) * 11, Math.max(Arena.SURFACE + 4, target.getY() + 5 + Math.sin(orbit * 2.3) * 1.5),
-				target.getZ() + Math.sin(orbit) * 11);
-		Vec3 to = want.subtract(position());
-		double d = to.length();
-		if (d > 0.5) {
-			setDeltaMovement(getDeltaMovement().add(to.scale(Math.min(0.045, d * 0.01) / d)));
-		}
+		fly(new Vec3(target.getX() + Math.cos(orbit) * 11, Math.max(Arena.SURFACE + 4, target.getY() + 5 + Math.sin(orbit * 2.3) * 1.5),
+				target.getZ() + Math.sin(orbit) * 11));
 		getLookControl().setLookAt(target, 30, 30);
 		float yaw = (float) Mth.wrapDegrees(Math.toDegrees(Math.atan2(target.getZ() - getZ(), target.getX() - getX())) - 90);
 		setYRot(yaw);
@@ -75,6 +73,36 @@ public final class FallenCherub extends Monster {
 			swing(net.minecraft.world.InteractionHand.MAIN_HAND);
 			level.playSound(null, blockPosition(), SoundEvents.SKELETON_SHOOT, SoundSource.HOSTILE, 0.9f, 0.6f);
 		}
+	}
+
+	/** A pull toward this point: quick when it's far, easing in when it's near. */
+	private void fly(Vec3 want) {
+		Vec3 to = want.subtract(position());
+		double d = to.length();
+		if (d > 0.5) {
+			setDeltaMovement(getDeltaMovement().add(to.scale(Math.min(0.06, d * 0.012) / d)));
+		}
+		if (getTarget() == null && d > 1) {
+			float yaw = (float) Mth.wrapDegrees(Math.toDegrees(Math.atan2(to.z, to.x)) - 90);
+			setYRot(yaw);
+			yBodyRot = yaw;
+		}
+	}
+
+	@Override
+	public void travel(Vec3 input) {
+		// its own flight: it goes where its speed says and loses a little of it each tick. Nothing here depends on what
+		// it stands on, what it wears or what it's in, so it can't hang in the air
+		if (isControlledByLocalInstance()) {
+			move(net.minecraft.world.entity.MoverType.SELF, getDeltaMovement());
+			setDeltaMovement(getDeltaMovement().scale(0.9));
+		}
+		calculateEntityAnimation(false);
+	}
+
+	@Override
+	public boolean onClimbable() {
+		return false;
 	}
 
 	@Override

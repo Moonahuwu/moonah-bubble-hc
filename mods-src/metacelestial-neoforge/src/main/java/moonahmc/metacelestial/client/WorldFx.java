@@ -32,9 +32,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Everything in the world that isn't a model: the boss's halo rings in all their shapes (behind its heads, the Orrery,
- * the Wheel, the Nova), shields and the Horizon Veil, black holes, geysers, the things a mechanic asks you to hit,
- * warnings on the water, beams and bursts, the egg's rings, the inside-out cubes and their fields.
+ * Everything in the world that isn't a model: the boss's ornament rings, the Orrery, the Eye, the Wheel, shields and the
+ * Horizon Veil, black holes, geysers, warnings on the water, beams and bursts, the egg's rings, the inside-out cubes and
+ * their fields.
+ * <p>
+ * <b>One look.</b> Everything a mechanic shows is drawn the way the halo is: thin rings of light, gold until they're
+ * yours (bone white), mint when they're done, magenta when they're about to hurt.
+ * <p>
+ * <b>Ornament and mechanic.</b> The boss always wears three rings, the egg's three, close round its body. They are
+ * never the mechanic. In each phase they do something else (see ornament), and what they do points at the mechanic:
+ * a hub in the middle of the Orrery's face, a barrel aimed at the Eye, a stack that bobs with the tide.
  * <p>
  * All of it is flat colour built fresh each frame and drawn in a handful of calls after the water, mostly as light
  * (added to what's behind it), so the order things are drawn in doesn't matter.
@@ -45,17 +52,24 @@ public final class WorldFx {
 	static final List<NucleoBlockEntity> nucleos = new ArrayList<>();
 
 	private static final Vec3 X = new Vec3(1, 0, 0), Y = new Vec3(0, 1, 0), Z = new Vec3(0, 0, 1), WEST = new Vec3(-1, 0, 0);
-	private static final double[] ORRERY_RADII = {12, 18, 24};
+	/** The Orrery's four rings (the server's P2Orrery.RADII) and how near a node your crosshair takes it (its GRAB). */
+	private static final double[] ORRERY_RADII = {9, 14, 19, 24};
+	private static final double ORRERY_GRAB = 3.2;
 	private static final double[] WHEEL_RADII = {3.2, 6.4, 9.6};
 	private static final int[] WHEEL_COLORS = {Palette.GOLD, Palette.WOUND, Palette.MINT, Palette.ROYAL_ROT, Palette.BLUSH, Palette.BONE};
-	private static final double FACET_SHELL = 6;
-	private static final int HEAD = 0, ORRERY = 1, WHEEL = 2, NOVA = 3, GONE = 4;
+	// what the ornament rings are doing
+	private static final int EGG = 0, HUB = 1, BARREL = 2, STACK = 3, NOVA = 4, GONE = 5;
+	/** The egg's rings, at the boss's size: how big, how tilted, how fast each turns. */
+	private static final double[] EGG_RADIUS = {3.5, 4.3, 5.1}, EGG_TILT = {0.35, -0.55, 0.9}, EGG_TURN = {0.045, -0.032, 0.021};
 
 	// the boss's three rings, as they are right now (they ease from one shape to the next)
 	private static final Vec3[] ringOff = {Vec3.ZERO, Vec3.ZERO, Vec3.ZERO}, ringU = {X, X, X}, ringV = {Y, Y, Y};
-	private static final double[] ringRadius = {1.4, 1, 1}, ringTube = {0.05, 0.05, 0.05}, ringAngle = new double[3], ringAlpha = new double[3];
+	private static final double[] ringRadius = {3.5, 4.3, 5.1}, ringTube = {0.1, 0.1, 0.1}, ringAngle = new double[3], ringAlpha = new double[3];
+	private static final int[] ringColor = {Palette.GOLD, Palette.GOLD, Palette.GOLD};
 	private static boolean ringsKnown;
-	private static double wheelRot, wheelAlpha, novaSpin, lastTime = -1;
+	private static double wheelRot, wheelAlpha, novaSpin, ringClock, eyeOpen = 1, lastTime = -1;
+	/** This frame: where the Eye is, if there is one. */
+	private static Vec3 eyeAt;
 
 	// this frame
 	private static BufferBuilder g, tex, dark;
@@ -114,7 +128,7 @@ public final class WorldFx {
 		boolean arena = Arena.is(level);
 		if (arena && ClientConfig.shaderPack()) {
 			// a shader pack owns the sky: the hole and the Orrery's stars are put in the world, behind everything else here
-			DrownedSky.inWorld(Minecraft.getInstance(), cam, time);
+			DrownedSky.inWorld(Minecraft.getInstance(), cam, time, partial);
 		}
 		List<Entity> mine = new ArrayList<>();
 		for (Entity e : level.entitiesForRendering()) {
@@ -146,6 +160,7 @@ public final class WorldFx {
 		dark = Draw.quads();
 		g = Draw.glowQuads();
 		tex = Draw.texQuads();
+		eyeAt = null;
 
 		for (MetaEggBlockEntity be : eggs) {
 			Vec3 c = Vec3.atBottomCenterOf(be.getBlockPos()).add(0, 0.5, 0);
@@ -180,8 +195,13 @@ public final class WorldFx {
 			} else if (e instanceof EggRitualEntity r) {
 				ritual(r);
 			} else if (e instanceof MetaIllusion il) {
-				Vec3 feet = il.getPosition(partial);
-				headRings(feet, Mth.lerp(partial, il.yRotO, il.getYRot()), 1);
+				// it wears what the real one wears
+				Vec3 c = il.getPosition(partial).add(0, 5.25 * 0.55, 0);
+				Vec3[] f = new Vec3[3];
+				for (int k = 0; k < 3; k++) {
+					eggForm(k, ringClock, f);
+					ring(c.add(f[0]), f[1], f[2], EGG_RADIUS[k], 0.1, Palette.GOLD, 1);
+				}
 			}
 		}
 
@@ -190,6 +210,9 @@ public final class WorldFx {
 		} else {
 			ringsKnown = false;
 			wheelAlpha = 0;
+		}
+		if (arena && ClientFight.orrery.ring().length > 0) {
+			orrery(level, ClientFight.orrery, ClientFight.orreryBefore);
 		}
 		if (arena) {
 			for (ClientFight.Tele t : ClientFight.telegraphs) {
@@ -452,35 +475,7 @@ public final class WorldFx {
 		dir = dir.normalize();
 		boolean on = t.state() != 0;
 		switch (t.kind()) {
-			case MetaTarget.NODE -> {
-				// a gold socket on its ring; mint once the ring is locked
-				int rgb = on ? Palette.MINT : Palette.GOLD;
-				ring(c, Y, WEST, 0.85, 0.1, rgb, 1);
-				double a = time * 0.05;
-				Vec3 x = new Vec3(Math.cos(a), Math.sin(a), 0), y = new Vec3(-Math.sin(a), Math.cos(a), 0);
-				Draw.cube(g, c, x, y, Z, 0.26, Draw.argb(Palette.BONE, 0.9));
-				glow(c, 1.6, rgb, 0.6);
-				if (!on) {
-					// which way each side turns the ring
-					Vec3 across = Z.cross(dir);
-					for (int side = -1; side <= 1; side += 2) {
-						Vec3 base = c.add(dir.scale(side * 1.15)), tip = c.add(dir.scale(side * 1.75));
-						int col = Draw.argb(Palette.GOLD, 0.85);
-						Draw.quad(g, tip, base.add(across.scale(0.32)), base.add(dir.scale(side * 0.18)), base.subtract(across.scale(0.32)), col);
-					}
-				}
-			}
-			case MetaTarget.FACET -> {
-				// a six-sided pane facing outward; mint while it's charged
-				Vec3 u = Draw.side(dir), v = dir.cross(u);
-				int rgb = on ? Palette.MINT : Palette.ROYAL_ROT;
-				double a = on ? 0.9 : 0.5;
-				Draw.annulus(g, c, u, v, 0, 0.92, 6, Draw.argb(rgb, a * 0.35), Draw.argb(rgb, a * 0.6));
-				Draw.annulus(g, c, u, v, 0.84, 0.98, 6, Draw.argb(on ? Palette.BONE : Palette.BLUSH, a), Draw.argb(rgb, a));
-				if (on) {
-					glow(c, 1.5, Palette.MINT, 0.7);
-				}
-			}
+			case MetaTarget.EYE -> eye(t, c, dir, on);
 			case MetaTarget.POINTER -> {
 				// the wheel's gold arrow, pointing down at the segment that wins
 				double bob = Math.sin(time * 0.4) * 0.15;
@@ -498,6 +493,152 @@ public final class WorldFx {
 				ring(c, u, v, 0.7 * beat, 0.09, Palette.WOUND, 1);
 				Draw.cube(g, c, u, v, dir, 0.3 * beat, Draw.argb(Palette.BONE, 0.85));
 				glow(c, 1.8, Palette.WOUND, 0.75);
+			}
+		}
+	}
+
+	/**
+	 * The Eye: a lid above and a lid below, an iris and a pupil, a crown of lashes and a broken ring round it, all in
+	 * the halo's thin gold line. It always faces you, so you can always read it; its pupil is turned toward whoever it's
+	 * watching, and a thread of light runs from it to them. When that's you, it looks straight at you, goes bone white,
+	 * and reddens as your time runs out.
+	 */
+	private static void eye(MetaTarget t, Vec3 c, Vec3 toward, boolean blinking) {
+		eyeAt = c;
+		Minecraft mc = Minecraft.getInstance();
+		Net.FightState s = ClientFight.state;
+		boolean mine = mc.player != null && t.index() == mc.player.getId();
+		double left = s.active() && s.patience() >= 0 ? s.patience() : 1;
+		double urgent = Math.pow(1 - left, 2);
+		eyeOpen += ((blinking ? 0.05 : 1) - eyeOpen) * ease(1.4);
+		double size = 2.3, alpha = mine ? 1 : 0.8;
+		double beat = 0.5 + 0.5 * Math.sin(time * (0.25 + 0.9 * urgent));
+		int rgb = Palette.mix(mine ? Palette.BONE : Palette.GOLD, Palette.WOUND, (float) (urgent * (0.45 + 0.55 * beat)));
+		Vec3 r = Draw.right, u = Draw.up;
+
+		// the lids: two arcs of one big circle each, meeting at the corners; they close on the middle when it blinks
+		double top = Math.max(0.06, 0.56 * size * eyeOpen);
+		double big = (size * size + top * top) / (2 * top), drop = big - top, corner = Math.atan2(drop, size);
+		ring(c.subtract(u.scale(drop)), r, u, big, 0.09, corner, Math.PI - corner, rgb, alpha);
+		ring(c.add(u.scale(drop)), r, u, big, 0.09, Math.PI + corner, Math.PI * 2 - corner, rgb, alpha);
+		// lashes over the upper lid
+		Vec3 above = c.subtract(u.scale(drop));
+		for (int i = 0; i < 5; i++) {
+			double a = Math.PI / 2 + (i - 2) * 0.24 * Math.min(1, eyeOpen + 0.4);
+			Vec3 d = r.scale(Math.cos(a)).add(u.scale(Math.sin(a)));
+			double length = (i == 2 ? 0.95 : i % 2 == 1 ? 0.7 : 0.5) * (0.4 + 0.6 * eyeOpen);
+			Draw.beam(g, above.add(d.scale(big + 0.3)), above.add(d.scale(big + 0.3 + length)), cam, 0.16, rgb, alpha);
+		}
+		// a broken ring round the whole of it, turning: the same line the boss's own rings are drawn in
+		arcs(c, r, u, size * 1.55, 0.05, time * 0.02, 3, 0.4, rgb, alpha * 0.7);
+
+		// the iris and the pupil, turned toward who it watches
+		double x = toward.dot(r), y = toward.dot(u), far = Math.sqrt(x * x + y * y);
+		double reach = Math.min(1, far) * 0.42 * size / Math.max(1e-6, far);
+		double iris = Math.min(0.42 * size, top * 0.82);
+		Vec3 pupil = c.add(r.scale(x * reach)).add(u.scale(Mth.clamp(y * reach, -top * 0.35, top * 0.35)));
+		if (eyeOpen > 0.25) {
+			ring(pupil, r, u, iris, 0.08, rgb, alpha);
+			int core = Draw.argb(Palette.mix(Palette.BONE, rgb, 0.25f), alpha);
+			Draw.annulus(g, pupil, r, u, 0, iris * 0.4, 20, core, core);
+			sparkle(pupil, iris * 1.5, Palette.BONE, 0.75 * alpha);
+		}
+		glow(c, size * 2.3, rgb, 0.3 + 0.35 * urgent);
+
+		// the thread to who it's watching, thicker and redder as their time goes
+		Entity watched = t.index() == 0 || mc.level == null ? null : mc.level.getEntity(t.index());
+		if (watched != null && eyeOpen > 0.25) {
+			Vec3 to = watched.getPosition(partial).add(0, watched.getBbHeight() * 0.6, 0);
+			Draw.beam(g, pupil, to, cam, 0.16 + 0.5 * urgent, rgb, 0.22 + 0.6 * urgent);
+			if (!mine) {
+				// and a mark over their head, so the others know whose turn it is
+				Vec3 mark = watched.getPosition(partial).add(0, watched.getBbHeight() + 0.9 + 0.1 * Math.sin(time * 0.3), 0);
+				arcs(mark, r, u, 0.42, 0.04, -time * 0.05, 2, 0.5, rgb, 0.9);
+			}
+		}
+	}
+
+	/** Where on Orrery ring `ring` clock angle `a` is (0 = up, growing clockwise as you look at it from the north). */
+	private static Vec3 onClock(Vec3 c, int ring, double a) {
+		double r = ORRERY_RADII[Mth.clamp(ring, 0, ORRERY_RADII.length - 1)];
+		return new Vec3(c.x - Math.sin(a) * r, c.y + Math.cos(a) * r, c.z);
+	}
+
+	/**
+	 * The Orrery: four rings on an upright clock face, a socket for every node, the nodes, and where everyone is
+	 * pointing. A node is gold when it's free, bone white with a wide ring when it's yours, pink when it's somebody
+	 * else's, and mint while it sits in a socket.
+	 */
+	private static void orrery(ClientLevel level, Net.Orrery o, Net.Orrery before) {
+		Vec3 c = new Vec3(Mth.lerp(partial, before.x(), o.x()), Mth.lerp(partial, before.y(), o.y()), Mth.lerp(partial, before.z(), o.z()));
+		if (!near(c, 600)) {
+			return;
+		}
+		Minecraft mc = Minecraft.getInstance();
+		int me = mc.player == null ? 0 : mc.player.getId();
+		int count = o.ring().length;
+		for (int r = 0; r < ORRERY_RADII.length; r++) {
+			ring(c, Y, WEST, ORRERY_RADII[r], 0.11, Palette.GOLD, 0.5);
+		}
+		// where the nodes are right now, between the last two tellings
+		Vec3[] node = new Vec3[count];
+		for (int i = 0; i < count; i++) {
+			double from = before.angle()[i], to = o.angle()[i];
+			node[i] = onClock(c, o.ring()[i], turnToward(from, to, partial));
+		}
+		// the sockets: an open ring with four marks pointing in, mint once something sits in it
+		for (int i = 0; i < count; i++) {
+			Vec3 at = onClock(c, o.slotRing()[i], o.slotAngle()[i]);
+			boolean full = false;
+			for (int n = 0; n < count; n++) {
+				full |= o.seated()[n] && o.ring()[n] == o.slotRing()[i] && node[n].distanceToSqr(at) < 2.2 * 2.2;
+			}
+			int rgb = full ? Palette.MINT : Palette.GOLD;
+			double a = full ? 1 : 0.65 + 0.2 * Math.sin(time * 0.2 + i);
+			ring(at, Y, WEST, 1.9, 0.08, rgb, a);
+			for (int m = 0; m < 4; m++) {
+				double turn = m * Math.PI / 2 + Math.PI / 4;
+				Vec3 d = new Vec3(Math.cos(turn), Math.sin(turn), 0);
+				Draw.beam(g, at.add(d.scale(1.9)), at.add(d.scale(full ? 1.3 : 2.7)), cam, 0.2, rgb, a);
+			}
+			if (!full) {
+				glow(at, 2.0, Palette.GOLD, 0.2);
+			}
+		}
+		for (int i = 0; i < count; i++) {
+			int holder = o.holder()[i];
+			boolean sat = o.seated()[i], mine = holder != 0 && holder == me;
+			int rgb = sat ? Palette.MINT : mine ? Palette.BONE : holder != 0 ? Palette.BLUSH : Palette.GOLD;
+			Vec3 at = node[i];
+			ring(at, Y, WEST, 1.25, 0.2, rgb, 1);
+			arcs(at, Y, WEST, 0.66, 0.11, time * 0.09 * (i % 2 == 0 ? 1 : -1), 2, 0.5, rgb, 1);
+			glow(at, 3.4, rgb, 0.8);
+			sparkle(at, 1.9, Palette.BONE, 0.9);
+			if (holder != 0) {
+				// held: a wider, broken ring turning round it
+				arcs(at, Y, WEST, 2.3 + 0.14 * Math.sin(time * 0.5), 0.07, -time * 0.06, 4, 0.25, rgb, 0.9);
+			}
+		}
+		// where you're pointing: computed here, so it's under your crosshair with no delay. The faint ring is how near
+		// a node you have to be to take it
+		if (mc.player != null && !mc.player.isSpectator()) {
+			Vec3 eye = mc.player.getEyePosition(partial), look = mc.player.getViewVector(partial);
+			if (Math.abs(look.z) > 1e-3) {
+				double far = (c.z - eye.z) / look.z;
+				double x = eye.x + look.x * far - c.x, y = eye.y + look.y * far - c.y;
+				if (far > 0 && far < 400 && x * x + y * y < 60 * 60) {
+					Vec3 at = new Vec3(c.x + x, c.y + y, c.z);
+					ring(at, Y, WEST, 0.42, 0.05, Palette.BONE, 0.95);
+					arcs(at, Y, WEST, ORRERY_GRAB, 0.035, time * 0.015, 8, 0.2, Palette.BONE, 0.28);
+				}
+			}
+		}
+		// and where everyone else is
+		for (int i = 0; i < o.cursor().length; i++) {
+			if (o.cursor()[i] != me) {
+				Vec3 at = new Vec3(c.x + o.cursorX()[i], c.y + o.cursorY()[i], c.z);
+				ring(at, Y, WEST, 0.36, 0.045, Palette.BLUSH, 0.8);
+				sparkle(at, 0.5, Palette.BLUSH, 0.6);
 			}
 		}
 	}
@@ -525,29 +666,13 @@ public final class WorldFx {
 
 	// ------------------------------------------------------------------ the boss
 
-	/** The three rings as they sit behind the heads: also what a Mirror illusion wears. */
-	private static void headForm(float yaw, int k, Vec3[] out) {
-		double yr = Math.toRadians(yaw);
-		Vec3 fwd = new Vec3(-Math.sin(yr), 0, Math.cos(yr)), side = new Vec3(Math.cos(yr), 0, Math.sin(yr));
-		Vec3 off = switch (k) {
-			case 0 -> new Vec3(0, 1.62, 0).subtract(fwd.scale(0.95));
-			case 1 -> side.scale(1.69).add(0, 1.05, 0).subtract(fwd.scale(0.6));
-			default -> side.scale(-1.69).add(0, 1.05, 0).subtract(fwd.scale(0.6));
-		};
-		double lean = Math.toRadians(14);
-		out[0] = off;
-		out[1] = side;
-		out[2] = Y.scale(Math.cos(lean)).subtract(fwd.scale(Math.sin(lean)));
-	}
-
-	private static void headRings(Vec3 feet, float yaw, double alpha) {
-		Vec3 center = feet.add(0, 5.25 * 0.55, 0);
-		Vec3[] f = new Vec3[3];
-		for (int k = 0; k < 3; k++) {
-			headForm(yaw, k, f);
-			double angle = time * 0.035 * (k == 0 ? 1 : -1.25);
-			arcs(center.add(f[0]), f[1], f[2], k == 0 ? 1.45 : 1.02, 0.055, angle, 2, 0.35, Palette.GOLD, alpha);
-		}
+	/** Ring `k` of the egg's three at the boss's size: tilted, turning its own way, bobbing a little. Offset, then the ring's plane. */
+	private static void eggForm(int k, double clock, Vec3[] out) {
+		double spin = clock * EGG_TURN[k] + k * 2.1;
+		Vec3 axis = new Vec3(Math.cos(spin), 0, Math.sin(spin)), across = new Vec3(-Math.sin(spin), 0, Math.cos(spin));
+		out[0] = new Vec3(0, Math.sin(clock * 0.07) * 0.22 * (k - 1), 0);
+		out[1] = axis;
+		out[2] = across.scale(Math.cos(EGG_TILT[k])).add(Y.scale(Math.sin(EGG_TILT[k])));
 	}
 
 	/** A ring broken by `gaps` gaps of half-width `gap` (radians), the first one centred at `angle`. */
@@ -588,45 +713,62 @@ public final class WorldFx {
 			return;
 		}
 		boolean dying = s.has(Net.DYING), spinning = s.has(Net.WHEEL_SPIN);
-		boolean orrery = (s.orrery() >> 21 & 1) != 0;
 		boolean charging = s.nova() > 0;
 		boolean mini = s.has(Net.NOVA_MINI);
 		boolean mirror = s.phase() == 6 && s.wheel() == 5 && !spinning;
 		boolean wheel = s.phase() == 6 && !mirror;
-		int form = s.has(Net.HALO_OUT) || dying ? GONE : charging ? NOVA : orrery ? ORRERY : wheel ? WHEEL : HEAD;
+		boolean stagger = s.has(Net.STAGGER);
 		double charge = s.nova();
 		double flare = 1 + 1.5 * ClientFight.pulse;
-		boolean stagger = s.has(Net.STAGGER);
-
+		// The ornament: what the three rings are doing. They are never what you have to hit or move; in each phase
+		// they point at the thing that is.
+		int form = s.has(Net.HALO_OUT) ? GONE // they ARE the Sundered Halo, out there
+				: charging ? NOVA // a gyroscope winding up
+				: s.gate() == Net.GATE_ORRERY ? HUB // flat in the Orrery's face, the hub its rings turn round
+				: s.gate() == Net.GATE_EYE && eyeAt != null ? BARREL // lined up on the Eye
+				: s.phase() == 4 ? STACK // level, one over the other, bobbing with the tide
+				: wheel ? HUB // the Wheel's hub
+				: EGG; // the egg's own slow tumble (wild and wound-red in the last phase)
+		double hurry = stagger ? 0.25 : s.phase() >= 7 ? 3.4 : s.phase() == 5 ? 1.8 : 1;
+		ringClock += dt * hurry;
 		novaSpin += dt * (0.05 + 0.3 * charge);
 		Vec3[] f = new Vec3[3];
+		Vec3 aim = eyeAt == null ? Z : eyeAt.subtract(c);
+		aim = aim.lengthSqr() < 1e-4 ? Z : aim.normalize();
 		for (int k = 0; k < 3; k++) {
-			double radius, tube, gap = 0, alpha = 1;
+			double radius, tube = 0.1, gap = 0, alpha = 1;
 			int gaps = 0, rgb = Palette.GOLD;
 			double angle = ringAngle[k];
-			boolean snapAngle = false;
 			switch (form) {
-				case ORRERY -> {
+				case HUB -> {
 					f[0] = Vec3.ZERO;
 					f[1] = Y;
 					f[2] = WEST;
-					radius = ORRERY_RADII[k];
-					tube = 0.17;
-					gaps = 1;
-					gap = 0.1;
-					// the notch: clock angle 0 is straight up, turning clockwise as seen from the north
-					angle = turnToward(angle, (s.orrery() >> (k * 3) & 7) * Math.PI / 4, ease(2.5));
-					if ((s.orrery() >> (18 + k) & 1) != 0) {
-						rgb = Palette.MINT;
-					}
+					radius = wheel ? 1.2 + 0.65 * k : 2.6 + 1.1 * k;
+					tube = wheel ? 0.07 : 0.1;
+					gaps = 2 + k;
+					gap = 0.3;
+					angle += dt * 0.03 * (k % 2 == 0 ? 1 : -1.4);
+					// the hub turns mint with the Orrery: a second place to read how far along it is
+					rgb = wheel ? Palette.GOLD : Palette.mix(Palette.GOLD, Palette.MINT, Mth.clamp(ClientFight.gateShown, 0, 1));
 				}
-				case WHEEL -> {
-					f[0] = Vec3.ZERO;
-					f[1] = Y;
-					f[2] = WEST;
-					radius = WHEEL_RADII[k];
-					tube = 0.1;
-					angle = wheelRot;
+				case BARREL -> {
+					Vec3 u = Draw.side(aim);
+					f[0] = aim.scale(3.6 + 1.7 * k);
+					f[1] = u;
+					f[2] = aim.cross(u);
+					radius = 2.7 - 0.65 * k;
+					gaps = 3;
+					gap = 0.35;
+					angle += dt * 0.11 * (k % 2 == 0 ? 1 : -1);
+				}
+				case STACK -> {
+					double turn = ringClock * 0.03 * (k % 2 == 0 ? 1 : -1);
+					f[0] = new Vec3(0, (1 - k) * 2.3 + Math.sin(time * 0.09 + k * 2.1) * 0.8, 0);
+					f[1] = new Vec3(Math.cos(turn), 0, Math.sin(turn));
+					f[2] = new Vec3(-Math.sin(turn), 0, Math.cos(turn));
+					radius = 3.1 + 0.9 * k;
+					rgb = Palette.mix(Palette.GOLD, Palette.AQUA, 0.35f);
 				}
 				case NOVA -> {
 					double a = novaSpin * (0.8 + 0.35 * k) + k * 2.1, b = novaSpin * (0.6 + 0.25 * k) + k * 1.3;
@@ -639,20 +781,27 @@ public final class WorldFx {
 					rgb = Palette.mix(Palette.GOLD, Palette.WOUND, (float) Math.min(1, charge * 1.4));
 				}
 				default -> {
-					headForm(yaw, k, f);
-					radius = k == 0 ? 1.45 : 1.02;
-					tube = 0.055;
-					gaps = 2;
-					gap = 0.35;
-					angle += dt * 0.035 * (k == 0 ? 1 : -1.25);
-					snapAngle = true;
+					eggForm(k, ringClock, f);
+					radius = EGG_RADIUS[k];
+					if (s.phase() >= 7) {
+						radius *= 1.08 + 0.06 * Math.sin(time * 0.4 + k * 2);
+						rgb = Palette.mix(Palette.GOLD, Palette.WOUND, 0.65f);
+					} else if (s.phase() == 5) {
+						// back from being the Sundered Halo, and not whole
+						gaps = 2;
+						gap = 0.22;
+						angle += dt * 0.02;
+					}
 					if (form == GONE) {
 						alpha = 0;
 					}
 				}
 			}
-			if (stagger && form != ORRERY) {
+			if (stagger) {
 				alpha *= 0.45 + 0.25 * Math.sin(time * 1.7 + k);
+			}
+			if (dying && s.gateProgress() * 160 >= 30 * (k + 1)) {
+				alpha = 0; // they go one after another, as the server's shards fly
 			}
 			if (!ringsKnown) {
 				ringOff[k] = f[0];
@@ -661,6 +810,7 @@ public final class WorldFx {
 				ringRadius[k] = radius;
 				ringTube[k] = tube;
 				ringAlpha[k] = alpha;
+				ringColor[k] = rgb;
 			} else if (form != GONE) {
 				double e = ease(5);
 				ringOff[k] = ringOff[k].lerp(f[0], e);
@@ -672,29 +822,19 @@ public final class WorldFx {
 				ringV[k] = v;
 				ringRadius[k] += (radius - ringRadius[k]) * e;
 				ringTube[k] += (tube - ringTube[k]) * e;
+				ringColor[k] = Palette.mix(ringColor[k], rgb, (float) ease(6));
 			}
 			ringAlpha[k] += (alpha - ringAlpha[k]) * ease(4);
 			ringAngle[k] = angle;
 			if (ringAlpha[k] < 0.02) {
 				continue;
 			}
-			Vec3 at = c.add(ringOff[k]);
-			arcs(at, ringU[k], ringV[k], ringRadius[k], ringTube[k] * flare, angle, gaps, gap, rgb, ringAlpha[k]);
-			if (form == ORRERY) {
-				// the two ends of the notch, bright enough to read from the far side of the arena
-				for (int side = -1; side <= 1; side += 2) {
-					double a = angle + side * gap;
-					Vec3 end = at.add(ringU[k].scale(Math.cos(a) * ringRadius[k])).add(ringV[k].scale(Math.sin(a) * ringRadius[k]));
-					glow(end, 1.3, rgb, 0.9);
-				}
-				Vec3 mid = at.add(ringU[k].scale(Math.cos(angle) * ringRadius[k])).add(ringV[k].scale(Math.sin(angle) * ringRadius[k]));
-				sparkle(mid, 0.9, rgb, 0.8);
-			}
+			arcs(c.add(ringOff[k]), ringU[k], ringV[k], ringRadius[k], ringTube[k] * flare, angle, gaps, gap, ringColor[k], ringAlpha[k]);
 		}
 		ringsKnown = true;
 
-		// the wheel's six segments
-		wheelAlpha += ((form == WHEEL ? 1 : 0) - wheelAlpha) * ease(6);
+		// the Wheel: its three rims and its six segments (the mechanic's own; the ornament is the little hub inside)
+		wheelAlpha += ((wheel && !charging && !dying ? 1 : 0) - wheelAlpha) * ease(6);
 		if (spinning) {
 			wheelRot += dt * 0.42;
 		} else if (s.phase() == 6 && s.wheel() >= 0) {
@@ -703,6 +843,9 @@ public final class WorldFx {
 			wheelRot += dt * 0.004;
 		}
 		if (wheelAlpha > 0.02) {
+			for (double rim : WHEEL_RADII) {
+				ring(c, Y, WEST, rim, 0.1, Palette.GOLD, wheelAlpha);
+			}
 			for (int i = 0; i < 6; i++) {
 				double a0 = wheelRot + (i - 0.5) * Math.PI / 3 + 0.025, a1 = wheelRot + (i + 0.5) * Math.PI / 3 - 0.025;
 				boolean lit = s.wheel() == i;
@@ -731,10 +874,9 @@ public final class WorldFx {
 
 		// what guards it
 		if (s.has(Net.SHIELD) && !dying) {
-			double r = s.gate() == Net.GATE_FACETS ? FACET_SHELL : 4.7;
-			shell(g, c, r, Palette.BLUSH, Palette.ROYAL_ROT, s.gate() == Net.GATE_FACETS ? 0.4 : 0.7, 0.05, 0.6);
+			shell(g, c, 5.6, Palette.BLUSH, Palette.ROYAL_ROT, 0.7, 0.05, 0.6);
 		} else if (s.has(Net.BODY_IMMUNE) && !dying) {
-			shell(g, c, 4.4, Palette.BONE, Palette.BONE, 0.45, 0.03, 0.3);
+			shell(g, c, 5.6, Palette.BONE, Palette.BONE, 0.45, 0.03, 0.3);
 		}
 		if (s.has(Net.VEIL)) {
 			// the Horizon Veil: a dark shell that eats what's shot at it, magenta where you see it edge on
@@ -866,6 +1008,27 @@ public final class WorldFx {
 				flat(g, x, y, z, r - w * 0.3, r + w * 0.3, hot, hot);
 				flat(g, x, y, z, r + w * 0.3, r + w * 3, Draw.argb(rgb, 0.5 * fade), clear);
 				flat(g, x, y, z, r - w * 3, r - w * 0.3, clear, Draw.argb(rgb, 0.5 * fade));
+			}
+			case Net.WALL -> {
+				// a wall of light as high as the sky, rolling outward: the only way past it is under it
+				double r = Mth.lerp(grow, t.a(), t.b()), high = 90;
+				int seg = segments(r);
+				int low = Draw.argb(rgb, 0.55 * fade), none = Draw.argb(rgb, 0), mid = Draw.argb(Palette.mix(rgb, Palette.BONE, 0.5f), 0.8 * fade);
+				for (int i = 0; i < seg; i++) {
+					double a0 = Math.PI * 2 * i / seg, a1 = Math.PI * 2 * (i + 1) / seg;
+					double x0 = x + Math.cos(a0) * r, z0 = z + Math.sin(a0) * r, x1 = x + Math.cos(a1) * r, z1 = z + Math.sin(a1) * r;
+					Draw.v(g, x0, y, z0, mid);
+					Draw.v(g, x1, y, z1, mid);
+					Draw.v(g, x1, y + 9, z1, low);
+					Draw.v(g, x0, y + 9, z0, low);
+					Draw.v(g, x0, y + 9, z0, low);
+					Draw.v(g, x1, y + 9, z1, low);
+					Draw.v(g, x1, y + high, z1, none);
+					Draw.v(g, x0, y + high, z0, none);
+				}
+				int hot = Draw.argb(Palette.BONE, 0.95 * fade);
+				flat(g, x, y, z, r - 0.5, r + 0.5, hot, hot);
+				flat(g, x, y, z, r - 7, r - 0.5, none, Draw.argb(rgb, 0.45 * fade));
 			}
 			case Net.SCORCH -> {
 				double r = t.a();

@@ -2,7 +2,6 @@ package moonahmc.metacelestial.client;
 
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
-import moonahmc.metacelestial.Net;
 import moonahmc.metacelestial.Palette;
 import moonahmc.metacelestial.world.Arena;
 import net.minecraft.client.Camera;
@@ -19,21 +18,24 @@ import java.util.Random;
 
 /**
  * The arena's sky. No sun, no moon, no texture: a blood-dusk horizon fading to a near-black purple overhead, pink
- * stars, and the giant black hole in the south. During the Orrery three bright stars round the hole show where each
- * ring's notch has to point.
+ * stars, and the black hole in the south, far too close: its dark middle alone is fifty degrees across. It's the
+ * picture HoleShader works out (BlackHole's flat drawing if that can't be used). In the last phase it shrinks, and
+ * when the boss dies it all but goes out.
  * <p>
- * The clouds are the game's own cloud map, drawn here as one flat sheet behind the hole and parted round it, so they
- * never drift across it. In the last phase they turn round the hole. (Client setting `clouds`: VANILLA puts the game's
- * real clouds back, tinted by ClientLevelMixin; they pass in front of the hole.)
+ * The clouds are the game's own cloud map, drawn here as one flat sheet behind the hole and parted round its dark
+ * middle. They drift west like the game's own; whenever the fight turns a corner (the entrance, a new phase, the
+ * death) they race back the other way for a few seconds. In the last phase they turn round the hole. (Client setting
+ * `clouds`: VANILLA puts the game's real clouds back, tinted by ClientLevelMixin; they pass in front of the hole.)
  */
 public final class DrownedSky extends DimensionSpecialEffects {
 	/** How far away the sky is drawn (it only has to be inside the far plane). */
 	private static final double FAR = 100;
-	private static final double HOLE_DISTANCE = 80;
+	/** How far off the hole's picture is drawn in the sky pass: near enough that its corners stay inside the far plane. */
+	private static final double HOLE_DISTANCE = 40;
 	/** Half the angle the black body takes up in the sky. */
-	public static final double HOLE_ANGLE = Math.toRadians(10);
-	/** How far from the hole's middle the Orrery's three stars sit: the inner ring's nearest. */
-	private static final double[] STAR_ANGLE = {Math.toRadians(27), Math.toRadians(32), Math.toRadians(37)};
+	public static final double HOLE_ANGLE = Math.toRadians(26);
+	/** How fast the clouds race backward when the fight turns a corner, in blocks of cloud map a tick (they drift at 0.03). */
+	private static final double CLOUD_RUSH = 1.6;
 	private static final int ZENITH = 0x0A0411, BELOW = 0x0C0512;
 
 	private static final ResourceLocation CLOUDS = ResourceLocation.withDefaultNamespace("textures/environment/clouds.png");
@@ -163,52 +165,70 @@ public final class DrownedSky extends DimensionSpecialEffects {
 		}
 
 		// a shader pack paints the sky its own way (the hole came out as a faint ring of the pack's sky colour), so with
-		// one on, the hole and the Orrery's stars are drawn in the world instead: see inWorld
+		// one on, the hole is drawn in the world instead: see inWorld
 		if (!ClientConfig.shaderPack()) {
-			holeAndStars(Vec3.ZERO, HOLE_DISTANCE, false, time, wet);
+			hole(Vec3.ZERO, HOLE_DISTANCE, false, time, wet, partialTick);
 		}
 		return true;
 	}
 
-	/**
-	 * The sky's black hole, the Orrery's stars round it and the flash, `distance` out from `origin` toward the hole.
-	 * `depth` = things in the world in front of it hide it (the sky pass needs none: the sky is behind everything).
-	 */
-	private static void holeAndStars(Vec3 origin, double distance, boolean depth, double time, double wet) {
-		double dim = ClientFight.skyDim, nova = ClientFight.novaGlow, flash = ClientFight.skyFlash;
-		Net.FightState s = ClientFight.state;
-		if (s.active() && (s.orrery() >> 21 & 1) != 0) {
-			constellation(origin, distance * FAR / HOLE_DISTANCE, depth, s.orrery(), time, wet);
-		}
+	/** From under the sea the sky is only a glimmer. */
+	private static double wet(Minecraft mc) {
+		return mc.gameRenderer.getMainCamera().getFluidInCamera() == FogType.WATER ? 0.35 : 1;
+	}
 
+	/** How bright the hole's light is right now: it dims with the sky, swells with the Nova and flares at a flash. */
+	static double holeBright(Minecraft mc) {
+		return holeBright(wet(mc));
+	}
+
+	private static double holeBright(double wet) {
+		double dim = ClientFight.skyDim, nova = ClientFight.novaGlow, flash = ClientFight.skyFlash;
+		return ((1 - 0.8 * dim) * (1 + 0.7 * nova) + flash * 1.5) * wet;
+	}
+
+	/**
+	 * The sky's black hole and its flash, `distance` out from `origin` toward the hole. `depth` = things in the world
+	 * in front of it hide it (the sky pass needs none: the sky is behind everything).
+	 */
+	private static void hole(Vec3 origin, double distance, boolean depth, double time, double wet, float partial) {
+		double flash = ClientFight.skyFlash, size = ClientFight.holeSize(partial);
 		Vec3 c = origin.add(HOLE.scale(distance));
-		double roll = Math.toRadians(14), tilt = Math.toRadians(15);
-		Vec3 over = UP.scale(Math.cos(roll)).add(RIGHT.scale(Math.sin(roll)));
-		Vec3 axis = over.scale(Math.cos(tilt)).subtract(HOLE.scale(Math.sin(tilt))).normalize();
-		double bright = ((1 - 0.8 * dim) * (1 + 0.7 * nova) + flash * 1.5) * wet;
-		BlackHole.draw(c, distance * Math.tan(HOLE_ANGLE), origin, axis, depth, false, bright, time, ClientConfig.quality());
+		// the picture is HoleShader.EXTENT hole radii from its middle to a side, and its dark middle SHADOW of them
+		double body = distance * Math.tan(HOLE_ANGLE), half = body * HoleShader.EXTENT / HoleShader.SHADOW;
+		if (HoleShader.usable() && !depth) {
+			HoleShader.draw(c, RIGHT, UP, half, false, holeBright(wet), size, time);
+		} else if (HoleShader.usable() && HoleShader.painted()) {
+			HoleShader.drawPainted(c, RIGHT, UP, HOLE, distance, half, size);
+		} else {
+			double roll = Math.toRadians(14), tilt = Math.toRadians(15);
+			Vec3 over = UP.scale(Math.cos(roll)).add(RIGHT.scale(Math.sin(roll)));
+			Vec3 axis = over.scale(Math.cos(tilt)).subtract(HOLE.scale(Math.sin(tilt))).normalize();
+			BlackHole.draw(c, body * size, origin, axis, depth, false, holeBright(wet), time, ClientConfig.quality());
+		}
 
 		if (flash > 0.01) {
 			BufferBuilder buf = Draw.texQuads();
-			Draw.quadTex(buf, c, RIGHT, UP, 75 * distance / HOLE_DISTANCE, Draw.argb(ClientFight.skyFlashColor, flash * 0.8 * wet));
+			Draw.quadTex(buf, c, RIGHT, UP, distance * 1.4, Draw.argb(ClientFight.skyFlashColor, flash * 0.8 * wet));
 			Draw.flushTex(buf, BlackHole.GLOW, true, depth);
 		}
 	}
 
 	/**
-	 * With a shader pack on: the hole and the Orrery's stars as things in the world, far off in the hole's direction
-	 * and moving with the camera, so they look like the sky's. Called from the world's effects, where Draw's space is
-	 * the world. The pack still paints the rest of the sky.
+	 * With a shader pack on: the hole as a thing in the world, off in the hole's direction and moving with the camera,
+	 * so it looks like the sky's. Called from the world's effects, where Draw's space is the world. The pack still
+	 * paints the rest of the sky.
 	 */
-	static void inWorld(Minecraft mc, Vec3 cam, double time) {
+	static void inWorld(Minecraft mc, Vec3 cam, double time, float partial) {
 		FogType fluid = mc.gameRenderer.getMainCamera().getFluidInCamera();
 		if (fluid == FogType.LAVA || fluid == FogType.POWDER_SNOW) {
 			return;
 		}
-		// well inside what the game draws (its far plane is four times the render distance)
-		// and no farther than it must be: packs lay their haze on by distance, and far enough out it swallows the hole
-		double distance = Mth.clamp(mc.options.getEffectiveRenderDistance() * 16 * 2.5, 80, 160);
-		holeAndStars(cam, distance, true, time, fluid == FogType.WATER ? 0.35 : 1);
+		// The picture is three times as wide as it is far, and all of it has to stay inside what the game draws (its far
+		// plane is four times the render distance). And no farther than it must be: packs lay their haze on by distance,
+		// and far enough out it swallows the hole.
+		double distance = Mth.clamp(mc.options.getEffectiveRenderDistance() * 16 * 1.5, 48, 150);
+		hole(cam, distance, true, time, wet(mc), partial);
 	}
 
 	/**
@@ -219,7 +239,8 @@ public final class DrownedSky extends DimensionSpecialEffects {
 	private static void clouds(Vec3 cam, double time, double dim, double flash) {
 		double dt = cloudTime < 0 ? 0 : Mth.clamp(time - cloudTime, 0, 5);
 		cloudTime = time;
-		cloudDrift += dt * 0.03;
+		// (squared, so the race eases back into the drift instead of stopping dead)
+		cloudDrift += dt * (0.03 - CLOUD_RUSH * ClientFight.rush * ClientFight.rush);
 		cloudTurn += dt * 0.0045 * dim;
 		double twist = 1.5 * dim;
 		// where the hole's direction meets the sheet
@@ -228,7 +249,8 @@ public final class DrownedSky extends DimensionSpecialEffects {
 		u0 -= Math.floor(u0);
 		v0 -= Math.floor(v0);
 		int rgb = Draw.lit(Palette.mix(Palette.BLUSH, ClientFight.skyFlashColor, (float) (flash * 0.5)), 0.4 * (1 - 0.5 * dim) + 0.4 * flash);
-		double clear = HOLE_ANGLE * 2.5, full = HOLE_ANGLE * 4.0;
+		double size = ClientFight.holeSize((float) (time - Math.floor(time)));
+		double clear = HOLE_ANGLE * 1.02 * size, full = HOLE_ANGLE * 1.02 * size + Math.toRadians(16);
 
 		int rings = CLOUD_RING.length;
 		double[] x = new double[rings * (CLOUD_SEGMENTS + 1)], z = new double[x.length], u = new double[x.length], v = new double[x.length];
@@ -301,54 +323,5 @@ public final class DrownedSky extends DimensionSpecialEffects {
 		Draw.v(buf, cx + ax - bx, cy + ay - by, cz + az - bz, argb);
 		Draw.v(buf, cx + ax + bx, cy + ay + by, cz + az + bz, argb);
 		Draw.v(buf, cx - ax + bx, cy - ay + by, cz - az + bz, argb);
-	}
-
-	/** The direction in the sky that is `angle` from the hole's middle, at clock angle `a` (0 = up, clockwise). */
-	static Vec3 aroundHole(double angle, double a) {
-		Vec3 out = RIGHT.scale(Math.sin(a)).add(UP.scale(Math.cos(a)));
-		return HOLE.scale(Math.cos(angle)).add(out.scale(Math.sin(angle)));
-	}
-
-	/**
-	 * The Orrery's answer: one star per ring, each on its own faint circle with eight marks (the ring's eight
-	 * positions). A star goes mint when its ring is locked.
-	 */
-	private static void constellation(Vec3 origin, double far, boolean depth, int packed, double time, double wet) {
-		// every size below is what it is on a sky FAR away
-		final double k = far / FAR;
-		BufferBuilder buf = Draw.glowQuads();
-		for (int ring = 0; ring < 3; ring++) {
-			double angle = STAR_ANGLE[ring];
-			Vec3 middle = origin.add(HOLE.scale(Math.cos(angle) * far * 0.98));
-			double r = Math.sin(angle) * far * 0.98;
-			Draw.annulus(buf, middle, RIGHT, UP, r - 0.07 * k, r + 0.07 * k, 96, Draw.argb(Palette.GOLD, 0.16 * wet), Draw.argb(Palette.GOLD, 0.16 * wet));
-			for (int step = 0; step < 8; step++) {
-				Vec3 d = aroundHole(angle, step * Math.PI / 4);
-				skyQuad(buf, origin, far, d.x, d.y, d.z, 0.22, Draw.argb(Palette.GOLD, 0.5 * wet));
-			}
-		}
-		Draw.flush(buf, true, depth, false);
-
-		BufferBuilder glow = Draw.texQuads();
-		buf = Draw.glowQuads();
-		for (int ring = 0; ring < 3; ring++) {
-			int goal = packed >> (9 + ring * 3) & 7;
-			boolean locked = (packed >> (18 + ring) & 1) != 0;
-			int rgb = locked ? Palette.MINT : Palette.GOLD;
-			Vec3 d = aroundHole(STAR_ANGLE[ring], goal * Math.PI / 4);
-			Vec3 at = origin.add(d.scale(far * 0.97));
-			double pulse = 1 + 0.12 * Math.sin(time * 0.18 + ring * 2.1);
-			Vec3 across = HOLE.cross(d).normalize(), along = d.cross(across).normalize();
-			Draw.quadTex(glow, at, across, along, 5.2 * pulse * k, Draw.argb(rgb, 0.95 * wet));
-			// a four-pointed sparkle
-			double longer = 3.6 * pulse * k, thin = 0.16 * k;
-			Draw.quad(buf, at.subtract(across.scale(longer)), at.subtract(along.scale(thin)), at.add(across.scale(longer)), at.add(along.scale(thin)),
-					Draw.argb(Palette.BONE, 0.9 * wet));
-			Draw.quad(buf, at.subtract(along.scale(longer)), at.subtract(across.scale(thin)), at.add(along.scale(longer)), at.add(across.scale(thin)),
-					Draw.argb(Palette.BONE, 0.9 * wet));
-			skyQuad(buf, origin, far, d.x, d.y, d.z, 0.7, Draw.argb(Palette.BONE, wet));
-		}
-		Draw.flushTex(glow, BlackHole.GLOW, true, depth);
-		Draw.flush(buf, true, depth, false);
 	}
 }

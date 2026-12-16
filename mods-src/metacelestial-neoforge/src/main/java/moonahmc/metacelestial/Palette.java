@@ -11,6 +11,11 @@ public final class Palette {
 	public static final int GOLD = 0xF2D48A;
 	public static final int BLOOD_DUSK = 0x3A0A1E;
 	public static final int DEEP_ABYSS = 0x1E0B2B;
+	// the sea's own lights: cooler ones, so the floor under the water isn't all one pink
+	public static final int AQUA = 0x7FE3F0;
+	public static final int AZURE = 0x5B8CFF;
+	public static final int VIOLET = 0xA98BFF;
+	public static final int TEAL = 0x3FD1B4;
 
 	private Palette() {
 	}

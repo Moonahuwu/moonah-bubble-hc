@@ -251,6 +251,7 @@ public final class FallenStars {
 
 	private static void revive(Star s, ServerPlayer p, boolean fanfare) {
 		restore(s, p);
+		Collapse.clear(p); // you get up with your whole maximum health
 		p.setHealth(Math.max(1f, p.getMaxHealth() * 0.4f));
 		SHIELD.put(s.player, p.getServer().getTickCount() + 40);
 		if (fanfare) {

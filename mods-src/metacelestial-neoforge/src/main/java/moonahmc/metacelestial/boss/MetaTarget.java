@@ -17,17 +17,17 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
 /**
- * Something a mechanic asks you to hit: a rune node on an orrery ring, a facet of the crystal shield, the pointer of
- * the wheel, a rot tether. It's a real thing in the world that takes damage, so a sword, an arrow and any mod's bullet
- * all count the same; who hit it and from where is passed on to the phase that owns it.
+ * Something a mechanic asks you to hit: the Eye, the pointer of the wheel, a rot tether. It's a real thing in the world
+ * that takes damage, so a sword, an arrow and any mod's bullet all count the same; who hit it and from where is passed
+ * on to the phase that owns it.
  */
 public final class MetaTarget extends Entity {
-	public static final byte NODE = 0, FACET = 1, POINTER = 2, TETHER = 3;
+	public static final byte EYE = 0, POINTER = 1, TETHER = 2;
 	private static final EntityDataAccessor<Byte> KIND = SynchedEntityData.defineId(MetaTarget.class, EntityDataSerializers.BYTE);
-	/** What it looks like right now (a facet: 0 dull, 1 charged; a node: 0 open, 1 locked). */
+	/** What it looks like right now (the Eye: 0 open, 1 shut for a moment). */
 	private static final EntityDataAccessor<Byte> STATE = SynchedEntityData.defineId(MetaTarget.class, EntityDataSerializers.BYTE);
 	private static final EntityDataAccessor<Integer> INDEX = SynchedEntityData.defineId(MetaTarget.class, EntityDataSerializers.INT);
-	/** Which way it faces (a facet's outward direction, a node's clockwise direction, the far end of a tether). */
+	/** Which way it faces (the Eye: toward who it's watching; a tether: along it). */
 	private static final EntityDataAccessor<Vector3f> DIR = SynchedEntityData.defineId(MetaTarget.class, EntityDataSerializers.VECTOR3);
 
 	/** The fight it belongs to (it goes when that fight does). */
@@ -52,7 +52,7 @@ public final class MetaTarget extends Entity {
 
 	@Override
 	protected void defineSynchedData(SynchedEntityData.Builder builder) {
-		builder.define(KIND, NODE);
+		builder.define(KIND, EYE);
 		builder.define(STATE, (byte) 0);
 		builder.define(INDEX, 0);
 		builder.define(DIR, new Vector3f(0, 1, 0));
@@ -72,8 +72,15 @@ public final class MetaTarget extends Entity {
 		}
 	}
 
+	/** A number the owner gives it (the Eye: the entity id of the player it's watching). */
 	public int index() {
 		return entityData.get(INDEX);
+	}
+
+	public void index(int i) {
+		if (index() != i) {
+			entityData.set(INDEX, i);
+		}
 	}
 
 	public Vector3f dir() {
@@ -104,8 +111,7 @@ public final class MetaTarget extends Entity {
 	@Override
 	public EntityDimensions getDimensions(Pose pose) {
 		return switch (kind()) {
-			case NODE -> EntityDimensions.scalable(2.4f, 2.4f);
-			case FACET -> EntityDimensions.scalable(1.9f, 1.9f);
+			case EYE -> EntityDimensions.scalable(5.0f, 5.0f); // generous: it's meant to be hit
 			case POINTER -> EntityDimensions.scalable(2.2f, 2.2f);
 			default -> EntityDimensions.scalable(1.8f, 1.8f);
 		};

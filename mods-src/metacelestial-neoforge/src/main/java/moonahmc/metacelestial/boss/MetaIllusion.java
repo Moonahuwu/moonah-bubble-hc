@@ -14,20 +14,12 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import software.bernie.geckolib.animatable.GeoEntity;
-import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.animation.AnimatableManager;
-import software.bernie.geckolib.animation.AnimationController;
-import software.bernie.geckolib.animation.RawAnimation;
-import software.bernie.geckolib.util.GeckoLibUtil;
 
 /**
  * One of the two false bosses the wheel's Mirror makes. It looks exactly like the real one, but casts no shimmer on
  * the water under it. Hit one and it pops into a ring of Void skulls.
  */
-public final class MetaIllusion extends Entity implements GeoEntity {
-	private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("idle");
-	private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
+public final class MetaIllusion extends Entity {
 	int fightId;
 
 	public MetaIllusion(EntityType<? extends MetaIllusion> type, Level level) {
@@ -86,16 +78,6 @@ public final class MetaIllusion extends Entity implements GeoEntity {
 		}
 		discard();
 		return true;
-	}
-
-	@Override
-	public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-		controllers.add(new AnimationController<>(this, "movement", 8, state -> state.setAndContinue(IDLE)));
-	}
-
-	@Override
-	public AnimatableInstanceCache getAnimatableInstanceCache() {
-		return cache;
 	}
 
 	@Override

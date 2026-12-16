@@ -17,6 +17,7 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
@@ -39,6 +40,7 @@ public final class MetaClient {
 			e.registerEntityRenderer(Content.SKULL.get(), Renderers.Skull::new);
 			e.registerEntityRenderer(Content.MOTH.get(), Renderers.Moth::new);
 			e.registerEntityRenderer(Content.CHERUB.get(), Renderers.Cherub::new);
+			e.registerEntityRenderer(Content.DYING_STAR.get(), Renderers.Star::new);
 			// these have no model: WorldFx draws them
 			e.registerEntityRenderer(Content.TARGET.get(), NoopRenderer::new);
 			e.registerEntityRenderer(Content.GEYSER.get(), NoopRenderer::new);
@@ -50,7 +52,11 @@ public final class MetaClient {
 		});
 		modBus.addListener((RegisterDimensionSpecialEffectsEvent e) -> e.register(Metacelestial.id("the_drowned_heaven"), new DrownedSky()));
 		modBus.addListener((RegisterGuiLayersEvent e) -> e.registerAboveAll(Metacelestial.id("fight"), Hud::render));
-		modBus.addListener((RegisterClientReloadListenersEvent e) -> e.registerReloadListener((ResourceManagerReloadListener) manager -> Draw.texturesReloaded()));
+		modBus.addListener((RegisterClientReloadListenersEvent e) -> e.registerReloadListener((ResourceManagerReloadListener) manager -> {
+			Draw.texturesReloaded();
+			Remix.reload(manager);
+		}));
+		modBus.addListener(HoleShader::register);
 		modBus.addListener((RegisterClientExtensionsEvent e) -> e.registerItem(new IClientItemExtensions() {
 			@Override
 			public BlockEntityWithoutLevelRenderer getCustomRenderer() {
@@ -67,6 +73,10 @@ public final class MetaClient {
 			if (!mc.isPaused()) {
 				SeaSteps.tick(mc);
 			}
+		});
+		NeoForge.EVENT_BUS.addListener((RenderFrameEvent.Pre e) -> {
+			Minecraft mc = Minecraft.getInstance();
+			HoleShader.paint(mc, e.getPartialTick().getGameTimeDeltaPartialTick(false));
 		});
 		NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent e) -> {
 			Minecraft mc = Minecraft.getInstance();

@@ -15,30 +15,33 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import software.bernie.geckolib.animatable.GeoEntity;
-import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.animation.AnimatableManager;
-import software.bernie.geckolib.animation.AnimationController;
-import software.bernie.geckolib.animation.PlayState;
-import software.bernie.geckolib.animation.RawAnimation;
-import software.bernie.geckolib.util.GeckoLibUtil;
 
 /**
- * The boss's body: a Wither one and a half times the size, bone white with gold rot, three halo rings. It's a Monster,
- * not a WitherBoss, so none of the vanilla Wither's AI or immunities come along. It has no will of its own: the Fight
- * tells it where to float, what to look at and which animation to play, and decides what a hit on it does.
+ * The boss's body: the Wither itself, one and a half times the size and gone white (the client makes its skin from
+ * whatever Wither texture is loaded; see client.Remix), with ornament rings round it. It's a Monster, not a WitherBoss,
+ * so none of the vanilla Wither's AI or immunities come along. It has no will of its own: the Fight tells it where to
+ * float, what to look at and which gesture to make, and decides what a hit on it does.
+ * <p>
+ * <b>Gestures.</b> The Wither's model has no animation files, so what it does with its heads and ribs when it attacks
+ * is worked out by the renderer from two numbers kept here: which gesture, and when it began. The server starts one
+ * with an entity event.
  * <p>
  * Its health bar is a mirror. A hit goes through Minecraft's whole damage pipeline (so armour, enchantments and every
  * other mod's damage changes apply), and what would have come off its health is handed to the Fight instead, which
  * keeps the real number.
  */
-public final class MetaWither extends Monster implements GeoEntity {
+public final class MetaWither extends Monster {
 	public static final byte MOOD_IDLE = 0, MOOD_STAGGER = 1, MOOD_LAST_LIGHT = 2;
 	private static final EntityDataAccessor<Byte> MOOD = SynchedEntityData.defineId(MetaWither.class, EntityDataSerializers.BYTE);
-	private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("idle");
-	private static final RawAnimation STAGGER = RawAnimation.begin().thenLoop("stagger");
-	private static final RawAnimation LAST_LIGHT = RawAnimation.begin().thenLoop("last_light");
-	private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
+	/** Gestures (also the entity event that starts each one, counted from GESTURE_EVENT). */
+	public static final byte NONE = 0, VOLLEY = 1, SLASH = 2, BEAM = 3, COMET = 4, ROAR = 5, SPLIT = 6, TRANSFORM = 7, DEATH = 8, NOVA_CHARGE = 9,
+			NOVA_RELEASE = 10;
+	private static final byte GESTURE_EVENT = 100;
+	/** How long each gesture takes, in ticks; under 0: it's held until another one starts. */
+	private static final int[] GESTURE_TICKS = {0, 22, 26, 86, 40, 44, 40, 90, -1, -1, 30};
+	/** Client: the gesture it's making, and the tick (its own tickCount) it began on. */
+	public byte gesture;
+	public int gestureStart;
 	/** True while a hit is going through the vanilla pipeline (see setHealth). */
 	private boolean taking;
 
@@ -99,8 +102,50 @@ public final class MetaWither extends Monster implements GeoEntity {
 		}
 	}
 
+	/** Start a gesture, by the name the attacks know it by. (The first argument says what kind it is; it isn't needed.) */
 	void anim(String controller, String name) {
-		triggerAnim(controller, name);
+		byte g = switch (name) {
+			case "cast_volley" -> VOLLEY;
+			case "cast_slash" -> SLASH;
+			case "cast_beam" -> BEAM;
+			case "cast_comet" -> COMET;
+			case "roar" -> ROAR;
+			case "split" -> SPLIT;
+			case "transform" -> TRANSFORM;
+			case "death" -> DEATH;
+			case "nova_charge" -> NOVA_CHARGE;
+			case "nova_release" -> NOVA_RELEASE;
+			default -> NONE;
+		};
+		level().broadcastEntityEvent(this, (byte) (GESTURE_EVENT + g));
+	}
+
+	@Override
+	public void handleEntityEvent(byte id) {
+		if (id >= GESTURE_EVENT && id < GESTURE_EVENT + GESTURE_TICKS.length) {
+			gesture = (byte) (id - GESTURE_EVENT);
+			gestureStart = tickCount;
+		} else {
+			super.handleEntityEvent(id);
+		}
+	}
+
+	/** How far through its gesture it is: 0 to 1 (a held one reaches 1 after a second and stays). 0 with no gesture. */
+	public float gestureProgress(float partialTick) {
+		if (gesture == NONE) {
+			return 0;
+		}
+		int length = GESTURE_TICKS[gesture];
+		float age = tickCount - gestureStart + partialTick;
+		if (length < 0) {
+			return Math.min(1f, age / 20f);
+		}
+		return age >= length ? 0 : Math.max(0f, age / length);
+	}
+
+	/** Ticks since the gesture began. */
+	public float gestureAge(float partialTick) {
+		return gesture == NONE ? 0 : tickCount - gestureStart + partialTick;
 	}
 
 	@Override
@@ -115,8 +160,47 @@ public final class MetaWither extends Monster implements GeoEntity {
 	@Override
 	public void aiStep() {
 		super.aiStep();
-		if (level().isClientSide && tickCount % 4 == 0 && mood() == MOOD_LAST_LIGHT) {
+		if (!level().isClientSide) {
+			return;
+		}
+		if (gesture != NONE && GESTURE_TICKS[gesture] >= 0 && tickCount - gestureStart >= GESTURE_TICKS[gesture]) {
+			gesture = NONE;
+		}
+		motes();
+	}
+
+	/**
+	 * Client: what drifts round it. Letters of the enchanting table's alphabet stream into it (the same ones the sea
+	 * floor is written in), white ash falls off it, and now and then a spark. More of everything as a gesture peaks.
+	 */
+	private void motes() {
+		var random = getRandom();
+		Vec3 c = center();
+		byte mood = mood();
+		if (tickCount % 2 == 0) {
+			// the ENCHANT particle flies from (position + speed) to the position: start it out on a shell round the body
+			double a = random.nextDouble() * Math.PI * 2, up = (random.nextDouble() - 0.3) * 6, r = 5 + random.nextDouble() * 3;
+			level().addParticle(net.minecraft.core.particles.ParticleTypes.ENCHANT, c.x, c.y + 0.5, c.z, Math.cos(a) * r, up, Math.sin(a) * r);
+		}
+		if (tickCount % 3 == 0) {
+			level().addParticle(net.minecraft.core.particles.ParticleTypes.WHITE_ASH, getRandomX(1.4), getRandomY(), getRandomZ(1.4), 0, -0.02, 0);
+		}
+		if (mood == MOOD_STAGGER && tickCount % 2 == 0) {
+			level().addParticle(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK, getRandomX(1.2), getRandomY(), getRandomZ(1.2),
+					(random.nextDouble() - 0.5) * 0.3, random.nextDouble() * 0.2, (random.nextDouble() - 0.5) * 0.3);
+		}
+		if (mood == MOOD_LAST_LIGHT && tickCount % 4 == 0) {
 			level().addParticle(net.minecraft.core.particles.ParticleTypes.END_ROD, getRandomX(1.2), getRandomY(), getRandomZ(1.2), 0, 0.05, 0);
+		}
+		if ((gesture == ROAR || gesture == NOVA_RELEASE || gesture == TRANSFORM) && tickCount % 2 == 0) {
+			for (int i = 0; i < 3; i++) {
+				double a = random.nextDouble() * Math.PI * 2, s = 0.25 + random.nextDouble() * 0.35;
+				level().addParticle(net.minecraft.core.particles.ParticleTypes.END_ROD, c.x, c.y + 1, c.z, Math.cos(a) * s, (random.nextDouble() - 0.4) * 0.3,
+						Math.sin(a) * s);
+			}
+		}
+		if (gesture == DEATH && tickCount % 2 == 0) {
+			level().addParticle(net.minecraft.core.particles.ParticleTypes.FLASH, getRandomX(1.5), getRandomY(), getRandomZ(1.5), 0, 0, 0);
 		}
 	}
 
@@ -268,32 +352,4 @@ public final class MetaWither extends Monster implements GeoEntity {
 		return distance < 512 * 512;
 	}
 
-	// ---- animation
-
-	@Override
-	public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-		controllers.add(new AnimationController<>(this, "movement", 10, state -> state.setAndContinue(switch (mood()) {
-			case MOOD_STAGGER -> STAGGER;
-			case MOOD_LAST_LIGHT -> LAST_LIGHT;
-			default -> IDLE;
-		})));
-		controllers.add(new AnimationController<>(this, "attack", 3, state -> PlayState.STOP)
-				.triggerableAnim("cast_volley", RawAnimation.begin().thenPlay("cast_volley"))
-				.triggerableAnim("cast_slash", RawAnimation.begin().thenPlay("cast_slash"))
-				.triggerableAnim("cast_beam", RawAnimation.begin().thenPlay("cast_beam"))
-				.triggerableAnim("cast_comet", RawAnimation.begin().thenPlay("cast_comet")));
-		controllers.add(new AnimationController<>(this, "phase", 4, state -> PlayState.STOP)
-				.triggerableAnim("roar", RawAnimation.begin().thenPlay("roar"))
-				.triggerableAnim("split", RawAnimation.begin().thenPlay("split"))
-				.triggerableAnim("transform", RawAnimation.begin().thenPlay("transform"))
-				.triggerableAnim("death", RawAnimation.begin().thenPlayAndHold("death")));
-		controllers.add(new AnimationController<>(this, "nova", 4, state -> PlayState.STOP)
-				.triggerableAnim("nova_charge", RawAnimation.begin().thenPlayAndHold("nova_charge"))
-				.triggerableAnim("nova_release", RawAnimation.begin().thenPlay("nova_release")));
-	}
-
-	@Override
-	public AnimatableInstanceCache getAnimatableInstanceCache() {
-		return cache;
-	}
 }

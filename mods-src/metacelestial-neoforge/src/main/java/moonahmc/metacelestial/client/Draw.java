@@ -13,6 +13,7 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import moonahmc.metacelestial.Palette;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
@@ -184,6 +185,35 @@ public final class Draw {
 		restore();
 	}
 
+	/** The same, for a picture that isn't one of the game's named ones (something we painted ourselves this frame). */
+	public static void flushTexId(BufferBuilder buf, int textureId, boolean glow, boolean depthTest) {
+		MeshData mesh = end(buf);
+		if (mesh == null) {
+			return;
+		}
+		RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+		RenderSystem.setShaderTexture(0, textureId);
+		state(glow, depthTest, false);
+		BufferUploader.drawWithShader(mesh);
+		restore();
+	}
+
+	/**
+	 * Draw textured quads (`vtPaint`) with a program of our own. What it paints is light plus how much of what's
+	 * behind it hides: the light is added, and the rest shows through as far as it isn't hidden.
+	 */
+	public static void flushShader(BufferBuilder buf, ShaderInstance shader, boolean depthTest) {
+		MeshData mesh = end(buf);
+		if (mesh == null) {
+			return;
+		}
+		RenderSystem.setShader(() -> shader);
+		state(false, depthTest, false);
+		RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
+		BufferUploader.drawWithShader(mesh);
+		restore();
+	}
+
 	/** Draw as plain solid paint: no blending, and only the faces turned toward you. */
 	public static void flushSolid(BufferBuilder buf) {
 		boolean textured = AS_TEXTURED.remove(buf) != null;
@@ -207,6 +237,11 @@ public final class Draw {
 	 * The sea floor's stars run off to the horizon; without this they'd boil into noise out there.
 	 */
 	public static void mipmapped(ResourceLocation texture) {
+		mipmapped(texture, false);
+	}
+
+	/** `blocky` = seen close up it keeps its square pixels, as the game's own pictures do. */
+	public static void mipmapped(ResourceLocation texture, boolean blocky) {
 		AbstractTexture t = Minecraft.getInstance().getTextureManager().getTexture(texture);
 		int id = t.getId();
 		Integer done = MIPMAPPED.get(texture);
@@ -219,7 +254,7 @@ public final class Draw {
 		GL11.glTexParameterf(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LOD, 8);
 		GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D);
 		GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR_MIPMAP_LINEAR);
-		GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+		GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, blocky ? GL11.GL_NEAREST : GL11.GL_LINEAR);
 	}
 
 	/** The game loaded its pictures again: ours have lost their smaller copies. */

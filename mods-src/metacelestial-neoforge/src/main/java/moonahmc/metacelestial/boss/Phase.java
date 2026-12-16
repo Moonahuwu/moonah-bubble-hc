@@ -22,7 +22,7 @@ abstract class Phase {
 	static Phase create(Fight f, int number) {
 		return switch (number) {
 			case 2 -> new P2Orrery(f);
-			case 3 -> new P3Binary(f);
+			case 3 -> new P3Eye(f);
 			case 4 -> new P4Tidefall(f);
 			case 5 -> new P5Sundered(f);
 			case 6 -> new P6Wheel(f);
@@ -90,8 +90,14 @@ abstract class Phase {
 		return 0;
 	}
 
-	int orrery() {
+	/** The entity id of the player the Eye is on, or 0. */
+	int watched() {
 		return 0;
+	}
+
+	/** How much of the time for the mechanic is left, 1 down to 0; under 0 when there's no clock on it. */
+	float patience() {
+		return -1;
 	}
 
 	/** Where the boss should be, or null to follow the player it's watching. */

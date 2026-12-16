@@ -28,17 +28,18 @@ public final class Net {
 	public static final int SHIELD = 1, STAGGER = 2, VEIL = 4, LAST_LIGHT = 8, GUARD_DOWN = 16, DYING = 32, BODY_IMMUNE = 64, ENTERING = 128,
 			VEIL_DOWN = 256, LEASH = 512, WHEEL_SPIN = 1024, NOVA_MINI = 2048, HALO_OUT = 4096;
 	// which mechanic the second bar shows
-	public static final byte GATE_NONE = 0, GATE_ORRERY = 1, GATE_FACETS = 2, GATE_HALO = 3, GATE_VEIL = 4, GATE_LAST_LIGHT = 5;
+	public static final byte GATE_NONE = 0, GATE_ORRERY = 1, GATE_EYE = 2, GATE_HALO = 3, GATE_VEIL = 4, GATE_LAST_LIGHT = 5;
 
 	/**
 	 * A few times a second, to everyone in the arena: what the boss bar, the sky and the big effects need, also when the
-	 * boss itself is too far away to be sent to you.
+	 * boss itself is too far away to be sent to you. `watched` is the entity id of the player the Eye is on (0: nobody);
+	 * `patience` is how much of the time for the mechanic is left, 1 down to 0 (under 0: this mechanic has no clock).
 	 */
 	public record FightState(boolean active, int bossId, double x, double y, double z, byte phase, float hp, float floor, int flags, byte gate,
 							 float gateProgress, float nova, float novaStagger, float novaRadius, float novaMeter, int players, byte wheel,
-							 float wheelLeft, int orrery, float skyDim) implements CustomPacketPayload {
+							 float wheelLeft, int watched, float patience, float skyDim) implements CustomPacketPayload {
 		public static final Type<FightState> ID = payload("fight_state");
-		public static final FightState NONE = new FightState(false, 0, 0, 0, 0, (byte) 0, 0, 0, 0, (byte) 0, 0, 0, 0, 0, 0, 0, (byte) -1, 0, 0, 0);
+		public static final FightState NONE = new FightState(false, 0, 0, 0, 0, (byte) 0, 0, 0, 0, (byte) 0, 0, 0, 0, 0, 0, 0, (byte) -1, 0, 0, -1, 0);
 		public static final StreamCodec<RegistryFriendlyByteBuf, FightState> CODEC = StreamCodec.ofMember((s, buf) -> {
 			buf.writeBoolean(s.active);
 			buf.writeVarInt(s.bossId);
@@ -58,11 +59,12 @@ public final class Net {
 			buf.writeVarInt(s.players);
 			buf.writeByte(s.wheel);
 			buf.writeFloat(s.wheelLeft);
-			buf.writeVarInt(s.orrery);
+			buf.writeVarInt(s.watched);
+			buf.writeFloat(s.patience);
 			buf.writeFloat(s.skyDim);
 		}, buf -> new FightState(buf.readBoolean(), buf.readVarInt(), buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readByte(),
 				buf.readFloat(), buf.readFloat(), buf.readVarInt(), buf.readByte(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(),
-				buf.readFloat(), buf.readVarInt(), buf.readByte(), buf.readFloat(), buf.readVarInt(), buf.readFloat()));
+				buf.readFloat(), buf.readVarInt(), buf.readByte(), buf.readFloat(), buf.readVarInt(), buf.readFloat(), buf.readFloat()));
 
 		public boolean has(int flag) {
 			return (flags & flag) != 0;
@@ -75,12 +77,13 @@ public final class Net {
 	}
 
 	// telegraph shapes
-	public static final byte CIRCLE = 0, RING = 1, LINE = 2, CLOSING_RING = 3, SCORCH = 4, VORTEX = 5;
+	public static final byte CIRCLE = 0, RING = 1, LINE = 2, CLOSING_RING = 3, SCORCH = 4, VORTEX = 5, WALL = 6;
 
 	/**
 	 * A warning drawn flat on the water: a circle that fills (a = radius), a ring (a = radius, b = width), a line from the
 	 * point (a = length, b = width, yaw = direction), a ring that closes in (a = start radius, b = end radius), the pink
-	 * scorch a Nova leaves, or a swirl. It shows for `ticks` and the hit lands when it ends.
+	 * scorch a Nova leaves, a swirl, or a wall of light as high as the sky that rolls outward (a = start radius, b = end
+	 * radius). It shows for `ticks` and the hit lands when it ends.
 	 */
 	public record Telegraph(byte shape, double x, double y, double z, float a, float b, float yaw, int ticks, int color) implements CustomPacketPayload {
 		public static final Type<Telegraph> ID = payload("telegraph");
@@ -146,6 +149,65 @@ public final class Net {
 		}
 	}
 
+	/**
+	 * The Orrery, every tick while it's up. Its middle; for each node its ring, where on the ring it is (clock angle: 0 is
+	 * up, growing clockwise as seen from the north), who holds it (an entity id, 0 for nobody) and whether it sits in a
+	 * socket; each socket's ring and place (nodes and sockets are the same number); and where every player is pointing on
+	 * the clock's face (east and up from the middle), so you can see who is reaching for what.
+	 */
+	public record Orrery(double x, double y, double z, byte[] ring, float[] angle, int[] holder, boolean[] seated, byte[] slotRing, float[] slotAngle,
+						 int[] cursor, float[] cursorX, float[] cursorY) implements CustomPacketPayload {
+		public static final Type<Orrery> ID = payload("orrery");
+		public static final Orrery NONE = new Orrery(0, 0, 0, new byte[0], new float[0], new int[0], new boolean[0], new byte[0], new float[0], new int[0],
+				new float[0], new float[0]);
+		public static final StreamCodec<RegistryFriendlyByteBuf, Orrery> CODEC = StreamCodec.ofMember((o, buf) -> {
+			buf.writeDouble(o.x);
+			buf.writeDouble(o.y);
+			buf.writeDouble(o.z);
+			buf.writeByte(o.cursor.length);
+			for (int i = 0; i < o.cursor.length; i++) {
+				buf.writeVarInt(o.cursor[i]);
+				buf.writeFloat(o.cursorX[i]);
+				buf.writeFloat(o.cursorY[i]);
+			}
+			buf.writeByte(o.ring.length);
+			for (int i = 0; i < o.ring.length; i++) {
+				buf.writeByte(o.ring[i]);
+				buf.writeFloat(o.angle[i]);
+				buf.writeVarInt(o.holder[i]);
+				buf.writeBoolean(o.seated[i]);
+				buf.writeByte(o.slotRing[i]);
+				buf.writeFloat(o.slotAngle[i]);
+			}
+		}, buf -> {
+			double x = buf.readDouble(), y = buf.readDouble(), z = buf.readDouble();
+			int cursors = buf.readByte() & 0xFF;
+			int[] who = new int[cursors];
+			float[] cx = new float[cursors], cy = new float[cursors];
+			for (int i = 0; i < cursors; i++) {
+				who[i] = buf.readVarInt();
+				cx[i] = buf.readFloat();
+				cy[i] = buf.readFloat();
+			}
+			int n = buf.readByte() & 0xFF;
+			Orrery o = new Orrery(x, y, z, new byte[n], new float[n], new int[n], new boolean[n], new byte[n], new float[n], who, cx, cy);
+			for (int i = 0; i < n; i++) {
+				o.ring[i] = buf.readByte();
+				o.angle[i] = buf.readFloat();
+				o.holder[i] = buf.readVarInt();
+				o.seated[i] = buf.readBoolean();
+				o.slotRing[i] = buf.readByte();
+				o.slotAngle[i] = buf.readFloat();
+			}
+			return o;
+		});
+
+		@Override
+		public Type<? extends CustomPacketPayload> type() {
+			return ID;
+		}
+	}
+
 	/** /metacelestial quality: the server tells your own client which render tier to use (0 low, 1 medium, 2 high). */
 	public record Quality(byte tier) implements CustomPacketPayload {
 		public static final Type<Quality> ID = payload("quality");
@@ -192,12 +254,13 @@ public final class Net {
 	}
 
 	static void register(RegisterPayloadHandlersEvent event) {
-		PayloadRegistrar r = event.registrar("1");
+		PayloadRegistrar r = event.registrar("2");
 		r.playToClient(FightState.ID, FightState.CODEC, (p, c) -> c.enqueueWork(() -> handle(p)));
 		r.playToClient(Telegraph.ID, Telegraph.CODEC, (p, c) -> c.enqueueWork(() -> handle(p)));
 		r.playToClient(Beam.ID, Beam.CODEC, (p, c) -> c.enqueueWork(() -> handle(p)));
 		r.playToClient(Burst.ID, Burst.CODEC, (p, c) -> c.enqueueWork(() -> handle(p)));
 		r.playToClient(Quality.ID, Quality.CODEC, (p, c) -> c.enqueueWork(() -> handle(p)));
+		r.playToClient(Orrery.ID, Orrery.CODEC, (p, c) -> c.enqueueWork(() -> handle(p)));
 		r.playToClient(Push.ID, Push.CODEC, (p, c) -> c.enqueueWork(() -> handle(p)));
 		r.playToClient(Banner.ID, Banner.CODEC, (p, c) -> c.enqueueWork(() -> handle(p)));
 	}

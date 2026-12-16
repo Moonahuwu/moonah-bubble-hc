@@ -5,7 +5,6 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import moonahmc.metacelestial.Net;
 import moonahmc.metacelestial.Palette;
-import moonahmc.metacelestial.Metacelestial;
 import moonahmc.metacelestial.world.Arena;
 import net.minecraft.client.Camera;
 import net.minecraft.resources.ResourceLocation;
@@ -15,9 +14,13 @@ import org.joml.Matrix4f;
 
 /**
  * The floor of the arena's sea. Not a block effect (the arena is 50,000 blocks wide): flat sheets that follow the
- * camera. Layers of stars and of glowing haze, each as if it lay deeper than the last, slide against each other as you
- * move: it reads as depth, like an End portal. It pulses when the boss changes phase, glows under the boss and under
- * every warning on the water, and races in the last phase.
+ * camera. Layers of light, each as if it lay deeper than the last, slide against each other as you move: it reads as
+ * depth, like an End portal. It pulses when the boss changes phase, glows under the boss and under every warning on
+ * the water, and races in the last phase.
+ * <p>
+ * The layers are pictures Remix makes out of the game's own: its sparkle particles, words in the enchanting table's
+ * alphabet, the enchantment glint as a haze, and the End portal's stars at the bottom, in a sea's worth of colours
+ * (the colours are in the pictures; the tints here only say how bright a layer is and lean it a little).
  * <p>
  * It's drawn in two goes. Before the water: a dark sheet just over the real floor. After the water: the lights, on the
  * water's own surface but placed exactly where you'd see them through it. The game's water is too murky to show
@@ -25,26 +28,33 @@ import org.joml.Matrix4f;
  * shader pack, whose water is clear) the lights are simply drawn on the floor.
  */
 public final class AbyssFloor {
-	private static final ResourceLocation STARS = Metacelestial.id("textures/environment/abyss_stars.png");
-	private static final ResourceLocation NEBULA = Metacelestial.id("textures/environment/abyss_nebula.png");
 	private static final double Y = Arena.FLOOR + 0.05;
 	/** The top of the sea as it's drawn (a full block of water is eight ninths of a block high), and a hair more. */
 	private static final double WATER = Arena.WATER_TOP + 8 / 9.0 + 0.004;
 	private static final double CORE = 180, EDGE = 250;
 	private static final int SEGMENTS = 32;
-	// each star layer: how far under the floor it seems to lie, how many blocks one copy of the map covers, its drift
-	private static final double[] DEPTH = {2, 9, 24, 56};
-	private static final double[] SCALE = {30, 44, 60, 84};
-	private static final double[][] DRIFT = {{0.011, 0.006}, {-0.008, 0.012}, {0.005, -0.009}, {-0.004, -0.003}};
-	private static final int[] TINT = {Palette.BONE, Palette.BLUSH, Palette.WOUND, Palette.MINT};
-	// dimmer than any warning drawn on the water: the floor is scenery
-	private static final double[] ALPHA = {0.5, 0.6, 0.5, 0.4};
-	// the haze between them
-	private static final double[] HAZE_DEPTH = {5, 30};
-	private static final double[] HAZE_SCALE = {70, 150};
-	private static final double[][] HAZE_DRIFT = {{0.004, -0.002}, {-0.002, 0.003}};
-	private static final int[] HAZE_TINT = {Palette.ROYAL_ROT, Palette.WOUND};
-	private static final double[] HAZE_ALPHA = {0.5, 0.32};
+
+	/**
+	 * One layer of light.
+	 *
+	 * @param depth  how far under the floor it seems to lie
+	 * @param scale  how many blocks one copy of the picture covers
+	 * @param du     its drift a tick, in copies of the picture, and `dv` the same the other way
+	 * @param blocky seen close up it keeps the game's square pixels (the haze doesn't)
+	 * @param alpha  dimmer than any warning drawn on the water: the floor is scenery
+	 */
+	private record Layer(ResourceLocation picture, double depth, double scale, double du, double dv, boolean blocky, int tint, double alpha) {
+	}
+
+	// from the deepest up, so the nearer ones are laid over the farther
+	private static final Layer[] LAYERS = {
+			new Layer(Remix.SEA_DEEP, 70, 110, -0.0012, -0.0009, true, Palette.BONE, 0.55),
+			new Layer(Remix.SEA_HAZE, 34, 170, -0.0006, 0.0009, false, Palette.BONE, 0.42),
+			new Layer(Remix.SEA_SPARKS, 22, 76, 0.0016, -0.0028, true, Palette.mix(Palette.BONE, Palette.AZURE, 0.3f), 0.6),
+			new Layer(Remix.SEA_GLYPHS, 10, 52, -0.0022, 0.0031, true, Palette.BONE, 0.7),
+			new Layer(Remix.SEA_HAZE, 6, 84, 0.0013, -0.0007, false, Palette.mix(Palette.BONE, Palette.BLUSH, 0.4f), 0.36),
+			new Layer(Remix.SEA_SPARKS, 2, 34, 0.0036, 0.002, true, Palette.BONE, 0.75),
+	};
 
 	private static double clock, lastTime = -1;
 	/** This frame, are the lights drawn on the water (true) or on the floor? */
@@ -116,22 +126,14 @@ public final class AbyssFloor {
 	private static void lights(Vec3 cam, double sheetY, float partial) {
 		double over = Math.max(0.05, cam.y - sheetY);
 		double boost = boost();
-		Draw.mipmapped(NEBULA);
-		Draw.mipmapped(STARS);
-
-		BufferBuilder buf = Draw.texQuads();
-		for (int i = 0; i < HAZE_DEPTH.length; i++) {
-			sheet(buf, cam, sheetY, true, (cam.y - Y + HAZE_DEPTH[i]) / over, HAZE_SCALE[i], HAZE_DRIFT[i][0] * clock, HAZE_DRIFT[i][1] * clock,
-					HAZE_TINT[i], Math.min(1, HAZE_ALPHA[i] * boost));
+		BufferBuilder buf;
+		for (Layer layer : LAYERS) {
+			Draw.mipmapped(layer.picture, layer.blocky);
+			buf = Draw.texQuads();
+			sheet(buf, cam, sheetY, true, (cam.y - Y + layer.depth) / over, layer.scale, layer.du * clock, layer.dv * clock, layer.tint,
+					Math.min(1, layer.alpha * boost));
+			Draw.flushTex(buf, layer.picture, true, true);
 		}
-		Draw.flushTex(buf, NEBULA, true, true);
-
-		buf = Draw.texQuads();
-		for (int i = 0; i < DEPTH.length; i++) {
-			sheet(buf, cam, sheetY, true, (cam.y - Y + DEPTH[i]) / over, SCALE[i], DRIFT[i][0] * clock, DRIFT[i][1] * clock, TINT[i],
-					Math.min(1, ALPHA[i] * boost));
-		}
-		Draw.flushTex(buf, STARS, true, true);
 
 		// light from below: under the boss, and under whatever is about to land on the water
 		buf = Draw.texQuads();
@@ -146,7 +148,7 @@ public final class AbyssFloor {
 		}
 		for (ClientFight.Tele tele : ClientFight.telegraphs) {
 			Net.Telegraph t = tele.t();
-			if (t.shape() == Net.LINE || t.shape() == Net.CLOSING_RING || t.a() > 40) {
+			if (t.shape() == Net.LINE || t.shape() == Net.CLOSING_RING || t.shape() == Net.WALL || t.a() > 40) {
 				continue;
 			}
 			double age = ClientFight.ticks - tele.born() + partial;

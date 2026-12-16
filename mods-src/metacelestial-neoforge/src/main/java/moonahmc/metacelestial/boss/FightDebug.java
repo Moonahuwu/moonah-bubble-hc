@@ -62,6 +62,23 @@ public final class FightDebug {
 		return false;
 	}
 
+	/** A pack of Dying Stars now. */
+	public static int stars(Fight f) {
+		return f.dying == 0 && f.entering <= 0 ? f.stars() : 0;
+	}
+
+	/** The boss's answer to a mechanic left undone, now. */
+	public static void punish(Fight f) {
+		if (f.dying == 0 && f.entering <= 0) {
+			Attacks.stellarCollapse(f, moonahmc.metacelestial.Metacelestial.config.collapsePunishSeconds);
+		}
+	}
+
+	/** Give this player Metastellar Collapse (even in creative mode: it's for looking at). */
+	public static void collapse(net.minecraft.server.level.ServerPlayer p, int seconds) {
+		p.addEffect(new net.minecraft.world.effect.MobEffectInstance(moonahmc.metacelestial.Content.COLLAPSE, seconds * 20, 0, false, true, true));
+	}
+
 	public static String status(Fight f) {
 		return String.format("Phase %d, health %.1f%% of %.0f (floor %.0f%%), %d player(s), %s%s", f.phase, f.hp * 100, f.maxHp, f.logic.floor() * 100, f.n,
 				f.logic.shielded() ? "shielded" : "open", f.nova.charging() ? ", Nova charging" : "");

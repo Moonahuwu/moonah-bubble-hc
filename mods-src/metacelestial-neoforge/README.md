@@ -7,9 +7,30 @@ one player can finish it.
 It needs GeckoLib (already in the pack) and nothing else. It does not need Bubble or the pack's server, so it can be
 tried alone in singleplayer. Built for NeoForge 21.1.267.
 
-**Status: 0.1.0, first playable build.** Everything in the design spec is in and runs from the summoning to the way
-out. It has been checked by scripted runs in a development client and by a start in the real launcher (see *What was
-tested*), not yet by people playing it, and it is not in `pack/` yet.
+**Status: 0.2.0, second playable build.** It runs from the summoning to the way out. This build reworks phases 2 and
+3, adds a debuff and a pack of adds, and changes most of what the fight looks like (see *New in 0.2.0*). It has been
+checked by scripted runs in a development client (see *What was tested*), not yet by people playing it, and it is not
+in `pack/` yet.
+
+## New in 0.2.0
+
+- **The boss is the game's own Wither**, three times the size of a wither skeleton, in a white remix of whatever
+  Wither skin is loaded, with magenta eyes. Its three gold rings are the dragon egg's, and they are ornament: in each
+  phase they do something different and point at the thing you actually have to deal with. Cracks spread over it as
+  its health goes.
+- **Phase 2, the Orrery, is new**: you drag nodes round their rings by looking at them, and the last player to look
+  at a node has it.
+- **Phase 3 is new: the Watching Eye** replaces the facet shield.
+- **Metastellar Collapse**, a new debuff that takes your maximum health instead of your health, and a wall of light
+  that deals it when a phase's task is left undone too long.
+- **Dying Stars**: packs of fast white wither skeletons that can't follow you under the water.
+- **The black hole in the sky** is five times as wide, worked out pixel by pixel, and shrinks as the fight ends.
+- **The sea floor** is made of the game's own sparkle particles and enchanting-table letters, in many more colours.
+- **Clouds** race backward whenever the fight turns a corner.
+- **Fallen Cherubs fly.** They used to hang in the air when the only player was in creative mode.
+- The boss has 5000 health for one player (was 3000).
+- Everything is named Metacelestial now. The mod id changed with it, so a world made with 0.1.0 keeps none of the old
+  mod's things, and the config files are new (`config/metacelestial.json`).
 
 ## Try it alone
 
@@ -47,11 +68,14 @@ The short way to the fight:
 | `/metacelestial tp` | Go to the arena without starting anything (again: go home). |
 | `/metacelestial spawn` | The boss appears in front of you. |
 | `/metacelestial phase 1-7` | Jump to a phase. |
-| `/metacelestial gate solve` | Finish the current phase's task (orrery, facets, halo). |
+| `/metacelestial gate solve` | Finish the current phase's task (the Orrery, the Eye, the Halo). |
 | `/metacelestial hp 0-100` | Set the boss's health in percent. It stops at the phase's floor, as damage does. |
 | `/metacelestial nova` | Force the Nova. |
 | `/metacelestial wheel jackpot\|bust\|grace\|rot_tide\|low_heaven\|mirror` | Force a phase 6 result. |
 | `/metacelestial veil on\|off` | The Horizon Veil (phase 7). |
+| `/metacelestial stars` | Call a pack of Dying Stars now. |
+| `/metacelestial punish` | The wall of light that deals Metastellar Collapse, now. |
+| `/metacelestial collapse <seconds>` | Give yourself Metastellar Collapse. |
 | `/metacelestial freeze` | The boss stops where it is and does nothing; again to go on. |
 | `/metacelestial boneparticles <count>` | Give bone particles. |
 | `/metacelestial quality low\|med\|high` | Your own graphics tier. |
@@ -74,22 +98,26 @@ All of them need operator rights.
 
 ## The arena
 
-`metacelestial:the_drowned_heaven`: a flat sea 50,000 blocks across, always night, under a giant black hole in the
-southern sky.
+`metacelestial:the_drowned_heaven`: a flat sea 50,000 blocks across, always night, under a black hole in the southern
+sky that is far too close: its dark middle alone is fifty degrees across. It shrinks in the last phase and all but
+goes out when the boss dies.
 
 - **You walk on the water.** Its top is solid from above for anything alive. **Sneak to sink**, swim as usual, come back
   up through it from below. Items and bullets go through. Landing on it never hurts. Steps on it chime and leave
   ripples.
 - **Blocks can be placed on the water** (a crafting table, for one).
-- **The floor** under the sea is a field of stars that slide against each other as you move. It glows under the boss
-  and under attacks that are about to land.
+- **The floor** under the sea is layers of light that slide against each other as you move: the game's sparkle
+  particles, words in the enchanting table's alphabet, the enchantment glint as a haze and the End portal's stars at
+  the bottom. It glows under the boss and under attacks that are about to land.
+- **The clouds** drift west. At the entrance, at every new phase and at the death they race back east for a few
+  seconds.
 - **Halo Geysers**: mint rings on the water. Step in or fly through one and it throws you about 40 blocks up, with a
   moment of slow falling to open an elytra.
 - Leaving: the way out is the portal the boss leaves when it dies. `/metacelestial tp` also takes you home.
 
 ## The fight
 
-- **Health** is 3000 for one player, plus 80% of that for each player after the first. It is worked out again when
+- **Health** is 5000 for one player, plus 80% of that for each player after the first. It is worked out again when
   someone arrives or leaves; the bar doesn't jump.
 - **Gates.** Each phase has a floor the health can't go below until the phase's task is done (the gold mark on the
   bar). A build that does absurd damage finishes phases fast but can't skip them.
@@ -99,16 +127,41 @@ southern sky.
   ways through it without a sword.
 - **Leash.** If nobody is within 128 blocks for 10 seconds, the boss heals to the start of the phase and the phase's
   task starts over.
+- **Don't stall.** A phase's task has a clock (the thin line under its bar). Leave the task undone for 45 seconds and
+  the boss answers with a wall of light and Metastellar Collapse, again every 45 seconds (see below).
+- **The rings round the boss are ornament.** Nothing you have to hit or move is ever one of its own three rings. They
+  change with the phase to point at what is: flat as the hub of the Orrery, lined up like a gun barrel on the Eye,
+  stacked and bobbing in Tidefall, gone while they are the Sundered Halo, the hub of the Wheel, fast and red at the
+  end.
 
 | Phase | Health | What to do |
 |---|---|---|
 | 1 Halo Descent | 100% to 85% | The tutorial: skull volleys, a wall of skulls to shoot a gap in, a ring to jump, rain to step out of. |
-| 2 The Orrery | gate at 85% | Three rings lock round the boss as a clock face, seen from the north. Three stars round the sky's black hole show where each ring's notch must point (nearest star: inner ring). Hit a rune node to turn its ring one step toward the side you hit. All three locked: the shield breaks and the boss is staggered. |
-| 3 Binary Stars | 85% to 65% | A crystal shield of facets. Hitting one charges it for 2 seconds (6 alone). Two opposite facets charged together shatter. About 70% gone and the shield breaks. |
+| 2 The Orrery | gate at 85% | Four rings open round the boss as an upright clock face, read from the north. Each ring carries a node and has an empty socket (a second node and socket on some rings with more players). **Look at a node and it follows your crosshair round its ring**: no clicking, no shooting. The last player to look at a node has it, so anyone can take one from anyone. A node at a socket sits in it but nothing locks: it can be dragged out again, by you or by somebody else. The moment every node sits in a socket at once, the shield breaks and the boss is staggered for 10 seconds. |
+| 3 The Watching Eye | 85% to 65% | The boss is shielded and an Eye opens beside it, drawn like the Halo. It looks at one player (a thread runs from it to them). **Only the player it is looking at can hurt it.** Hit, it blinks, moves and looks at the next player. It takes 5 hits and 3 more for each player. If the watched player lets 6 seconds pass (8 alone), its gaze lands: 15% of their health and 8 seconds of Metastellar Collapse, unless they are a block under water. When its bar is full the Eye closes and the shield breaks. |
 | 4 Tidefall | 65% to 50% | All movement: gravity wells, water pillars, comets from the sky that burst into rings of Ossified skulls. |
 | 5 Sundered Halo | gate at 50%, then to 35% | The Halo flies off and circles 80 to 130 blocks out. Hit it from within 16 blocks to anchor it for 8 seconds (12 alone); then anyone can shoot it. The body can't be hurt until the Halo breaks. |
 | 6 Wheel of Heaven | 35% to 20% | A wheel spins every 25 seconds. Hitting the gold pointer while it spins moves the result one on. Jackpot, Bust (a small Nova), Grace, Rot Tide (the water hurts), Low Heaven (low gravity), Mirror (three bosses; the real one stirs the water under it). |
 | 7 Singularity | 20% to 0 | The boss eats the sky's black hole and comes back inside the **Horizon Veil**, which devours ranged damage (a projectile, or any hit from more than 5 blocks). Shoot from inside an Inversion Field, or overload the Veil: it banks what it devours, and at 25% of the phase's health it implodes and is down for 8 seconds. At 5%: **Last Light**, 15 seconds to survive, then its guard is down for good. |
+
+### Metastellar Collapse
+
+A debuff. It works like Wither, except that it takes your **maximum** health: every 2.5 seconds you lose 5% of it,
+down to 3 hearts at the least. When it runs out, or milk cures it, all of it comes back at once (the health you lost
+with it doesn't). Being brought back as a Fallen Star, leaving the arena and the end of the fight clear it.
+
+You get it from the Eye's gaze (phase 3) and from the **wall of light**: when a task is left undone too long, a ring
+closes on the boss, and a second later a wall races out from it across the whole sea. Everyone it passes over takes 8%
+of their health and 15 seconds of the debuff. **Be a block under water when it passes** and it does nothing.
+
+### Dying Stars
+
+Every 40 seconds a pack of white wither skeletons flashes in near a player: two, and one more for each player. They
+are very fast, carry a white stone sword, and hit for one heart (less through armour, and the same on Hard as on
+Easy), with no Wither and no other debuff. However many crowd one player, that player takes one hit a second from the
+lot of them. They are there to be in the way and to cost ammunition, and for one thing more: **they can't follow you
+under the water.** Dive, and the ones chasing you lose you and mill about for a few seconds. You still have to breathe
+down there.
 
 ### Skulls and bone particles
 
@@ -144,8 +197,8 @@ you get one for the whole fight, and it happens by itself after 5 seconds. Off w
 The boss leaves a portal home inside a ring of bedrock, a **Metacelestial Heart** for each fighter (a trophy for now:
 it does nothing yet), the egg, experience, and the advancement **Event Horizon**. The egg and the hearts hang over the
 north side of the ring; take them before you step into the portal. The portal takes you to where you respawn (your
-bed, or the world spawn), as the End's does, not back to the place you built the Wither. If everyone is dead or gone for 30 seconds the
-fight is lost and the egg comes back at the overworld portal.
+bed, or the world spawn), as the End's does, not back to the place you built the Wither. If everyone is dead or gone
+for 30 seconds the fight is lost and the egg comes back at the overworld portal.
 
 ## Settings
 
@@ -153,7 +206,7 @@ fight is lost and the egg comes back at the overworld portal.
 
 | Setting | Default | |
 |---|---|---|
-| `bossBaseHealth` | 3000 | Health for one player. |
+| `bossBaseHealth` | 5000 | Health for one player. |
 | `bossPartyScaling` | 0.8 | Extra health per further player, as a share of the base. |
 | `bossLeashRadius`, `bossLeashSeconds` | 128, 10 | The leash. |
 | `damageScale` | 1.0 | Multiplies everything the boss does to players. |
@@ -166,8 +219,12 @@ fight is lost and the egg comes back at the overworld portal.
 | `veilOverloadPct`, `veilBankDecayPerSecond` | 25, 0.10 | Overload. |
 | `geyserCount`, `geyserLaunchHeight`, `geyserCooldownSeconds` | 6, 40, 8 | |
 | `novaMeterSeconds`, `novaChargeSeconds`, `novaRadius`, `novaStaggerThresholdPct` | 90, 6, 200, 8 | The Nova. |
-| `phase2ScrambleSeconds` | 20 | How often an unlocked orrery ring is scrambled. |
-| `phase3FacetWindowSeconds`, `phase3FacetWindowSoloSeconds` | 2, 6 | How long a facet stays charged. |
+| `collapseTickSeconds`, `collapseSharePct`, `collapseMinHealth` | 2.5, 5, 6 | Metastellar Collapse: how often it bites, how much of your maximum health each time, and the least it leaves (half hearts). |
+| `mechanicPatienceSeconds`, `collapsePunishSeconds` | 45, 15 | How long a task may be left undone before the wall of light, and how long its debuff lasts. |
+| `dyingStarsEverySeconds`, `dyingStarsBase`, `dyingStarsCap`, `dyingStarDamage` | 40, 2, 4, 2 | Dying Stars: how often, how many at once (plus one a player), the most alive (plus two a player), and a hit in half hearts. `dyingStarsEverySeconds` 0 turns them off. |
+| `phase2NodeSpeed` | 18 | Blocks a second an Orrery node moves along its ring. |
+| `phase3EyeHits`, `phase3EyeHitsPerPlayer` | 5, 3 | Hits the Eye takes. |
+| `phase3EyeSeconds`, `phase3EyeSoloSeconds`, `phase3EyeCollapseSeconds` | 6, 8, 8 | How long the watched player has, and the debuff if they don't use it. |
 | `phase5HaloOrbitMin`, `phase5HaloOrbitMax`, `phase5HaloSpeed`, `phase5HaloBurstSpeed` | 80, 130, 10, 16 | The Halo's flight. |
 | `phase5AnchorSeconds`, `phase5AnchorSoloSeconds` | 8, 12 | |
 | `phase6SpinInterval` | 25 | |
@@ -179,108 +236,163 @@ fight is lost and the egg comes back at the overworld portal.
 
 | Setting | Default | |
 |---|---|---|
-| `blackHoleQuality` | `MEDIUM` | `LOW`, `MEDIUM` or `HIGH`. With a shader pack on it is always `LOW`. |
-| `abyssFloorMode` | `PLANE` | `PLANE` draws the moving star floor. `TEXTURE` only uses the floor block's own animated texture, for shader packs that drop the floor. |
+| `blackHoleQuality` | `MEDIUM` | `MEDIUM` and `HIGH` work the sky's hole out pixel by pixel (`HIGH` follows each ray of light further: a cleaner edge, more work for the graphics card). `LOW` is a flat drawing, for a weak graphics card. |
+| `abyssFloorMode` | `PLANE` | `PLANE` draws the moving floor of lights. `TEXTURE` only uses the floor block's own animated texture, for shader packs that drop the floor. |
 | `clouds` | `SKY` | `SKY`: the arena's own flat clouds, behind the black hole. `VANILLA`: the game's clouds, tinted (they pass in front of the hole). `OFF`. |
+| `shaderPackLight` | 13 | Only with a shader pack on: the light the fight's creatures carry, 0 to 15. Without a pack it is always 15. Lower it if the white Wither burns out under your pack. |
+| `shaderPackGlow` | 0.4 | Only with a shader pack on: how brightly the Wither's eyes glow, 0.05 to 1. |
 
 ### Shader packs
 
-Checked with Iris and BSL 10.1.8, the pack that ships with the modpack. A shader pack paints the sky itself and drops
-what a mod draws there, so with one on the mod draws the black hole and the Orrery's guide stars in the world, far off
-in the same direction. Attacks, telegraphs, the floor and the boss look as they do without a pack.
+Built for Iris with BSL 10.1.8, the pack that ships with the modpack. A shader pack paints the sky itself and drops
+what a mod draws there, and it replaces the game's drawing programs with its own, which know nothing of this mod's.
+So with a pack on, the black hole's picture is painted into a texture of its own at the start of every frame, before
+the pack begins, and then shown in the world, far off in the hole's direction, the ordinary way. Attacks, telegraphs
+and the floor are drawn as they are without a pack.
 
-Two things are different with a pack on: the hole's quality is always `LOW`, and under BSL the dark middle of the hole
-takes the pack's sky colour, so the hole reads as its bright ring and disk and not as a black circle. If the floor's
-stars are missing under another pack, set `abyssFloorMode` to `TEXTURE`.
+A pack also lights everything its own way. The fight's creatures carry their own light, so that the arena's dark
+doesn't swallow them, and BSL makes about twice as much of that light as the game does: the white Wither burnt out to
+a plain white shape, its cracks and its eyes with it. So with a pack on, the creatures carry `shaderPackLight` (13 of
+15), the Wither's cracks are painted on its skin instead of glowing, and its eyes glow at `shaderPackGlow` (0.4) of
+their brightness. Both numbers were picked by eye under BSL.
+
+Under another pack: if the Wither is a white blur, lower `shaderPackLight`; if it is dull, raise it. If the floor's
+lights are missing, set `abyssFloorMode` to `TEXTURE`. If the hole's picture is wrong, set `blackHoleQuality` to `LOW`.
 
 ### Other mods
 
 - **Jade**: its tooltip sits at the top of the screen, where the fight's bar is, so it is hidden while the bar is up.
-  The boss and the fight's other pieces never get a tooltip (the boss's would show the entity's health, not the
+  The boss and the fight's other pieces (not the Dying Stars and the other adds, which are ordinary mobs) never get a
+  tooltip (the boss's would show the entity's health, not the
   fight's, and a Mirror copy's would give it away).
 - **JourneyMap** shows the boss and its adds on the minimap like any mob.
 
 ## Where it differs from the spec
 
+The spec (`saprocelestial_wither.md`, under the fight's old name) is the first design. Since 0.2.0 these are different
+on purpose, by its author's notes after the first playtest:
+
+- **Phase 2** is the drag-by-looking Orrery, not rings turned by hitting rune nodes, and there are no guide stars in
+  the sky.
+- **Phase 3** is the Watching Eye, not the facet shield.
+- **The boss** is the game's Wither model in a white remix, not a model of its own.
+- **Metastellar Collapse, the wall of light and the Dying Stars** are new.
+- **The black hole** is much bigger than the spec's, and shrinks at the end.
+- **5000 health**, not 3000.
+
+One of those notes is not in yet: that failing a task could instead bring a sure bad result of the pack's wheel. The
+wheel belongs to the Bubble mod, which this mod doesn't talk to; a failed task brings the wall of light and the debuff.
+
+And these were different before:
+
 - **Clouds.** The spec asks for vanilla clouds. Vanilla clouds are drawn after the sky, so they covered the black hole.
-  By default the mod draws the same cloud map itself, flat, behind the hole and parted round it; in phase 7 it turns
-  round the hole. `clouds: VANILLA` gives the spec's version.
-- **The floor's stars are drawn on the water's surface**, placed where you would see them through it. Vanilla water is
+  By default the mod draws the same cloud map itself, flat, behind the hole and parted round its dark middle; in phase
+  7 it turns round the hole. `clouds: VANILLA` gives the spec's version.
+- **The floor's lights are drawn on the water's surface**, placed where you would see them through it. Vanilla water is
   too murky for anything under it to glow. With a shader pack they are drawn on the floor itself.
-- **Black hole tiers.** `HIGH` is a finer `MEDIUM` with a second halo. The spec's real screen-space lensing (bending
-  what is behind the hole) is not done yet. Nothing reads the screen back, so every tier works with every graphics
-  setting.
-- **The sky's hole** is 40 degrees up (the spec says about 35), so the orrery's stars clear the horizon.
+- **The black hole's light is bent, the sky behind it is not.** The picture follows light round the hole, so the far
+  side of its disk arches over the top; the stars and clouds behind it are only hidden, not smeared. Nothing reads the
+  screen back, so it works with every graphics setting.
 - **Sounds** are vanilla sounds, repitched. The "glass-water" footstep is an amethyst step with a water drop under it,
   not a recorded sound.
 - **The way in** comes to rest 1.6 blocks off the ground (the spec says about 2), so you walk into it without jumping.
 - **The Metacelestial Heart** is a trophy without a use; the spec leaves the reward open.
-- **Debug commands** `freeze` and `hp` are extra.
+- **Debug commands** `freeze`, `hp`, `stars`, `punish` and `collapse` are extra.
 
 ## What was tested
 
-By scripted runs of the development client (NeoForge 21.1.267): a script types the commands, walks the player and
-takes screenshots; the logs were read and the screenshots looked at one by one. Nobody has played it yet.
+By scripted runs of the development client (NeoForge 21.1.267): a script types the commands, aims the player's view,
+holds keys and takes screenshots; the logs were read and the screenshots looked at one by one. Nobody has played it
+yet. Everything below was run with 0.2.0, and the game's window was never in focus.
 
 With only this mod and GeckoLib, in singleplayer:
 
 - **Winning, the whole way**: Nether Star on a dragon egg, the Wither ritual, walking into the singularity, the
   entrance, a lethal hit (Fallen Star, back up after 5 seconds), Last Light, the death, the advancement, picking the
-  egg up from the ring, the portal home. Back in the overworld the egg was in the inventory and the fight was over.
-  The phases in between were skipped with `/metacelestial phase` and `hp`.
+  egg up from the ring, the portal home with the egg in the inventory. The phases in between were skipped with
+  `/metacelestial phase` and `hp`.
 - **Losing**: a Fallen Star, then a second death, respawn in the overworld. 30 seconds later the fight was lost, the
   singularity had closed and the egg lay where it had been.
-- Each of the seven phases was entered and looked at: the orrery with its guide stars, the facet shield, Tidefall's
-  wells, pillars and comets, the Sundered Halo, the wheel (Mirror, Rot Tide, Jackpot, Bust), the Horizon Veil, a
-  forced Nova, Last Light.
-- The arena (sky, black hole, clouds, the floor from above and from under water), the boss from every side, and the
-  ripples of footsteps on the sea.
+- **The Orrery** was solved by looking and nothing else: each of the four nodes was led round its ring into its
+  socket, the bar went 0, a quarter, a half, full, the shield broke, and phase 3 began by itself when the stagger was
+  over.
+- **The Eye**: each hit by the player it was looking at added an eighth to its bar, and it moved after each.
+- **Metastellar Collapse**: standing in the wall of light gave it. Maximum health went 20, 18, 16 and was 20 again the
+  moment the effect was cleared; given by command for 12 seconds it ran out by itself and the maximum came back.
+  Diving under the wall: nothing.
+- **Dying Stars**: among three of them, in survival with natural regeneration off, the player lost 2 at a time and
+  never more than one hit a second. Dived, no hit in four seconds while they wandered above; back up, they came again.
+  Swimming up with the jump key held puts you back on your feet on the surface.
+- **A pause**: the window lost focus in the middle of an attack's warning and the game paused itself for 151 of the
+  next 160 ticks. The fight's clock and the warning stood still with it, and both went on from where they were.
+- **Looked at**: every phase, the white Wither from close up with its cracks at 65, 50, 35, 20 and 5% health, the
+  rings in each phase, a Dying Star and its white sword, a Fallen Cherub flying with its wings, the sea floor from
+  above and from under water, the black hole at the start, shrunk in phase 7 and nearly gone after the death. Two
+  pictures three ticks apart show the clouds standing still in the calm and jumping east just after a phase turns.
 
-On a dedicated server (the development server on this machine, one player joined to it, so every packet is really
-sent):
+Two players, on a dedicated server (the development server on this machine and two development clients joined to
+it, so every packet is really sent; the second player's script waits for words the first one says in chat):
 
-- The server starts with the mod; recipes, advancements and the dimension load without errors.
-- The whole way again: ritual, singularity, all seven phases, a Fallen Star and its return, a Nova, Last Light, the
-  death, the loot, the portal home. Nothing failed to arrive, and the server logged no error and no kick.
+- The counts that go by player: 9000 health, four Dying Stars to a pack, five Orrery nodes, eleven hits for the Eye.
+- **The last to point has the node.** Player 2 pointed at a node: it was theirs. Player 1 pointed at the same node
+  afterwards, with player 2 still pointing: it was player 1's, who led it into its socket. Player 2 looked away,
+  came back and dragged it out of the socket again while player 1 was still pointing at it. Then they solved it
+  together, three nodes and two.
+- **The Eye took turns.** A hit by the player it was not looking at added nothing. Hits by the watched player added
+  an eleventh each, and its gaze went from one to the other and back. When nobody hit it for eight seconds it moved
+  on by itself with nothing added.
+- **A teammate's revive**: a lethal hit made player 1 a Fallen Star (still two players for the boss's health),
+  player 2 touched the star, and player 1 stood up with 8 of 20 health.
+- The end: "2 fought", and both got the advancement.
+- With one player on the server, the whole way again: the ritual in the overworld, the singularity, all seven phases,
+  the menu opening by itself when the window loses focus while nothing pauses, a Fallen Star and its return, a Nova,
+  Last Light, the death, the loot, the portal home.
+- The server logged no error and kicked nobody.
 
-With the game's window not in focus:
+With other mods next to it (singleplayer, one tour: the Orrery by looking, the Eye, the wall and Collapse, Dying
+Stars, diving and coming back up, a cherub, the later phases, the end):
 
-- In singleplayer the game pauses when its window loses focus, and the fight's clock stops with it. A pause in the
-  middle of three 5-second warnings on the water left them where they were (15 of 100 ticks before, 30 after eight
-  seconds away), and they landed on time.
-- On a server nothing pauses: the menu opened by itself, the fight went on behind it and the warnings kept time.
-- The whole way through, winning, with the window unfocused from the first tick to the last, in singleplayer and on
-  the server.
-
-With other mods next to it:
-
-- Sodium 0.8.13 and Iris 1.8.14, no shader pack: looks the same, no errors.
-- The same with BSL 10.1.8: see *Shader packs*.
-- **The pack's mods** (109 of them: everything in the pack but Bubble and AutoModpack, which need the pack's server,
-  and the Aether, whose bundled Accessories mod can't start in a development client): the tour of the arena and the
-  phases, and the whole way through, winning. No errors. JourneyMap draws the boss on its minimap, and Advancement
-  Plaques shows *Event Horizon* as a plaque.
-- **The fight set with BSL on** (what `make-test-instance.py --fight --shader BSL` picks, without the Aether: 45 mods,
-  among them Distant Horizons, the culling mods, JourneyMap, TACZ, Apotheosis, Cataclysm, Mekanism and the ragdoll
-  mods): the tour and the whole way through again, winning. Everything draws as in *Shader packs*, and no error comes
+- **Sodium 0.8.13 and Iris 1.8.14, no shader pack**: everything as above, and it looks the same.
+- **The fight set with BSL 10.1.8 on** (what `make-test-instance.py --fight --shader BSL` picks, without the Aether,
+  whose bundled Accessories mod can't start in a development client: 45 mods, among them Distant Horizons, the culling
+  mods, JourneyMap, TACZ, Apotheosis, Cataclysm, Mekanism and the ragdoll mods): everything as above. The black hole
+  is the painted one (see *Shader packs*); its dark middle takes the tint of the pack's night sky instead of being
+  pure black. The Wither is white, its eyes magenta, and its cracks show at 50, 35, 20 and 5% health. No error comes
   from this mod.
+- **Sodium, Iris and BSL alone**, the Wither from close up at 100, 65, 50, 35, 20 and 5% health: whole at first, then
+  more cracked at every step, as without a pack.
 
-In the real launcher (Prism Launcher, the instance `make-test-instance.py` makes: the built jar next to the 111 pack
-mods it copies, the Aether and Jade included):
+The built jar, outside the development client: a Prism Launcher profile made by `make-test-instance.py --fight
+--shader BSL` (the 0.2.0 jar next to 47 mods of the pack, the Aether among them, BSL on). Its game was started with
+the launcher's own libraries and arguments, offline, into a copy of the test world:
 
-- The game starts and Jade loads the mod's plugin.
-- A copy of the development world loads with the player standing in the Drowned Heaven. After 20 seconds there the
-  game was closed: the world saved and the game ended normally. No crash and no error from this mod.
-- Nothing was fought there. This only shows that the built jar loads and runs next to everything else.
+- The game found the jar and every mod of the profile, was in the world after 28 seconds, ran for 30 seconds in the
+  arena with the black hole drawn under BSL, and closed when asked. No crash report, and no error from this mod.
+- It was started from a script, not from the launcher's own window: the launcher was in use. 0.1.0 was started from
+  the launcher itself, and the profile is made the same way.
 
-Not tested yet: a fight by a person, more than one player at once, a shader pack in the real launcher (the launcher
-run above had shaders off; an instance made with `--fight` was only checked for missing dependencies), and balance.
-The numbers in the config are the spec's and have never met a real build.
+Found by these runs and fixed before this build: you couldn't take a node on the next ring while still near the one
+you held; a pack of Dying Stars could kill an unarmoured player in seconds (now one hit a second from the lot); their
+hit was half as much again on Hard, which a hardcore world always is (now the same on every difficulty); a Fallen
+Star whose game mode was changed by a command counted as two players; under BSL the Wither burnt out to plain white
+and its cracks couldn't be seen (see *Shader packs*).
+
+One thing these runs showed that is left as it is: the ritual also works inside the arena. Build a Wither next to
+the egg there and the fight starts again in place; the way out still leads to where you respawn.
+
+Not tested yet: a fight by a person, more than two players at once, the pack's whole mod list with this build (0.1.0
+was run with 109 of them; 0.2.0 with the 45 above), and balance. The numbers in the config are first guesses and have
+never met a real build.
 
 ## Building
 
 `python get-libs.py` once (GeckoLib and Jade into `libs/`; Jade is only needed to compile), then `gradlew build`.
 NeoForge's tools need Java 21; see `gradle.properties` if Gradle can't find one.
 
-`tools/make_assets.py` writes every texture, model and animation of the mod (it needs Python with NumPy and Pillow).
-Run it after changing it; the files it writes are committed.
+`tools/make_assets.py` writes every texture, model and animation the mod ships (it needs Python with NumPy and
+Pillow). Run it after changing it; the files it writes are committed.
+
+The boss's white skin, the Dying Stars', the cherubs' wings, the cracks and the sea floor's lights are not shipped:
+the game makes them when it loads its resources, out of its own pictures (`client/Remix.java`), so nothing of Mojang's
+is in this mod and a resource pack that repaints the Wither repaints the boss too. The sky's black hole is a shader,
+`assets/metacelestial/shaders/core/black_hole.fsh`; how it works is written at its top.

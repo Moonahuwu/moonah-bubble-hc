@@ -30,6 +30,9 @@ import java.util.List;
  * wheel OUTCOME          force a phase 6 outcome
  * boneparticles COUNT    give Nucleophilic Bone Particles
  * veil on|off            the Horizon Veil (phase 7)
+ * stars                  a pack of Dying Stars, now
+ * punish                 the Metastellar Collapse attack, now
+ * collapse SECONDS       give yourself the Metastellar Collapse debuff
  * freeze                 the boss stops where it is and does nothing; again to go on
  * hp 0-100               set the boss's health in percent (it stops at the phase's floor, as damage does)
  * tp                     go to the arena (without starting anything); from the arena, go home
@@ -87,6 +90,15 @@ public final class MetaCommand {
 					return ok(c, "Gave " + count + " bone particles");
 				})))
 				.then(Commands.literal("veil").then(Commands.literal("on").executes(c -> veil(c, true))).then(Commands.literal("off").executes(c -> veil(c, false))))
+				.then(Commands.literal("stars").executes(c -> ok(c, FightDebug.stars(fight(c)) + " Dying Stars are coming")))
+				.then(Commands.literal("punish").executes(c -> {
+					FightDebug.punish(fight(c));
+					return ok(c, "Metastellar Collapse");
+				}))
+				.then(Commands.literal("collapse").then(Commands.argument("seconds", IntegerArgumentType.integer(1, 600)).executes(c -> {
+					FightDebug.collapse(c.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(c, "seconds"));
+					return ok(c, "You have Metastellar Collapse");
+				})))
 				.then(Commands.literal("tp").executes(c -> {
 					ServerPlayer p = c.getSource().getPlayerOrException();
 					if (Arena.is(p.level())) {

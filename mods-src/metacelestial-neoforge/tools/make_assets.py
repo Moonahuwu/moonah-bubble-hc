@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """
-Makes every texture and every GeckoLib model / animation file of the mod.
+Makes every texture and every GeckoLib model / animation file the mod ships.
+
+(Not the boss itself, the Dying Stars, the cherubs' wings or the sea floor's lights: those are made in the game, out
+of the game's own pictures, by client/Remix.java.)
 
     python tools/make_assets.py        (from the project root; needs Pillow and numpy)
 
@@ -251,38 +254,6 @@ def fill(img, x, y, w, h, color, alpha=255.0):
         img[y:y + h, x:x + w, 3] = alpha
 
 
-def paint_skull_face(img, glow, rect):
-    """Eye sockets with a lit pupil, a nose and a grin, on the front of a head of any size (drawn for 24 px)."""
-    x0, y0, w, h = rect
-    s = w / 24.0
-
-    def px(v):
-        return int(round(v * s))
-
-    def stamp(x, y, w, h, color, lit=False):
-        fill(img, x0 + x, y0 + y, w, h, color)
-        if glow is not None:
-            fill(glow, x0 + x, y0 + y, w, h, color, 255 if lit else 0)
-
-    for ex in (3, 15):
-        ax, bx, ay, by = px(ex), px(ex + 6), px(9), px(13)
-        # the brow's shadow, then the socket
-        stamp(ax - 1, ay - 1, bx - ax + 2, by - ay + 2, SHADOW + (BONE - SHADOW) * 0.55)
-        stamp(ax, ay, bx - ax, by - ay, VOID)
-        # the pupil: the only part of the face that glows
-        size = max(1, px(2))
-        for row in range(size):
-            stamp((ax + bx - size) // 2, by - size + row, size, 1, GOLD_HOT if row == 0 else GOLD, True)
-    stamp(px(11), px(14), px(13) - px(11), max(1, px(16) - px(14)), VOID)
-    ax, bx, ay, by = px(4), px(20), px(18), px(22)
-    stamp(ax, ay, bx - ax, by - ay, VOID)
-    tooth = SHADOW + (BONE - SHADOW) * 0.9
-    rows = range(ay + 1, by - 1) if by - ay >= 4 else range(ay + 1, by)
-    for tx in range(ax + 1, bx - 2, 3):
-        for ty in rows:
-            stamp(tx, ty, 2, 1, tooth)
-
-
 def paint_gold(img, glow, rect, rng, hot=0.5):
     """One face of bright gold, whiter toward its middle. Everything but its outline glows."""
     x, y, w, h = rect
@@ -426,20 +397,6 @@ def keys(*frames):
     return out
 
 
-def neg(v):
-    return f"-({v})" if isinstance(v, str) else -v
-
-
-def other_side(frames, position=False):
-    """The same keyframes for the matching bone on the other side of the model."""
-    out = []
-    for frame in frames:
-        x, y, z = frame[1]
-        vec = [neg(x), y, z] if position else [x, neg(y), neg(z)]
-        out.append((frame[0], vec) + tuple(frame[2:]))
-    return out
-
-
 def animation(length, bones, loop=None):
     out = {}
     if loop is not None:
@@ -456,285 +413,6 @@ def write_model(name, geo, img, glow, anims):
         assert glow[..., 3].max() > 0, f"{name}: the glow mask is empty"
         save(glow, TEX / "entity" / f"{name}_glowmask.png")
     write_json({"format_version": "1.8.0", "animations": anims}, ASSETS / "animations" / "entity" / f"{name}.animation.json")
-
-
-# ------------------------------------------------------------------------------------------------- the boss
-
-def wither():
-    """
-    The vanilla Wither's shape at one and a half times its size: 84 px (5.25 blocks) to the top of the middle
-    head, heads 24 and 18 px. Plus jaw plates, a small gold-tipped crown, and rib tips that curl forward.
-    """
-    bones = [
-        # scaling the root (the death) shrinks the body toward its own middle, not its feet
-        Bone("root", None, (0, 45, 2)),
-        Bone("body", "root", (0, 51, 2), cubes=[
-            Cube((-30, 51, -2), (60, 9, 9)),  # shoulders
-            Cube((-5, 21, -2), (10, 30, 9), pivot=(0, 51, 2.5), rotation=(12, 0, 0)),  # spine, leaning back
-        ]),
-        # the ribs lean with the spine
-        Bone("ribs", "body", (0, 51, 2.5), rotation=(12, 0, 0), cubes=[
-            Cube((-17, 40, -1), (34, 6, 7)),
-            Cube((-17, 32, -1), (34, 6, 7)),
-            Cube((-17, 24, -1), (34, 6, 7)),
-        ] + [Cube((x, y, -7), (4, 6, 6), uv="rib_tip") for y in (40, 32, 24) for x in (13, -17)]),
-        Bone("tail", "body", (0, 22, 8), rotation=(48, 0, 0), cubes=[
-            Cube((-4, 10, 4), (8, 12, 8)),
-            Cube((-3, 0, 5), (6, 10, 6)),
-        ]),
-        Bone("head_center", "body", (0, 72, 0), cubes=[
-            Cube((-12, 60, -12), (24, 24, 24), "skull"),
-            Cube((-10, 57, -11), (20, 3, 16), "jaw"),
-            Cube((-2, 84, -2), (4, 6, 4), "spike"),
-            Cube((-9, 84, -1), (3, 4, 3), "spike", uv="crown_side"),
-            Cube((6, 84, -1), (3, 4, 3), "spike", uv="crown_side"),
-        ]),
-        Bone("ring_center", "head_center", (0, 72, 14)),
-        Bone("head_left", "body", (27, 63, -3), cubes=[
-            Cube((18, 54, -12), (18, 18, 18), "skull"),
-            Cube((20, 52, -11), (14, 2, 12), "jaw", uv="jaw_side"),
-            Cube((25, 72, -5), (4, 4, 4), "spike", uv="crown_small"),
-        ]),
-        Bone("ring_left", "head_left", (27, 63, 8)),
-        Bone("head_right", "body", (-27, 63, -3), cubes=[
-            Cube((-36, 54, -12), (18, 18, 18), "skull"),
-            Cube((-34, 52, -11), (14, 2, 12), "jaw", uv="jaw_side"),
-            Cube((-29, 72, -5), (4, 4, 4), "spike", uv="crown_small"),
-        ]),
-        Bone("ring_right", "head_right", (-27, 63, 8)),
-    ]
-
-    def painter(img, glow, style, faces, rng):
-        tone = 0.93 if style == "jaw" else 1.0
-        for face, rect in faces.items():
-            paint_bone(img, glow, rect, face, rng, veins=0.85, tone=tone)
-        if style == "skull":
-            paint_skull_face(img, glow, faces["north"])
-        elif style == "jaw":
-            # lower teeth along the front of the plate
-            x, y, w, h = faces["north"]
-            for tx in range(1, w - 1, 3):
-                fill(img, x + tx, y + 1, 1, h - 1, VOID)
-                fill(glow, x + tx, y + 1, 1, h - 1, VOID, 0)
-        elif style == "spike":
-            # gold tips
-            for face in ("up", "side_a", "north", "side_b", "south"):
-                x, y, w, h = faces[face]
-                rows = h if face == "up" else max(1, h // 3)
-                fill(img, x, y, w, rows, GOLD_HOT if face == "up" else GOLD)
-                fill(glow, x, y, w, rows, GOLD_HOT if face == "up" else GOLD)
-
-    geo, img, glow = build_model("metacelestial_wither", bones, 256, painter, SHADOW + (BONE - SHADOW) * 0.9, (7, 7, 3))
-
-    s = "query.anim_time"
-    cubic, sine, back, expo = "easeoutcubic", "easeinoutsine", "easeoutback", "easeoutexpo"
-
-    # every loop below uses whole numbers of turns per loop, so it joins up with itself
-    idle = animation(4.0, {
-        "root": {"position": [0, f"math.sin({s} * 90) * 2", 0]},
-        "body": {"rotation": [f"math.sin({s} * 90 + 40) * 1.5", 0, 0]},
-        "ribs": {
-            "rotation": [f"math.sin({s} * 180) * 2.5", 0, 0],
-            "scale": [f"math.sin({s} * 180) * 0.04 + 1", 1, f"math.sin({s} * 180) * 0.06 + 1"],
-        },
-        "tail": {"rotation": [f"math.sin({s} * 90 + 180) * 6", 0, f"math.sin({s} * 90) * 8"]},
-        "head_center": {"rotation": [f"math.sin({s} * 90) * 3", f"math.sin({s} * 90 + 90) * 4", 0]},
-        "head_left": {"rotation": [f"math.sin({s} * 90 + 120) * 4", f"math.sin({s} * 180 + 30) * 5 - 4", f"math.sin({s} * 90) * 3"]},
-        "head_right": {"rotation": [f"math.sin({s} * 90 + 240) * 4", f"math.sin({s} * 180 + 200) * 5 + 4", f"math.sin({s} * 90 + 180) * 3"]},
-    }, loop=True)
-
-    # heads snap back, then forward
-    side = [(0, [0, 0, 0]), (0.3, [-24, -10, 0], cubic), (0.45, [-26, -10, 0]), (0.62, [20, -6, 0], back), (1.0, [0, 0, 0], sine)]
-    cast_volley = animation(1.0, {
-        "body": {"rotation": keys((0, [0, 0, 0]), (0.3, [-6, 0, 0], cubic), (0.55, [8, 0, 0], back), (1.0, [0, 0, 0], sine))},
-        "ribs": {"scale": keys((0, [1, 1, 1]), (0.4, [1, 1, 1]), (0.55, [1.08, 1, 1.08], cubic), (1.0, [1, 1, 1], sine))},
-        "head_center": {"rotation": keys((0, [0, 0, 0]), (0.25, [-28, 0, 0], cubic), (0.4, [-30, 0, 0]), (0.55, [22, 0, 0], back),
-                                         (1.0, [0, 0, 0], sine))},
-        "head_left": {"rotation": keys(*side)},
-        "head_right": {"rotation": keys(*other_side(side))},
-    })
-
-    # the body winds up one way and sweeps round the other
-    cast_slash = animation(1.2, {
-        "body": {"rotation": keys((0, [0, 0, 0]), (0.35, [0, -40, -6], cubic), (0.5, [0, -44, -6]), (0.75, [6, 50, 8], "easeoutquart"),
-                                  (1.2, [0, 0, 0], sine))},
-        "ribs": {"scale": keys((0, [1, 1, 1]), (0.5, [1, 1, 1]), (0.75, [1.06, 1, 1.06], cubic), (1.2, [1, 1, 1], sine))},
-        "tail": {"rotation": keys((0, [0, 0, 0]), (0.35, [0, 0, 15], cubic), (0.75, [10, 0, -25], "easeoutquart"), (1.2, [0, 0, 0], sine))},
-        "head_center": {"rotation": keys((0, [0, 0, 0]), (0.35, [0, 20, 0], cubic), (0.75, [8, -20, 0], "easeoutquart"), (1.2, [0, 0, 0], sine))},
-    })
-
-    # the side heads turn out to the sides and hold there
-    side = [(0, [0, 0, 0]), (0.3, [-4, -70, 0], cubic), (1.2, [-4, -70, 0]), (1.5, [0, 0, 0], sine)]
-    cast_beam = animation(1.5, {
-        "body": {"rotation": keys((0, [0, 0, 0]), (0.3, [4, 0, 0], cubic), (1.2, [4, 0, 0]), (1.5, [0, 0, 0], sine))},
-        "ribs": {"scale": keys((0, [1, 1, 1]), (0.3, [1.1, 1, 1.1], cubic), (1.2, [1.1, 1, 1.1]), (1.5, [1, 1, 1], sine))},
-        "head_center": {"rotation": keys((0, [0, 0, 0]), (0.3, [10, 0, 0], cubic), (1.2, [10, 0, 0]), (1.5, [0, 0, 0], sine))},
-        "head_left": {"rotation": keys(*side)},
-        "head_right": {"rotation": keys(*other_side(side))},
-    })
-
-    # all heads look up at the sky
-    side = [(0, [0, 0, 0]), (0.45, [-50, -12, -6], cubic), (1.1, [-52, -12, -6]), (1.5, [0, 0, 0], sine)]
-    cast_comet = animation(1.5, {
-        "body": {"rotation": keys((0, [0, 0, 0]), (0.4, [-10, 0, 0], cubic), (1.1, [-12, 0, 0]), (1.5, [0, 0, 0], sine))},
-        "tail": {"rotation": keys((0, [0, 0, 0]), (0.4, [-14, 0, 0], cubic), (1.1, [-14, 0, 0]), (1.5, [0, 0, 0], sine))},
-        "head_center": {"rotation": keys((0, [0, 0, 0]), (0.4, [-55, 0, 0], cubic), (1.1, [-58, 0, 0]), (1.5, [0, 0, 0], sine))},
-        "head_left": {"rotation": keys(*side)},
-        "head_right": {"rotation": keys(*other_side(side))},
-    })
-
-    # heads thrown back, ribs flared
-    side = [(0, [0, 0, 0]), (0.3, [12, 6, 0], sine), (0.65, [-42, -26, -10], back), (1.6, [-40, -24, -10]), (2.0, [0, 0, 0], sine)]
-    roar = animation(2.0, {
-        "body": {
-            "rotation": keys((0, [0, 0, 0]), (0.3, [6, 0, 0], sine), (0.6, [-16, 0, 0], back), (1.6, [-14, 0, 0]), (2.0, [0, 0, 0], sine)),
-            "position": keys((0, [0, 0, 0]), (0.3, [0, -2, 0], sine), (0.6, [0, 3, 0], back), (1.6, [0, 3, 0]), (2.0, [0, 0, 0], sine)),
-        },
-        "ribs": {
-            "rotation": keys((0, [0, 0, 0]), (0.3, [0, 0, 0]), (0.6, [-8, 0, 0], back), (1.6, [-8, 0, 0]), (2.0, [0, 0, 0], sine)),
-            "scale": keys((0, [1, 1, 1]), (0.3, [0.95, 1, 0.95], sine), (0.6, [1.22, 1, 1.3], back), (1.6, [1.18, 1, 1.25]), (2.0, [1, 1, 1], sine)),
-        },
-        "tail": {"rotation": keys((0, [0, 0, 0]), (0.3, [-6, 0, 0], sine), (0.6, [20, 0, 0], back), (1.6, [16, 0, 0]), (2.0, [0, 0, 0], sine))},
-        "head_center": {"rotation": keys((0, [0, 0, 0]), (0.3, [14, 0, 0], sine), (0.6, [-48, 0, 0], back), (0.8, [-45, 3, 0]), (1.0, [-49, -3, 0]),
-                                         (1.2, [-45, 3, 0]), (1.4, [-49, -3, 0]), (1.6, [-46, 0, 0]), (2.0, [0, 0, 0], sine))},
-        "head_left": {"rotation": keys(*side)},
-        "head_right": {"rotation": keys(*other_side(side))},
-    })
-
-    # the body shakes, then the heads pull away from each other
-    side_rot = [(0, [0, 0, 0]), (1.0, [0, 0, 0]), (1.4, [-20, -35, -15], back), (2.1, [-20, -35, -15]), (2.5, [0, 0, 0], sine)]
-    side_pos = [(0, [0, 0, 0]), (1.0, [0, 0, 0]), (1.4, [10, 3, 0], back), (2.1, [12, 4, 0]), (2.5, [0, 0, 0], sine)]
-    split = animation(2.5, {
-        "body": {"rotation": keys((0, [0, 0, 0]), (0.2, [5, 0, -6]), (0.4, [-4, 0, 7]), (0.6, [6, 0, -8]), (0.8, [-5, 0, 8]), (1.0, [4, 0, -6]),
-                                  (1.3, [-10, 0, 0], cubic), (2.1, [-12, 0, 0]), (2.5, [0, 0, 0], sine))},
-        "ribs": {
-            "rotation": keys((0, [0, 0, 0]), (1.0, [0, 0, 0]), (1.4, [-10, 0, 0], back), (2.1, [-10, 0, 0]), (2.5, [0, 0, 0], sine)),
-            "scale": keys((0, [1, 1, 1]), (1.0, [1, 1, 1]), (1.4, [1.35, 1, 1.2], back), (2.1, [1.3, 1, 1.2]), (2.5, [1, 1, 1], sine)),
-        },
-        "tail": {"rotation": keys((0, [0, 0, 0]), (0.2, [0, 0, 12]), (0.4, [0, 0, -14]), (0.6, [0, 0, 14]), (0.8, [0, 0, -12]), (1.0, [0, 0, 8]),
-                                  (1.4, [25, 0, 0], cubic), (2.1, [22, 0, 0]), (2.5, [0, 0, 0], sine))},
-        "head_center": {
-            "rotation": keys((0, [0, 0, 0]), (1.0, [0, 0, 0]), (1.4, [-40, 0, 0], back), (2.1, [-42, 0, 0]), (2.5, [0, 0, 0], sine)),
-            "position": keys((0, [0, 0, 0]), (1.0, [0, 0, 0]), (1.4, [0, 6, 0], back), (2.1, [0, 6, 0]), (2.5, [0, 0, 0], sine)),
-        },
-        "head_left": {"rotation": keys(*side_rot), "position": keys(*side_pos)},
-        "head_right": {"rotation": keys(*other_side(side_rot)), "position": keys(*other_side(side_pos, True))},
-    })
-
-    # curls in on itself, then snaps open
-    side_rot = [(0, [0, 0, 0]), (1.6, [35, 40, 10], sine), (2.4, [38, 44, 10]), (2.7, [-40, -45, -15], back), (3.4, [-36, -40, -12]),
-                (4.0, [0, 0, 0], sine)]
-    side_pos = [(0, [0, 0, 0]), (1.6, [-5, -2, -3], sine), (2.4, [-5, -2, -3]), (2.7, [6, 2, 0], back), (3.4, [5, 2, 0]), (4.0, [0, 0, 0], sine)]
-    transform = animation(4.0, {
-        "body": {
-            "rotation": keys((0, [0, 0, 0]), (1.6, [38, 0, 0], sine), (2.4, [42, 0, 0]), (2.7, [-22, 0, 0], back), (3.4, [-18, 0, 0]),
-                             (4.0, [0, 0, 0], sine)),
-            "scale": keys((0, [1, 1, 1]), (1.6, [0.9, 0.9, 0.9], sine), (2.4, [0.86, 0.86, 0.86]), (2.7, [1.12, 1.12, 1.12], back),
-                          (3.4, [1.04, 1.04, 1.04]), (4.0, [1, 1, 1], sine)),
-        },
-        "ribs": {
-            "rotation": keys((0, [0, 0, 0]), (1.6, [10, 0, 0], sine), (2.4, [10, 0, 0]), (2.7, [-12, 0, 0], back), (3.4, [-10, 0, 0]),
-                             (4.0, [0, 0, 0], sine)),
-            "scale": keys((0, [1, 1, 1]), (1.6, [0.8, 1, 0.8], sine), (2.4, [0.78, 1, 0.78]), (2.7, [1.4, 1, 1.4], back), (3.4, [1.25, 1, 1.25]),
-                          (4.0, [1, 1, 1], sine)),
-        },
-        "tail": {"rotation": keys((0, [0, 0, 0]), (1.6, [-60, 0, 0], sine), (2.4, [-64, 0, 0]), (2.7, [30, 0, 0], back), (3.4, [22, 0, 0]),
-                                  (4.0, [0, 0, 0], sine))},
-        "head_center": {"rotation": keys((0, [0, 0, 0]), (1.6, [40, 0, 0], sine), (2.4, [44, 0, 0]), (2.7, [-50, 0, 0], back), (3.4, [-44, 0, 0]),
-                                         (4.0, [0, 0, 0], sine))},
-        "head_left": {"rotation": keys(*side_rot), "position": keys(*side_pos)},
-        "head_right": {"rotation": keys(*other_side(side_rot)), "position": keys(*other_side(side_pos, True))},
-    })
-
-    # slumped, heads hanging, swaying slowly
-    stagger = animation(4.0, {
-        "body": {
-            "rotation": [f"math.sin({s} * 90) * 3 + 18", 0, f"math.sin({s} * 90 + 90) * 4"],
-            "position": [0, f"math.sin({s} * 90) - 6", 0],
-        },
-        "ribs": {"rotation": [6, 0, 0], "scale": [0.92, 1, 0.92]},
-        "tail": {"rotation": [f"math.sin({s} * 90) * 4 - 30", 0, f"math.sin({s} * 90 + 45) * 6"]},
-        "head_center": {"rotation": [f"math.sin({s} * 90 + 60) * 4 + 38", f"math.sin({s} * 90) * 6", 0]},
-        "head_left": {"rotation": [f"math.sin({s} * 90 + 150) * 5 + 46", 8, f"math.sin({s} * 90) * 4 - 10"]},
-        "head_right": {"rotation": [f"math.sin({s} * 90 + 270) * 5 + 46", -8, f"math.sin({s} * 90 + 180) * 4 + 10"]},
-    }, loop=True)
-
-    # arched back, heads and ribs spread wide, trembling
-    last_light = animation(2.0, {
-        "body": {
-            "rotation": [f"math.sin({s} * 1440) * 0.8 - 14", 0, f"math.sin({s} * 1260) * 0.8"],
-            "position": [0, f"math.sin({s} * 180) * 1.5 + 2", 0],
-        },
-        "ribs": {
-            "rotation": [-10, 0, 0],
-            "scale": [f"math.sin({s} * 1440) * 0.02 + 1.3", 1, f"math.sin({s} * 1440) * 0.02 + 1.25"],
-        },
-        "tail": {"rotation": [f"math.sin({s} * 180) * 6 + 20", 0, f"math.sin({s} * 360) * 5"]},
-        "head_center": {"rotation": [f"math.sin({s} * 1440 + 90) * 1.5 - 35", f"math.sin({s} * 180) * 5", 0]},
-        "head_left": {"rotation": [f"math.sin({s} * 1620) * 1.5 - 25", -40, -18], "position": [8, 4, 0]},
-        "head_right": {"rotation": [f"math.sin({s} * 1620 + 180) * 1.5 - 25", 40, 18], "position": [-8, 4, 0]},
-    }, loop=True)
-
-    # gathers itself, then slowly arches back with its ribs spreading and its heads rising; holds the last pose
-    side_rot = [(0, [0, 0, 0]), (1.0, [12, 8, 0], sine), (5.0, [-48, -30, -12], sine), (6.0, [-55, -34, -14], sine)]
-    side_pos = [(0, [0, 0, 0]), (1.0, [0, 0, 0]), (5.0, [5, 3, 0], sine), (6.0, [7, 4, 0], sine)]
-    nova_charge = animation(6.0, {
-        "body": {
-            "rotation": keys((0, [0, 0, 0]), (1.0, [8, 0, 0], sine), (5.0, [-28, 0, 0], sine), (6.0, [-32, 0, 0], sine)),
-            "position": keys((0, [0, 0, 0]), (1.0, [0, -2, 0], sine), (6.0, [0, 4, 0], sine)),
-        },
-        "ribs": {
-            "rotation": keys((0, [0, 0, 0]), (1.0, [0, 0, 0]), (6.0, [-14, 0, 0], sine)),
-            "scale": keys((0, [1, 1, 1]), (1.0, [0.94, 1, 0.94], sine), (5.0, [1.35, 1, 1.3], sine), (6.0, [1.5, 1, 1.4], sine)),
-        },
-        "tail": {"rotation": keys((0, [0, 0, 0]), (1.0, [-10, 0, 0], sine), (6.0, [30, 0, 0], sine))},
-        "head_center": {"rotation": keys((0, [0, 0, 0]), (1.0, [15, 0, 0], sine), (5.0, [-55, 0, 0], sine), (6.0, [-62, 0, 0], sine))},
-        "head_left": {"rotation": keys(*side_rot), "position": keys(*side_pos)},
-        "head_right": {"rotation": keys(*other_side(side_rot)), "position": keys(*other_side(side_pos, True))},
-    }, loop="hold_on_last_frame")
-
-    # from the end of the charge: everything snaps forward, then settles
-    side_rot = [(0, [-55, -34, -14]), (0.14, [30, -15, 0], expo), (0.5, [20, -10, 0]), (1.0, [0, 0, 0], sine)]
-    side_pos = [(0, [7, 4, 0]), (0.14, [3, 0, -2], expo), (1.0, [0, 0, 0], sine)]
-    nova_release = animation(1.0, {
-        "body": {
-            "rotation": keys((0, [-32, 0, 0]), (0.12, [30, 0, 0], expo), (0.5, [22, 0, 0]), (1.0, [0, 0, 0], sine)),
-            "position": keys((0, [0, 4, 0]), (0.12, [0, -3, -4], expo), (1.0, [0, 0, 0], sine)),
-        },
-        "ribs": {
-            "rotation": keys((0, [-14, 0, 0]), (0.12, [8, 0, 0], expo), (1.0, [0, 0, 0], sine)),
-            "scale": keys((0, [1.5, 1, 1.4]), (0.12, [0.85, 1, 0.85], expo), (0.5, [1.1, 1, 1.1]), (1.0, [1, 1, 1], sine)),
-        },
-        "tail": {"rotation": keys((0, [30, 0, 0]), (0.12, [-20, 0, 0], expo), (0.5, [10, 0, 0]), (1.0, [0, 0, 0], sine))},
-        "head_center": {"rotation": keys((0, [-62, 0, 0]), (0.12, [35, 0, 0], expo), (0.5, [25, 0, 0]), (1.0, [0, 0, 0], sine))},
-        "head_left": {"rotation": keys(*side_rot), "position": keys(*side_pos)},
-        "head_right": {"rotation": keys(*other_side(side_rot)), "position": keys(*other_side(side_pos, True))},
-    })
-
-    # freezes, shudders three times, its heads droop one after another, then it all implodes; holds the last pose
-    death = animation(8.0, {
-        "root": {"scale": keys((0, [1, 1, 1]), (7.0, [1, 1, 1]), (7.25, [1.08, 1.08, 1.08], "easeoutquad"), (8.0, [0.01, 0.01, 0.01], "easeincubic"))},
-        "body": {"rotation": keys(
-            (0, [0, 0, 0]), (0.3, [-10, 0, 0], cubic), (1.0, [-10, 0, 0]),
-            (1.2, [-10, 0, 3]), (1.4, [-9, 0, -3]), (1.6, [-10, 0, 2]), (1.8, [-9, 0, 0]), (2.4, [-8, 0, 0]),
-            (2.6, [-8, 0, 4]), (2.8, [-7, 0, -4]), (3.0, [-6, 0, 3]), (3.2, [-6, 0, 0]), (4.0, [0, 0, 0], sine),
-            (4.2, [2, 0, -5]), (4.4, [3, 0, 5]), (4.6, [5, 0, -4]), (4.8, [6, 0, 3]), (5.0, [8, 0, 0]),
-            (6.5, [20, 0, 0], sine), (8.0, [30, 0, 0], sine))},
-        "ribs": {"scale": keys((0, [1, 1, 1]), (0.3, [1.1, 1, 1.1], cubic), (5.0, [1, 1, 1], sine), (6.5, [0.85, 1, 0.85], sine))},
-        "tail": {"rotation": keys((0, [0, 0, 0]), (0.3, [10, 0, 0], cubic), (3.0, [0, 0, 0], sine), (6.5, [-35, 0, 0], sine))},
-        "head_center": {"rotation": keys((0, [0, 0, 0]), (0.3, [-20, 0, 0], cubic), (1.0, [-20, 0, 0]), (3.0, [-10, 0, 0], sine),
-                                         (6.5, [55, 0, 6], "easeinquad"), (8.0, [60, 0, 6], sine))},
-        "head_left": {"rotation": keys((0, [0, 0, 0]), (0.3, [-15, -10, 0], cubic), (3.0, [-5, -8, 0], sine), (5.0, [30, 0, -10], "easeinquad"),
-                                       (6.5, [62, 10, -18], sine), (8.0, [65, 10, -18], sine))},
-        "head_right": {"rotation": keys((0, [0, 0, 0]), (0.3, [-15, 10, 0], cubic), (3.6, [-5, 8, 0], sine), (5.6, [28, 0, 10], "easeinquad"),
-                                        (6.9, [60, -10, 18], sine), (8.0, [65, -10, 18], sine))},
-    }, loop="hold_on_last_frame")
-
-    write_model("metacelestial_wither", geo, img, glow, {
-        "idle": idle, "cast_volley": cast_volley, "cast_slash": cast_slash, "cast_beam": cast_beam, "cast_comet": cast_comet,
-        "roar": roar, "split": split, "transform": transform, "stagger": stagger, "last_light": last_light,
-        "nova_charge": nova_charge, "nova_release": nova_release, "death": death,
-    })
 
 
 # ------------------------------------------------------------------------------------------- the Sundered Halo
@@ -893,7 +571,7 @@ def seraph_skulls():
 
 def meta_moth():
     """For the vanilla Vex model (32x32): a pale body, dusty wings that thin out toward their tips."""
-    rng = rng_for("meta_moth")
+    rng = rng_for("sapro_moth")  # (the name it was first drawn under: a new one would deal it new spots)
     pale = SHADOW + (BONE - SHADOW) * 0.92
     img = canvas(32, 32, pale)
     img[..., :3] *= (1.0 - 0.07 * rng.random((32, 32)))[..., None]
@@ -977,7 +655,7 @@ def fallen_cherub():
 
 def egg_block():
     """16x16, tiles: the dragon egg model takes odd bits of it for each of its steps."""
-    rng = rng_for("metacelestial_egg")
+    rng = rng_for("saprocelestial_egg")  # (as the moth: its first name, so it stays the same egg)
     soft = fbm(rng, 16, 16, 3, 3, 2)
     k = 1.0 - 0.10 * soft - 0.03 * rng.random((16, 16))
     col = SHADOW + (BONE - SHADOW) * k[..., None]
@@ -1073,6 +751,46 @@ def bone_particle_item():
     save(img, TEX / "item" / "nucleophilic_bone_particle.png")
 
 
+COLLAPSE_ICON = [
+    "..................",
+    "......ggwwgg......",
+    "....gw......wg....",
+    "...g..........g...",
+    "..g.....m......g..",
+    "..w.....m......w..",
+    ".g......b.......g.",
+    ".w.....mwm......w.",
+    ".w..mmbwwwbmm...w.",
+    ".g.....mwm......g.",
+    "..w.....b.....r...",
+    "..g.....m....r.r..",
+    "...g....m.........",
+    "....gw.......r....",
+    "......ggww....r...",
+    "............r.....",
+    ".............r....",
+    "..................",
+]
+
+
+def collapse_icon():
+    """The Metastellar Collapse effect's icon (18x18, as the game's are): a halo with a piece broken out of it and
+    falling away, and a star caving in at its middle."""
+    assert len(COLLAPSE_ICON) == 18 and all(len(row) == 18 for row in COLLAPSE_ICON)
+    colors = {"w": WHITE, "g": GOLD, "b": BLUSH, "m": MAGENTA, "r": ROT + (MAGENTA - ROT) * 0.35}
+    img = canvas(18, 18)
+    solid = np.zeros((18, 18), dtype=bool)
+    for y, row in enumerate(COLLAPSE_ICON):
+        for x, ch in enumerate(row):
+            if ch != ".":
+                fill(img, x, y, 1, 1, colors[ch])
+                solid[y, x] = True
+    edge = grow(solid) & ~solid
+    img[edge, :3] = ABYSS
+    img[edge, 3] = 200
+    save(img, TEX / "mob_effect" / "metastellar_collapse.png")
+
+
 def heart_item():
     """A black core, a thin white-gold ring, a magenta glow."""
     size, ss = 16, 4
@@ -1158,48 +876,6 @@ def light_image(bright):
     return img
 
 
-def abyss_stars():
-    """256x256, tiles both ways: the star layer of the floor under the sea. The mod tints it."""
-    rng = rng_for("abyss_stars")
-    size = 256
-    light = Light(size, size, True)
-    for _ in range(260):  # dust
-        light.dot(rng.uniform(0, size), rng.uniform(0, size), rng.uniform(0.45, 0.7), rng.uniform(0.5, 0.85), rng.uniform(0.5, 0.9))
-    for _ in range(90):
-        light.dot(rng.uniform(0, size), rng.uniform(0, size), rng.uniform(0.7, 1.1), rng.uniform(0.8, 1.0))
-    for i in range(22):  # the big ones; most get four rays
-        cx, cy = rng.uniform(0, size), rng.uniform(0, size)
-        light.dot(cx, cy, rng.uniform(1.2, 1.7), 1.0)
-        if i < 16:
-            reach = int(rng.integers(5, 10))
-            for k in range(1, reach + 1):
-                a = (1.0 - k / (reach + 1.0)) ** 1.5
-                for ox, oy in ((k, 0), (-k, 0), (0, k), (0, -k)):
-                    light.dot(cx + ox, cy + oy, 0.55, 1.0, a)
-    for _ in range(9):  # faint runes: a few strokes between points of a small 3x3 grid, sometimes a ring
-        gx, gy = rng.uniform(0, size), rng.uniform(0, size)
-        step = rng.uniform(5, 8)
-        nodes = [(gx + (i % 3) * step, gy + (i // 3) * step) for i in rng.permutation(9)[:int(rng.integers(3, 6))]]
-        for a, b in zip(nodes, nodes[1:]):
-            light.line(a[0], a[1], b[0], b[1], 0.75, 0.6)
-        if rng.random() < 0.6:
-            cx, cy = nodes[0]
-            radius = rng.uniform(1.8, 2.8)
-            for k in range(24):
-                light.dot(cx + math.cos(k / 24 * math.tau) * radius, cy + math.sin(k / 24 * math.tau) * radius, 0.5, 0.75, 0.6)
-    save(light.image(), TEX / "environment" / "abyss_stars.png")
-
-
-def abyss_nebula():
-    """128x128, tiles both ways: soft clouds of light, the glow between the floor's stars."""
-    rng = rng_for("abyss_nebula")
-    size = 128
-    cloud = fbm(rng, size, size, 4, 4, 4)
-    veil = fbm(rng, size, size, 3, 3, 3)
-    bright = np.clip((cloud - 0.42) / 0.4, 0, 1) ** 1.6 * (0.45 + 0.55 * veil)
-    save(light_image(bright), TEX / "environment" / "abyss_nebula.png")
-
-
 def accretion():
     """256x64, tiles along u. u goes round the disk, v from its inner edge (top) to its outer edge. The mod tints it."""
     rng = rng_for("accretion")
@@ -1254,14 +930,12 @@ def main():
     nucleo_block()
     bone_particle_item()
     heart_item()
+    collapse_icon()
     seraph_skulls()
     meta_moth()
     fallen_cherub()
-    wither()
     halo()
     egg_ritual()
-    abyss_stars()
-    abyss_nebula()
     accretion()
     lens_stars()
     glow()

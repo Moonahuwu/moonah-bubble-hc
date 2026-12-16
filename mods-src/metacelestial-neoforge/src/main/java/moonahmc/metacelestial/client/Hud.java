@@ -127,7 +127,7 @@ public final class Hud {
 		}
 		String gate = switch (s.gate()) {
 			case Net.GATE_ORRERY -> "orrery";
-			case Net.GATE_FACETS -> "facets";
+			case Net.GATE_EYE -> "eye";
 			case Net.GATE_HALO -> "halo";
 			case Net.GATE_VEIL -> "veil";
 			case Net.GATE_LAST_LIGHT -> "last_light";
@@ -141,7 +141,32 @@ public final class Hud {
 			gui.fill(gx - 1, line - 1, gx + gw + 1, line + 5, argb(rgb, 0.8));
 			gui.fill(gx, line, gx + gw, line + 4, 0xFF0A0508);
 			gui.fill(gx, line, gx + Math.round(gw * Mth.clamp(ClientFight.gateShown, 0, 1)), line + 4, 0xFF000000 | rgb);
-			line += 9;
+			line += 6;
+			if (s.patience() >= 0) {
+				// the mechanic's clock: a thin line that runs down, red and blinking near the end
+				float left = Mth.clamp(s.patience(), 0, 1);
+				int clock = left < 0.25f ? Palette.mix(Palette.WOUND, Palette.BONE, (float) (0.5 + 0.5 * Math.sin(time * 0.9))) : Palette.BONE;
+				gui.fill(gx, line, gx + gw, line + 2, 0xAA0A0508);
+				gui.fill(gx, line, gx + Math.round(gw * left), line + 2, argb(clock, 0.9));
+				line += 3;
+			}
+			line += 3;
+			Minecraft mc = Minecraft.getInstance();
+			if (s.gate() == Net.GATE_EYE && s.watched() != 0 && mc.level != null && mc.player != null) {
+				// whose turn it is
+				if (s.watched() == mc.player.getId()) {
+					int flash = Palette.mix(Palette.GOLD, Palette.BONE, (float) (0.5 + 0.5 * Math.sin(time * 0.7)));
+					gui.drawCenteredString(font, Component.translatable("metacelestial.hud.eye_you"), w / 2, line, 0xFF000000 | flash);
+				} else {
+					Entity watched = mc.level.getEntity(s.watched());
+					Component who = watched == null ? Component.literal("...") : watched.getDisplayName();
+					gui.drawCenteredString(font, Component.translatable("metacelestial.hud.eye_other", who), w / 2, line, argb(Palette.BONE, 0.8));
+				}
+				line += 11;
+			} else if (s.gate() == Net.GATE_ORRERY) {
+				gui.drawCenteredString(font, Component.translatable("metacelestial.hud.orrery"), w / 2, line, argb(Palette.BONE, 0.8));
+				line += 11;
+			}
 		}
 		if (s.phase() == 6) {
 			// the wheel: what's on (or about to be), and for how long

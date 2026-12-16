@@ -36,6 +36,8 @@ final class Attacks {
 	static final ResourceKey<DamageType> SERAPH = ResourceKey.create(Registries.DAMAGE_TYPE, Metacelestial.id("seraph"));
 	static final ResourceKey<DamageType> NOVA = ResourceKey.create(Registries.DAMAGE_TYPE, Metacelestial.id("nova"));
 	static final ResourceKey<DamageType> ROT = ResourceKey.create(Registries.DAMAGE_TYPE, Metacelestial.id("rot"));
+	/** A Dying Star's sword. Unlike the three above, armour takes its share of it. */
+	static final ResourceKey<DamageType> STAR = ResourceKey.create(Registries.DAMAGE_TYPE, Metacelestial.id("dying_star"));
 	static final double OSSIFIED = 0.12, VOID = 0.20;
 
 	private Attacks() {
@@ -299,6 +301,49 @@ final class Attacks {
 				if (was != null && was && !in) {
 					hurt(p, 0.35, SERAPH, null);
 					Net.to(p, new Net.Burst(Net.FLASH, p.getX(), p.getY() + 1, p.getZ(), 3f, Palette.WOUND));
+				}
+			}
+		});
+	}
+
+	/**
+	 * A Metastellar Collapse: what the boss does when a mechanic is left undone too long. A warning, then a wall of
+	 * white light rolls out over the sea from under it. It reaches as high as the sky, so the only way past it is under
+	 * it: anyone it passes who isn't a block under the water gets the Metastellar Collapse debuff for `seconds`.
+	 */
+	static void stellarCollapse(Fight f, int seconds) {
+		Vec3 c = sea(f.boss.position());
+		double from = 4, to = 110;
+		int warn = 50, sweep = 80;
+		Net.banner(f.level, "metacelestial.banner.stellar_collapse", Palette.BONE, 90);
+		Net.telegraph(f.level, Net.RING, c, from, 2.5, 0, warn, Palette.BONE);
+		Net.burst(f.level, Net.IMPLODE, f.boss.center(), 12, Palette.BONE);
+		f.boss.anim("phase", "roar");
+		f.sound(SoundEvents.BEACON_DEACTIVATE, 0.5f);
+		f.sound(SoundEvents.WITHER_AMBIENT, 0.5f);
+		f.later(warn, () -> {
+			Net.toLevel(f.level, new Net.Telegraph(Net.WALL, c.x, c.y, c.z, (float) from, (float) to, 0, sweep, Palette.BONE));
+			Net.burst(f.level, Net.SKY_FLASH, c, 1, Palette.BONE);
+			f.sound(SoundEvents.WARDEN_SONIC_BOOM, 0.6f);
+		});
+		Set<UUID> hit = new HashSet<>();
+		f.during(warn, sweep, i -> {
+			double r = from + (to - from) * i / sweep, step = (to - from) / sweep;
+			for (ServerPlayer p : f.live()) {
+				double d = flat(p.position(), c);
+				if (d <= r && d > r - step - 1.2 && !dived(p, 1.0) && hit.add(p.getUUID())) {
+					hurt(p, 0.08, SERAPH, null);
+					Collapse.give(p, seconds);
+					Net.to(p, new Net.Burst(Net.FLASH, p.getX(), p.getY() + 1, p.getZ(), 3f, Palette.BONE));
+				}
+			}
+		});
+		// whoever was standing right under it when it began
+		f.later(warn, () -> {
+			for (ServerPlayer p : f.live()) {
+				if (flat(p.position(), c) <= from && !dived(p, 1.0) && hit.add(p.getUUID())) {
+					hurt(p, 0.08, SERAPH, null);
+					Collapse.give(p, seconds);
 				}
 			}
 		});

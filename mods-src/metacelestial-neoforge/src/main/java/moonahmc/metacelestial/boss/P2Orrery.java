@@ -1,46 +1,59 @@
 package moonahmc.metacelestial.boss;
 
 import moonahmc.metacelestial.Content;
+import moonahmc.metacelestial.Metacelestial;
 import moonahmc.metacelestial.Net;
 import moonahmc.metacelestial.Palette;
-import moonahmc.metacelestial.Metacelestial;
 import moonahmc.metacelestial.world.Arena;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * Phase 2, "The Orrery" (a puzzle; the boss is shielded at 85% until it's solved).
  * <p>
- * The three halo rings grow to 12, 18 and 24 blocks and lock round the boss as one upright clock face: its plane runs
- * east-west, so you read it from the north, where you came in, with the sky's black hole behind it. Each ring has one
- * notch and four rune nodes, and sits at one of 8 positions (45 degrees apart).
+ * Four rings open round the boss as one upright clock face: its plane runs east-west, so you read it from the north,
+ * where you came in, with the sky's black hole behind it. Every ring carries a node (a second one on some rings when
+ * there are more players) and has as many empty sockets.
  * <p>
- * Three bright stars appear round the black hole: a small copy of the answer. The star nearest the hole is for the
- * inner ring, the next for the middle ring, the far one for the outer ring; each star is where that ring's notch has
- * to point.
+ * <b>You move a node by looking at it.</b> Point at a node and it's yours: it slides round its ring after your
+ * crosshair. Nothing is clicked and nothing is shot. The last player to point at a node has it, so anyone can take one
+ * from anyone: to get it back you have to look away and come back.
  * <p>
- * Hitting a rune node turns its ring one step. Which way depends on which side of the node you hit: the ring turns
- * toward the side you hit. A ring whose notch reaches its star locks (mint, a chime). All three: the shield shatters
- * and the boss is staggered for 10 seconds, taking half again as much damage.
+ * A node at a socket sits in it (mint), but nothing locks: drag it out again whenever you like, or by accident. The
+ * puzzle is done at the moment every node sits in a socket at once. Then the shield shatters and the boss is staggered
+ * for 10 seconds, taking half again as much damage.
  * <p>
- * Meanwhile skulls keep coming (slower), moths harass, and every 20 seconds one ring that isn't locked is scrambled.
+ * Meanwhile skulls keep coming (slower) and moths harass. Take too long (mechanicPatienceSeconds) and the boss answers
+ * with a Metastellar Collapse (see Attacks.stellarCollapse), again and again until it's solved.
  */
 final class P2Orrery extends Phase {
-	static final double[] RADII = {12, 18, 24};
+	static final double[] RADII = {9, 14, 19, 24};
 	/** How far over the sea the middle of the clock is. */
 	static final double HEIGHT = 27;
-	static final int STEPS = 8;
-	static final double STEP = Math.PI * 2 / STEPS;
+	/** Pointing this near a node (blocks, on the clock's face) takes it; it's lost again this far away. */
+	static final double GRAB = 3.2, KEEP = 5.5;
+	/** A node this near a socket (blocks along the ring) sits in it. */
+	static final double SEAT = 1.4;
+	/** While you point this near a socket, the node you hold stays in it: the click you feel when it's home. */
+	static final double DETENT = 2.4;
+	/** All nodes have to sit for this many ticks: a beat, so a node flying through a socket doesn't count. */
+	private static final int HOLD = 8;
 
-	private final int[] rot = new int[3], goal = new int[3];
-	private final boolean[] locked = new boolean[3];
-	private final MetaTarget[] nodes = new MetaTarget[12];
+	private int count;
+	private int[] ring, slotRing, seat;
+	private double[] angle, slotAngle;
+	private ServerPlayer[] holder;
+	/** The node each player is pointing at right now (or was, until they look away). */
+	private final Map<UUID, Integer> over = new HashMap<>();
 	private boolean solved;
-	private int scrambleIn;
+	private int allSeated, patience;
 	private Vec3 center;
 
 	P2Orrery(Fight f) {
@@ -52,9 +65,15 @@ final class P2Orrery extends Phase {
 		return new Vec3(-Math.sin(a) * RADII[ring], Math.cos(a) * RADII[ring], 0);
 	}
 
-	/** Which way "clockwise" points there. */
-	static Vec3 clockwise(double a) {
-		return new Vec3(-Math.cos(a), -Math.sin(a), 0);
+	/** The shortest way round from angle `a` to angle `b`, -pi..pi. */
+	static double turn(double a, double b) {
+		double d = (b - a) % (Math.PI * 2);
+		if (d > Math.PI) {
+			d -= Math.PI * 2;
+		} else if (d < -Math.PI) {
+			d += Math.PI * 2;
+		}
+		return d;
 	}
 
 	@Override
@@ -70,19 +89,51 @@ final class P2Orrery extends Phase {
 	@Override
 	void start() {
 		center = new Vec3(f.anchor.x, Arena.SURFACE + HEIGHT, f.anchor.z);
-		for (int i = 0; i < 3; i++) {
-			goal[i] = f.random.nextInt(STEPS);
-			rot[i] = (goal[i] + 2 + f.random.nextInt(STEPS - 3)) % STEPS; // at least two steps away
+		// one node a ring, and for every extra player one more (outer rings first: they have the room), up to two a ring
+		count = 4 + Math.min(4, Math.max(0, f.n - 1));
+		ring = new int[count];
+		slotRing = new int[count];
+		seat = new int[count];
+		angle = new double[count];
+		slotAngle = new double[count];
+		holder = new ServerPlayer[count];
+		for (int i = 0; i < count; i++) {
+			ring[i] = slotRing[i] = i < 4 ? i : 7 - i;
+			seat[i] = -1;
 		}
-		for (int i = 0; i < 12; i++) {
-			nodes[i] = MetaTarget.spawn(f, MetaTarget.NODE, i, center);
+		for (int i = 0; i < count; i++) {
+			// sockets on one ring are well apart
+			for (int tries = 0; tries < 40; tries++) {
+				slotAngle[i] = f.random.nextDouble() * Math.PI * 2;
+				if (clear(slotAngle[i], ring[i], slotAngle, slotRing, i, 1.4)) {
+					break;
+				}
+			}
 		}
-		place();
-		scrambleIn = Metacelestial.config.phase2ScrambleSeconds * 20;
+		for (int i = 0; i < count; i++) {
+			// a node starts away from every socket of its ring, and from the ring's other node
+			for (int tries = 0; tries < 60; tries++) {
+				angle[i] = f.random.nextDouble() * Math.PI * 2;
+				if (clear(angle[i], ring[i], slotAngle, slotRing, count, 0.9) && clear(angle[i], ring[i], angle, ring, i, 0.9)) {
+					break;
+				}
+			}
+		}
+		patience = Metacelestial.config.mechanicPatienceSeconds * 20;
 		f.placeGeysers(false);
 		moths(2 + f.n);
 		attackIn = 80;
-		Net.banner(f.level, "metacelestial.banner.orrery", Palette.GOLD, 160);
+		Net.banner(f.level, "metacelestial.banner.orrery", Palette.GOLD, 200);
+	}
+
+	/** Is angle `a` on ring `r` at least `gap` radians from the first `n` of these? */
+	private static boolean clear(double a, int r, double[] angles, int[] rings, int n, double gap) {
+		for (int i = 0; i < n; i++) {
+			if (rings[i] == r && Math.abs(turn(a, angles[i])) < gap) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	private void moths(int count) {
@@ -94,23 +145,9 @@ final class P2Orrery extends Phase {
 		}
 	}
 
+	/** The middle of the clock: the boss's own middle. */
 	private Vec3 middle() {
 		return f.boss.center();
-	}
-
-	private void place() {
-		Vec3 c = middle();
-		for (int i = 0; i < 12; i++) {
-			MetaTarget t = nodes[i];
-			if (t == null || t.isRemoved()) {
-				continue;
-			}
-			int ring = i / 4;
-			double a = (rot[ring] + 0.5) * STEP + (i % 4) * Math.PI / 2;
-			t.center(c.add(at(ring, a)));
-			t.dir(clockwise(a));
-			t.state(locked[ring] ? 1 : 0);
-		}
 	}
 
 	@Override
@@ -132,10 +169,86 @@ final class P2Orrery extends Phase {
 			}
 			return;
 		}
-		place();
-		if (--scrambleIn <= 0) {
-			scrambleIn = Metacelestial.config.phase2ScrambleSeconds * 20;
-			scramble();
+		List<ServerPlayer> live = f.live();
+		Vec3 c = middle();
+		int[] who = new int[live.size()];
+		float[] px = new float[live.size()], py = new float[live.size()];
+		int cursors = 0;
+		over.keySet().removeIf(id -> live.stream().noneMatch(p -> p.getUUID().equals(id)));
+		for (int i = 0; i < count; i++) {
+			if (holder[i] != null && !live.contains(holder[i])) {
+				holder[i] = null;
+			}
+		}
+		for (ServerPlayer p : live) {
+			double[] aim = aim(p, c);
+			Integer on = over.get(p.getUUID());
+			if (aim == null) {
+				// looking away from the clock: whatever they held is let go
+				if (on != null) {
+					release(on, p);
+					over.remove(p.getUUID());
+				}
+				continue;
+			}
+			who[cursors] = p.getId();
+			px[cursors] = (float) aim[0];
+			py[cursors++] = (float) aim[1];
+			// the node they're pointing nearest to, if any is near enough to take
+			int best = -1;
+			double bestD = GRAB;
+			for (int i = 0; i < count; i++) {
+				double d = distance(i, aim);
+				if (d < bestD) {
+					bestD = d;
+					best = i;
+				}
+			}
+			if (on != null) {
+				// Let go when the crosshair is well away from it, or is now nearer a node on another ring: rings are
+				// closer together than a node's hold reaches, and without this you couldn't get from one to the next.
+				// (Not for a node on the same ring: you drag yours straight past it.)
+				double held = distance(on, aim);
+				if (held > KEEP || (best >= 0 && best != on && ring[best] != ring[on] && bestD < held)) {
+					release(on, p);
+					over.remove(p.getUUID());
+					on = null;
+				}
+			}
+			if (on == null) {
+				if (best >= 0) {
+					// pointing at a node takes it, from whoever had it
+					over.put(p.getUUID(), best);
+					if (holder[best] != null && holder[best] != p) {
+						f.level.playSound(null, p.blockPosition(), SoundEvents.CHAIN_HIT, net.minecraft.sounds.SoundSource.HOSTILE, 0.8f, 1.5f);
+					}
+					holder[best] = p;
+					Net.to(p, new Net.Burst(Net.RIPPLE, c.x + at(ring[best], angle[best]).x, c.y + at(ring[best], angle[best]).y, c.z, 2.5f, Palette.GOLD));
+					p.playNotifySound(SoundEvents.CHAIN_PLACE, net.minecraft.sounds.SoundSource.HOSTILE, 0.7f, 1.3f);
+				}
+			} else if (holder[on] == p) {
+				drag(on, aim);
+			}
+		}
+		seats();
+		boolean all = true;
+		for (int i = 0; i < count; i++) {
+			if (seat[i] < 0) {
+				all = false;
+			} else if (holder[i] == null) {
+				// let go at a socket: it settles into it
+				angle[i] += turn(angle[i], slotAngle[seat[i]]) * 0.35;
+			}
+		}
+		allSeated = all ? allSeated + 1 : 0;
+		send(c, who, px, py, cursors);
+		if (allSeated >= HOLD) {
+			solved();
+			return;
+		}
+		if (--patience <= 0) {
+			patience = Metacelestial.config.mechanicPatienceSeconds * 20;
+			Attacks.stellarCollapse(f, Metacelestial.config.collapsePunishSeconds);
 		}
 		if (f.phaseTicks % 500 == 499) {
 			int have = f.level.getEntities(Content.MOTH.get(), e -> e.isAlive()).size();
@@ -143,77 +256,117 @@ final class P2Orrery extends Phase {
 				moths(2 + f.n - have);
 			}
 		}
-		if (attackDue(120, 150)) {
+		if (attackDue(130, 160)) {
 			Attacks.volley(f, 8, 0.5, 0.42);
 		}
 	}
 
-	private void scramble() {
-		int open = 0;
-		for (boolean l : locked) {
-			if (!l) {
-				open++;
+	/**
+	 * Where this player is pointing on the clock's face: east and up from the middle, in blocks. Null when they look
+	 * away from it (or along it).
+	 */
+	private static double[] aim(ServerPlayer p, Vec3 c) {
+		Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
+		if (Math.abs(look.z) < 1e-3) {
+			return null;
+		}
+		double t = (c.z - eye.z) / look.z;
+		if (t <= 0 || t > 400) {
+			return null;
+		}
+		double x = eye.x + look.x * t - c.x, y = eye.y + look.y * t - c.y;
+		return x * x + y * y > 60 * 60 ? null : new double[] {x, y};
+	}
+
+	private double distance(int node, double[] aim) {
+		Vec3 at = at(ring[node], angle[node]);
+		return Math.hypot(aim[0] - at.x, aim[1] - at.y);
+	}
+
+	private void release(int node, ServerPlayer p) {
+		if (holder[node] == p) {
+			holder[node] = null;
+		}
+	}
+
+	/** The node goes round its ring after the crosshair, no faster than phase2NodeSpeed. */
+	private void drag(int node, double[] aim) {
+		double r = RADII[ring[node]];
+		double want = Math.atan2(-aim[0], aim[1]);
+		// the click: while you point near a free socket the node stays in it
+		for (int s = 0; s < count; s++) {
+			if (slotRing[s] == ring[node] && Math.abs(turn(want, slotAngle[s])) * r < DETENT && free(s, node)) {
+				want = slotAngle[s];
+				break;
 			}
 		}
-		if (open == 0) {
-			return;
+		double step = Metacelestial.config.phase2NodeSpeed / 20.0 / r;
+		double d = turn(angle[node], want);
+		angle[node] += Math.max(-step, Math.min(step, d));
+	}
+
+	private boolean free(int slot, int forNode) {
+		for (int i = 0; i < count; i++) {
+			if (i != forNode && seat[i] == slot) {
+				return false;
+			}
 		}
-		int pick = f.random.nextInt(open);
-		for (int i = 0; i < 3; i++) {
-			if (!locked[i] && pick-- == 0) {
-				rot[i] = (goal[i] + 1 + f.random.nextInt(STEPS - 1)) % STEPS;
-				f.sound(SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), 0.6f);
-				Net.banner(f.level, "metacelestial.banner.scramble", Palette.BLUSH, 50);
+		return true;
+	}
+
+	/** Which node sits in which socket. A node keeps the socket it had; the rest take what's free. */
+	private void seats() {
+		int[] was = seat.clone();
+		for (int i = 0; i < count; i++) {
+			seat[i] = was[i] >= 0 && near(i, was[i]) ? was[i] : -1;
+		}
+		for (int i = 0; i < count; i++) {
+			if (seat[i] >= 0) {
+				continue;
+			}
+			for (int s = 0; s < count; s++) {
+				if (slotRing[s] == ring[i] && near(i, s) && free(s, i)) {
+					seat[i] = s;
+					Vec3 at = middle().add(at(ring[i], slotAngle[s]));
+					Net.burst(f.level, Net.RIPPLE, at, 3, Palette.MINT);
+					f.level.playSound(null, f.boss.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, net.minecraft.sounds.SoundSource.HOSTILE, 5f,
+							0.8f + ring[i] * 0.2f);
+					break;
+				}
 			}
 		}
 	}
 
-	@Override
-	void targetHit(MetaTarget target, ServerPlayer by, DamageSource source, float amount) {
-		if (solved || target.kind() != MetaTarget.NODE) {
-			return;
+	private boolean near(int node, int slot) {
+		return Math.abs(turn(angle[node], slotAngle[slot])) * RADII[ring[node]] <= SEAT;
+	}
+
+	private void send(Vec3 c, int[] who, float[] px, float[] py, int cursors) {
+		byte[] r = new byte[count], sr = new byte[count];
+		float[] a = new float[count], sa = new float[count];
+		int[] h = new int[count];
+		boolean[] sat = new boolean[count];
+		for (int i = 0; i < count; i++) {
+			r[i] = (byte) ring[i];
+			a[i] = (float) angle[i];
+			h[i] = holder[i] == null ? 0 : holder[i].getId();
+			sat[i] = seat[i] >= 0;
+			sr[i] = (byte) slotRing[i];
+			sa[i] = (float) slotAngle[i];
 		}
-		int ring = target.index() / 4;
-		if (locked[ring]) {
-			return;
-		}
-		// the ring turns toward the side of the node that was hit
-		Vec3 c = target.center();
-		Vec3 eye = by.getEyePosition(), look = by.getLookAngle();
-		Vec3 onRay = eye.add(look.scale(Math.max(0, c.subtract(eye).dot(look))));
-		Vec3 hit = onRay;
-		Entity direct = source.getDirectEntity();
-		if (onRay.distanceTo(c) > 1.9 && direct != null && direct != by) {
-			hit = direct.position(); // an arrow that wasn't flying where they look
-		}
-		Vec3 cw = new Vec3(target.dir());
-		int turn = hit.subtract(c).dot(cw) >= 0 ? 1 : -1;
-		rot[ring] = Math.floorMod(rot[ring] + turn, STEPS);
-		f.level.playSound(null, target.blockPosition(), SoundEvents.CHAIN_PLACE, SoundSource.HOSTILE, 4f, turn > 0 ? 1.2f : 0.8f);
-		if (rot[ring] == goal[ring]) {
-			locked[ring] = true;
-			f.sound(SoundEvents.AMETHYST_BLOCK_CHIME, 1.0f + ring * 0.25f);
-			f.sound(SoundEvents.BEACON_POWER_SELECT, 1.6f);
-			Net.burst(f.level, Net.RIPPLE, middle(), RADII[ring], Palette.MINT);
-		}
-		place();
-		if (locked[0] && locked[1] && locked[2]) {
-			solved();
-		}
-		f.sync();
+		Net.toLevel(f.level, new Net.Orrery(c.x, c.y, c.z, r, a, h, sat, sr, sa, java.util.Arrays.copyOf(who, cursors), java.util.Arrays.copyOf(px, cursors),
+				java.util.Arrays.copyOf(py, cursors)));
 	}
 
 	private void solved() {
 		solved = true;
-		for (MetaTarget t : nodes) {
-			if (t != null) {
-				t.discard();
-			}
-		}
+		Net.toLevel(f.level, Net.Orrery.NONE);
 		Net.burst(f.level, Net.SHATTER, middle(), 24, Palette.ROYAL_ROT);
 		f.sound(SoundEvents.GLASS_BREAK, 0.5f);
+		f.sound(SoundEvents.BEACON_POWER_SELECT, 1.6f);
 		Net.banner(f.level, "metacelestial.banner.staggered", Palette.MINT, 100);
 		f.stagger(200, 1.5);
+		f.sync();
 	}
 
 	@Override
@@ -224,21 +377,13 @@ final class P2Orrery extends Phase {
 	@Override
 	void solve() {
 		if (!solved) {
-			for (int i = 0; i < 3; i++) {
-				rot[i] = goal[i];
-				locked[i] = true;
-			}
 			solved();
 		}
 	}
 
 	@Override
 	void end() {
-		for (MetaTarget t : nodes) {
-			if (t != null) {
-				t.discard();
-			}
-		}
+		Net.toLevel(f.level, Net.Orrery.NONE);
 		f.level.getEntities(Content.MOTH.get(), e -> true).forEach(Entity::discard);
 	}
 
@@ -249,30 +394,21 @@ final class P2Orrery extends Phase {
 
 	@Override
 	float gateProgress() {
+		if (count == 0) {
+			return 0;
+		}
 		int done = 0;
-		for (boolean l : locked) {
-			if (l) {
+		for (int s : seat) {
+			if (s >= 0) {
 				done++;
 			}
 		}
-		return done / 3f;
+		return done / (float) count;
 	}
 
-	/** rot (3 bits each), goal (3 bits each), locked (1 bit each), and a bit that says the orrery is up. */
 	@Override
-	int orrery() {
-		if (solved) {
-			return 0;
-		}
-		int v = 1 << 21;
-		for (int i = 0; i < 3; i++) {
-			v |= rot[i] << (i * 3);
-			v |= goal[i] << (9 + i * 3);
-			if (locked[i]) {
-				v |= 1 << (18 + i);
-			}
-		}
-		return v;
+	float patience() {
+		return solved ? -1 : Math.max(0f, patience / (float) (Metacelestial.config.mechanicPatienceSeconds * 20));
 	}
 
 	@Override

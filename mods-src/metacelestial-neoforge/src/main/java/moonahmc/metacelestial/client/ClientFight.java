@@ -45,6 +45,14 @@ public final class ClientFight {
 	public static int skyFlashColor = 0xFFFFFF;
 	/** The sky's darkness and the Nova's glow, eased. */
 	public static float skyDim, novaGlow;
+	/** 1 while the fight turns a corner (the entrance, a new phase, the death), fading after: the clouds race backward. */
+	public static float rush;
+	/** How big the sky's black hole is: 1 as a rule, smaller as the last phase eats it, almost nothing once the boss is dead. */
+	private static float holeSize = 1, holeSizeO = 1;
+	private static boolean holeGone;
+	/** The Orrery as the server last sent it, and the time before (the nodes glide between the two). Empty when it's not up. */
+	public static Net.Orrery orrery = Net.Orrery.NONE, orreryBefore = Net.Orrery.NONE;
+	private static int orreryAt;
 	private static double bx, by, bz, pbx, pby, pbz;
 	private static boolean bossKnown;
 	private static long seeds = 1;
@@ -71,6 +79,10 @@ public final class ClientFight {
 		return new Vec3(Mth.lerp(partial, pbx, bx), Mth.lerp(partial, pby, by), Mth.lerp(partial, pbz, bz));
 	}
 
+	public static float holeSize(float partial) {
+		return Mth.lerp(partial, holeSizeO, holeSize);
+	}
+
 	/** The middle of its body. */
 	public static Vec3 bossCenter(float partial) {
 		return boss(partial).add(0, 5.25 * 0.55, 0);
@@ -93,6 +105,10 @@ public final class ClientFight {
 		if (payload instanceof Net.FightState s) {
 			if (s.active() && state.active() && s.phase() != state.phase()) {
 				pulse = 1;
+				rush = 1;
+			}
+			if (s.active()) {
+				holeGone = s.has(Net.DYING);
 			}
 			if (s.active() && !bossKnown) {
 				bx = pbx = s.x();
@@ -121,6 +137,11 @@ public final class ClientFight {
 			} else if (bursts.size() < 300) {
 				bursts.add(new BurstFx(b, ticks, seeds++ * 0x9E3779B97F4A7C15L));
 			}
+		} else if (payload instanceof Net.Orrery o) {
+			boolean up = o.ring().length > 0;
+			orreryBefore = up && orrery.ring().length == o.ring().length ? orrery : o;
+			orrery = o;
+			orreryAt = ticks;
 		} else if (payload instanceof Net.Quality q) {
 			ClientConfig.Quality[] all = ClientConfig.Quality.values();
 			ClientConfig.set(all[Mth.clamp(q.tier(), 0, all.length - 1)]);
@@ -145,7 +166,10 @@ public final class ClientFight {
 		bannerKey = null;
 		bannerTicks = 0;
 		bossKnown = false;
-		pulse = skyFlash = skyDim = novaGlow = 0;
+		pulse = skyFlash = skyDim = novaGlow = rush = 0;
+		holeSize = holeSizeO = 1;
+		holeGone = false;
+		orrery = orreryBefore = Net.Orrery.NONE;
 	}
 
 	static void tick(Minecraft mc) {
@@ -180,6 +204,18 @@ public final class ClientFight {
 			hpShown += (state.hp() - hpShown) * 0.2f;
 			gateShown += (state.gateProgress() - gateShown) * 0.25f;
 		}
+		if (orrery.ring().length > 0 && (ticks - orreryAt > 20 || !Arena.is(mc.level))) {
+			orrery = orreryBefore = Net.Orrery.NONE; // it comes every tick while it's up
+		}
+		boolean turning = state.active() && (state.has(Net.ENTERING) || state.has(Net.DYING));
+		rush = turning ? 1 : Math.max(0, rush - 1 / 90f);
+		// the hole: eaten in the last phase, all but gone at the death, and it stays that way until you leave
+		if (!Arena.is(mc.level)) {
+			holeGone = false;
+		}
+		float size = holeGone ? 0.1f : state.active() ? 1 - 0.5f * state.skyDim() : 1;
+		holeSizeO = holeSize;
+		holeSize += (size - holeSize) * (holeGone ? 0.035f : 0.05f);
 		pulse = Math.max(0, pulse - 1 / 40f);
 		skyFlash = Math.max(0, skyFlash - 1 / 30f);
 		skyDim += ((state.active() ? state.skyDim() : 0) - skyDim) * 0.05f;
