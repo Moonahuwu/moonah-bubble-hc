@@ -7,10 +7,21 @@ one player can finish it.
 It needs GeckoLib (already in the pack) and nothing else. It does not need Bubble or the pack's server, so it can be
 tried alone in singleplayer. Built for NeoForge 21.1.267.
 
-**Status: 0.2.0, second playable build.** It runs from the summoning to the way out. This build reworks phases 2 and
-3, adds a debuff and a pack of adds, and changes most of what the fight looks like (see *New in 0.2.0*). It has been
-checked by scripted runs in a development client (see *What was tested*), not yet by people playing it, and it is not
-in `pack/` yet.
+**Status: 0.2.1, second playable build.** It runs from the summoning to the way out. 0.2.0 reworked phases 2 and 3,
+added a debuff and a pack of adds, and changed most of what the fight looks like (see *New in 0.2.0*); 0.2.1 changes
+the black hole. It has been checked by scripted runs in a development client (see *What was tested*), not yet by
+people playing it, and it is not in `pack/` yet.
+
+## New in 0.2.1
+
+The black hole in the sky, after a look at 0.2.0 in the game:
+
+- **Half as big again**: its dark middle is 72 degrees across.
+- **Lower**: 30 degrees up instead of 40, so the horizon cuts off its foot. The boss still comes down out of it, and
+  comets still come from it.
+- **Its arch lies on its rim.** The far side of the disk used to stand off the dark middle in an arch of its own;
+  now it follows the top of the dark middle. The band of the disk across the front is as it was.
+- **Sharper under a shader pack**, where it is a painted picture: the picture is half as big again too.
 
 ## New in 0.2.0
 
@@ -24,8 +35,7 @@ in `pack/` yet.
 - **Metastellar Collapse**, a new debuff that takes your maximum health instead of your health, and a wall of light
   that deals it when a phase's task is left undone too long.
 - **Dying Stars**: packs of fast white wither skeletons that can't follow you under the water.
-- **The black hole in the sky** is seven times as wide and so low that the horizon cuts off its foot. It is worked
-  out pixel by pixel, and shrinks as the fight ends.
+- **The black hole in the sky** is five times as wide, worked out pixel by pixel, and shrinks as the fight ends.
 - **The sea floor** is made of the game's own sparkle particles and enchanting-table letters, in many more colours.
 - **Clouds** race backward whenever the fight turns a corner.
 - **Fallen Cherubs fly.** They used to hang in the air when the only player was in creative mode.
@@ -305,7 +315,7 @@ And these were different before:
 
 By scripted runs of the development client (NeoForge 21.1.267): a script types the commands, aims the player's view,
 holds keys and takes screenshots; the logs were read and the screenshots looked at one by one. Nobody has played it
-yet. Everything below was run with 0.2.0, and the game's window was never in focus.
+yet. Everything below was run with 0.2.0 unless it says 0.2.1, and the game's window was never in focus.
 
 With only this mod and GeckoLib, in singleplayer:
 
@@ -373,8 +383,7 @@ the launcher's own libraries and arguments, offline, into a copy of the test wor
 - It was started from a script, not from the launcher's own window: the launcher was in use. 0.1.0 was started from
   the launcher itself, and the profile is made the same way.
 
-After all of that the black hole was made half as big again, lowered until the horizon cuts off its foot, and its
-arch pulled in onto its rim. With that build only these were run again:
+0.2.1 is that build with the black hole changed (see *New in 0.2.1*). With 0.2.1 only these were run again:
 
 - **The whole way in singleplayer**, with only this mod: the ritual, the boss coming down out of the hole (which is
   lower now), the fight, the death, the portal home. No error in the log.
