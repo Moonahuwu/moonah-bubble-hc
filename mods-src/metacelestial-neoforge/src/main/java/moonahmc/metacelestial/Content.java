@@ -122,7 +122,7 @@ public final class Content {
 	public static final DeferredHolder<EntityType<?>, EntityType<FallenCherub>> CHERUB = ENTITIES.register("fallen_cherub",
 			() -> EntityType.Builder.of(FallenCherub::new, MobCategory.MONSTER).sized(0.6f, 1.99f).eyeHeight(1.74f).fireImmune().clientTrackingRange(12)
 					.noSave().build(key("fallen_cherub")));
-	/** A white wither skeleton, very fast, that only gets in the way. */
+	/** A wither skeleton, very fast, that only gets in the way. */
 	public static final DeferredHolder<EntityType<?>, EntityType<DyingStar>> DYING_STAR = ENTITIES.register("dying_star",
 			() -> EntityType.Builder.of(DyingStar::new, MobCategory.MONSTER).sized(0.7f, 2.4f).eyeHeight(2.1f).fireImmune().clientTrackingRange(10)
 					.noSave().build(key("dying_star")));

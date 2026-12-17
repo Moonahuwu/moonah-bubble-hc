@@ -68,7 +68,7 @@ public final class MetaConfig {
 	/** How long the debuff from that wave lasts. */
 	public int collapsePunishSeconds = 15;
 
-	// ---- Dying Stars (the white skeletons)
+	// ---- Dying Stars (the wither skeletons)
 	public int dyingStarsEverySeconds = 40;
 	/** How many come at once: this, and one more for each player. */
 	public int dyingStarsBase = 2;

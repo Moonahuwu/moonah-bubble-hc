@@ -151,7 +151,7 @@ public final class WorldFx {
 			}
 		}
 
-		// the inside-out cubes are solid
+		// the inside-out cubes are solid, and so are the skulls' outlines
 		BufferBuilder solid = Draw.quads();
 		for (NucleoBlockEntity be : nucleos) {
 			inversion(solid, Vec3.atCenterOf(be.getBlockPos()), 1, time + be.getBlockPos().hashCode() % 40, false);
@@ -159,6 +159,8 @@ public final class WorldFx {
 		for (Entity e : mine) {
 			if (e instanceof AnomalyEntity) {
 				inversion(solid, e.getPosition(partial).add(0, 0.25, 0), 0.5, time + e.getId() * 7, true);
+			} else if (e instanceof MetaSkull sk) {
+				skullOutline(solid, sk);
 			}
 		}
 		Draw.flushSolid(solid);
@@ -444,26 +446,56 @@ public final class WorldFx {
 		Draw.beam(g, c, c.add(0, 40, 0), cam, 0.5, rgb, 0.5);
 	}
 
+	/** How far a skull's outline stands off it, as a part of how big the skull is drawn (the skull itself is half of that). */
+	private static final double SKULL_OUTLINE = 0.05;
+
+	/**
+	 * A skull's outline, as an inverted hull: a shell a little bigger than the skull and turned inside out, so only its
+	 * far walls are drawn and the skull covers all of them but their edges. It is the skull's own shape (the game's skull
+	 * is a cube), turned as the skull is. Gold round the ones you can break, magenta round the ones you can't.
+	 */
+	private static void skullOutline(VertexConsumer buf, MetaSkull sk) {
+		float scale = Renderers.Skull.scale(sk);
+		// the skull turns round the middle of its underside, which is this far under the entity's middle
+		Vec3 foot = sk.getPosition(partial).add(0, sk.getBbHeight() / 2 - 0.25 * scale, 0);
+		if (!near(foot, 220)) {
+			return;
+		}
+		double yaw = Renderers.Skull.yaw(sk, partial) * Mth.DEG_TO_RAD, pitch = Renderers.Skull.pitch(sk, partial) * Mth.DEG_TO_RAD;
+		double cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+		// the skull's own right, up and forward, as its model's turns (and the renderer's flip) leave them
+		Vec3 x = new Vec3(cy, 0, sy), y = new Vec3(sy * sp, cp, -cy * sp), z = new Vec3(-sy * cp, sp, cy * cp);
+		Vec3 middle = foot.add(y.scale(0.25 * scale));
+		double half = (0.25 + SKULL_OUTLINE) * scale;
+		// (not for a skull in your face: from inside the shell all of its walls show, and the screen would flash its colour)
+		if (middle.distanceToSqr(cam) < half * half * 4) {
+			return;
+		}
+		int rgb = sk.kind() == MetaSkull.OSSIFIED ? Palette.GOLD : Palette.WOUND;
+		Draw.cube(buf, middle, x, y, z, half, 0xFF000000 | rgb, true);
+	}
+
+	/** Where a skull's glow is hung: behind the skull as you see it, so that it is a halo round it and never lies over its faces. */
+	private static Vec3 behindSkull(Vec3 c, MetaSkull sk) {
+		Vec3 away = c.subtract(cam);
+		double far = away.length();
+		return far < 1e-3 ? c : c.add(away.scale((0.25 + SKULL_OUTLINE) * Renderers.Skull.scale(sk) * 1.75 / far));
+	}
+
 	private static void skull(MetaSkull sk) {
 		Vec3 c = sk.getPosition(partial).add(0, sk.getBbHeight() / 2, 0);
 		if (!near(c, 220)) {
 			return;
 		}
+		// (each has its outline already: see skullOutline)
+		Vec3 halo = behindSkull(c, sk);
 		switch (sk.kind()) {
-			case MetaSkull.OSSIFIED -> glow(c, 1.1, Palette.GOLD, 0.32 + 0.1 * Math.sin(time * 0.9 + sk.getId()));
-			case MetaSkull.VOID -> {
-				// a hole in the world: only its rim is lit
-				int in = Draw.argb(Palette.WOUND, 0.95), out = Draw.argb(Palette.WOUND, 0);
-				Draw.annulus(g, c, Draw.right, Draw.up, 0.62, 0.7, 16, in, in);
-				Draw.annulus(g, c, Draw.right, Draw.up, 0.7, 1.0, 16, Draw.argb(Palette.WOUND, 0.5), out);
-			}
+			case MetaSkull.OSSIFIED -> glow(halo, 1.1, Palette.GOLD, 0.32 + 0.1 * Math.sin(time * 0.9 + sk.getId()));
+			case MetaSkull.VOID -> glow(halo, 1.0, Palette.WOUND, 0.3);
 			default -> {
 				Vec3 v = sk.getDeltaMovement();
 				double speed = v.length();
-				int in = Draw.argb(Palette.WOUND, 0.95);
-				Draw.annulus(g, c, Draw.right, Draw.up, 1.55, 1.75, 24, in, in);
-				Draw.annulus(g, c, Draw.right, Draw.up, 1.75, 2.6, 24, Draw.argb(Palette.WOUND, 0.6), Draw.argb(Palette.WOUND, 0));
-				glow(c, 4.5, Palette.WOUND, 0.5);
+				glow(halo, 4.5, Palette.WOUND, 0.5);
 				if (speed > 0.01) {
 					Draw.beam(g, c, c.subtract(v.scale(12 / speed)), cam, 3.0, Palette.WOUND, 0.6);
 				}

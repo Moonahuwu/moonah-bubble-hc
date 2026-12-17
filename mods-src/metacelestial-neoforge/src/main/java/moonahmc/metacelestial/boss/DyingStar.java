@@ -24,8 +24,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * A Dying Star: a white wither skeleton, very fast, with a white stone sword (the sword is only drawn: see the client's
- * renderer, which whitens whatever stone sword texture is loaded). They come in packs, run straight at a
+ * A Dying Star: a wither skeleton as the game paints it, very fast, with its stone sword (the sword is only drawn: see
+ * the client's renderer, which uses whatever stone sword texture is loaded). They come in packs, run straight at a
  * player across the sea and hit for a little (a flat dyingStarDamage, no debuff of any kind). However many crowd one
  * player, that player takes one hit a second from the lot of them: a pack is a nuisance, not an execution. They're
  * there to be in the way and to cost ammunition, and for one thing more: <b>they can't follow you under the water</b>.

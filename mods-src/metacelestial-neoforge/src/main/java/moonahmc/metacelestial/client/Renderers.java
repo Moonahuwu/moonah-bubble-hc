@@ -55,10 +55,11 @@ import software.bernie.geckolib.renderer.GeoEntityRenderer;
 import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
 
 /**
- * The models. The boss and its Mirror illusions are the Wither's own model in a whitened copy of its skin (see Remix),
- * the Dying Stars the wither skeleton's the same way; skulls, moths and cherubs borrow vanilla's models with our
- * textures; the Sundered Halo and the ritual's egg are GeckoLib models; the egg and the Nucleoagglomerate, as blocks
- * and as items, are drawn by WorldFx's code. Every ring and field round any of them is WorldFx's.
+ * The models. The boss and its Mirror illusions are the Wither's own model in a whitened copy of its skin (see Remix);
+ * the skulls and the Dying Stars are the game's wither skull and wither skeleton as the game paints them; moths and
+ * cherubs borrow vanilla's models with our textures; the Sundered Halo and the ritual's egg are GeckoLib models; the
+ * egg and the Nucleoagglomerate, as blocks and as items, are drawn by WorldFx's code. Every ring and field round any
+ * of them is WorldFx's, and so is the skulls' outline.
  */
 final class Renderers {
 	/**
@@ -342,11 +343,37 @@ final class Renderers {
 		}
 	}
 
-	/** Every skull the fight throws: vanilla's skull, bigger, in bone-and-gold or in black. A comet is a huge black one. */
+	/**
+	 * Every skull the fight throws: the game's own wither skull, bigger, in the two skins the game has for it. The ones
+	 * you can break (Ossified) wear the pale one of the game's blue skulls, the ones you can't (Void) the black one, and a
+	 * comet is a huge black one. Their outline, which is what tells them apart from far off, is WorldFx's (skullOutline):
+	 * it needs to know how big a skull is drawn and which way it is turned, so that is worked out here for both.
+	 */
 	static final class Skull extends EntityRenderer<MetaSkull> {
-		private static final ResourceLocation OSSIFIED = Metacelestial.id("textures/entity/seraph_skull_ossified.png");
-		private static final ResourceLocation VOID = Metacelestial.id("textures/entity/seraph_skull_void.png");
+		private static final ResourceLocation BLACK = ResourceLocation.withDefaultNamespace("textures/entity/wither/wither.png");
+		private static final ResourceLocation PALE = ResourceLocation.withDefaultNamespace("textures/entity/wither/wither_invulnerable.png");
 		private final SkullModel model;
+
+		/** How many times the game's skull (half a block) it is drawn. */
+		static float scale(MetaSkull entity) {
+			return entity.kind() == MetaSkull.COMET ? 4.2f : 1.5f;
+		}
+
+		/** Its turn round the upright, in degrees as the skull model counts them. */
+		static float yaw(MetaSkull entity, float partialTick) {
+			// the entity looks along its flight; vanilla's skull model counts its angles the other way round
+			float y = Mth.rotLerp(partialTick, entity.yRotO, entity.getYRot()) + 180f;
+			if (entity.kind() == MetaSkull.OSSIFIED) {
+				// slightly wobbly, like something that might fall apart
+				y += Mth.sin((entity.tickCount + partialTick) * 0.7f + entity.getId()) * 6f;
+			}
+			return y;
+		}
+
+		/** Its nod, the same way. */
+		static float pitch(MetaSkull entity, float partialTick) {
+			return -Mth.lerp(partialTick, entity.xRotO, entity.getXRot());
+		}
 
 		Skull(EntityRendererProvider.Context context) {
 			super(context);
@@ -360,19 +387,12 @@ final class Renderers {
 
 		@Override
 		public void render(MetaSkull entity, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
-			float scale = entity.kind() == MetaSkull.COMET ? 4.2f : 1.5f;
+			float scale = scale(entity);
 			pose.pushPose();
 			// the model is half a block tall and stands on the ground: put its middle on the entity's middle
 			pose.translate(0, entity.getBbHeight() / 2 - 0.25f * scale, 0);
 			pose.scale(-scale, -scale, scale);
-			// the entity looks along its flight; vanilla's skull model counts its angles the other way round
-			float y = Mth.rotLerp(partialTick, entity.yRotO, entity.getYRot()) + 180f;
-			float x = -Mth.lerp(partialTick, entity.xRotO, entity.getXRot());
-			if (entity.kind() == MetaSkull.OSSIFIED) {
-				// slightly wobbly, like something that might fall apart
-				y += Mth.sin((entity.tickCount + partialTick) * 0.7f + entity.getId()) * 6f;
-			}
-			model.setupAnim(0, y, x);
+			model.setupAnim(0, yaw(entity, partialTick), pitch(entity, partialTick));
 			VertexConsumer buffer = buffers.getBuffer(model.renderType(getTextureLocation(entity)));
 			model.renderToBuffer(pose, buffer, light, OverlayTexture.NO_OVERLAY);
 			pose.popPose();
@@ -381,7 +401,7 @@ final class Renderers {
 
 		@Override
 		public ResourceLocation getTextureLocation(MetaSkull entity) {
-			return entity.kind() == MetaSkull.OSSIFIED ? OSSIFIED : VOID;
+			return entity.kind() == MetaSkull.OSSIFIED ? PALE : BLACK;
 		}
 	}
 
@@ -461,10 +481,13 @@ final class Renderers {
 	}
 
 	/**
-	 * A Dying Star: the wither skeleton, whitened, as tall as one, with the stone sword whitened too. The sword isn't an
+	 * A Dying Star: the wither skeleton as the game paints it, as tall as one, with its stone sword. The sword isn't an
 	 * item: it's the stone sword's picture drawn as a thin slab where a held item would be.
 	 */
 	static final class Star extends HumanoidMobRenderer<DyingStar, StarModel> {
+		private static final ResourceLocation SKIN = ResourceLocation.withDefaultNamespace("textures/entity/skeleton/wither_skeleton.png");
+		private static final ResourceLocation SWORD = ResourceLocation.withDefaultNamespace("textures/item/stone_sword.png");
+
 		Star(EntityRendererProvider.Context context) {
 			super(context, new StarModel(context.bakeLayer(ModelLayers.WITHER_SKELETON)), 0.5f);
 			addLayer(new RenderLayer<>(this) {
@@ -482,7 +505,7 @@ final class Renderers {
 					pose.mulPose(new Quaternionf().rotationXYZ(0f, -90f * Mth.DEG_TO_RAD, 55f * Mth.DEG_TO_RAD));
 					pose.scale(0.85f, 0.85f, 0.85f);
 					pose.translate(-0.5f, -0.5f, -0.5f);
-					VertexConsumer buffer = buffers.getBuffer(RenderType.entityCutoutNoCull(Remix.blade()));
+					VertexConsumer buffer = buffers.getBuffer(RenderType.entityCutoutNoCull(SWORD));
 					PoseStack.Pose at = pose.last();
 					int lit = lit();
 					// a sixteenth of a block thick, in slices
@@ -510,7 +533,7 @@ final class Renderers {
 
 		@Override
 		public ResourceLocation getTextureLocation(DyingStar entity) {
-			return Remix.star();
+			return SKIN;
 		}
 	}
 

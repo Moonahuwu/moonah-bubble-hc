@@ -7,11 +7,24 @@ one player can finish it.
 It needs GeckoLib (already in the pack) and nothing else. It does not need Bubble or the pack's server, so it can be
 tried alone in singleplayer. Built for NeoForge 21.1.267.
 
-**Status: 0.2.3, second playable build.** It runs from the summoning to the way out. 0.2.0 reworked phases 2 and 3,
+**Status: 0.2.4, second playable build.** It runs from the summoning to the way out. 0.2.0 reworked phases 2 and 3,
 added a debuff and a pack of adds, and changed most of what the fight looks like (see *New in 0.2.0*); 0.2.1 to
-0.2.3 change the black hole, 0.2.2 adds bent light, and 0.2.3 gives the debuff hearts of its own. It has been checked
-by scripted runs in a development client (see *What was tested*), not yet by people playing it, and it is not in
-`pack/` yet.
+0.2.3 change the black hole, 0.2.2 adds bent light, 0.2.3 gives the debuff hearts of its own, and 0.2.4 gives the
+skulls and the Dying Stars the game's own looks back. It has been checked by scripted runs in a development client
+(see *What was tested*), not yet by people playing it, and it is not in `pack/` yet.
+
+## New in 0.2.4
+
+- **The skulls are the game's own wither skulls again**, in the two skins the game has for them, each inside an
+  outline. The ones you can break (Ossified) are the pale blue skull in a gold outline; the ones you can't (Void) and
+  the comets are the black skull in a magenta outline. The mod's own two skull pictures are gone, so a resource pack
+  that repaints the Wither's skulls repaints these.
+- **The outline is an inverted hull**: a shell a little bigger than the skull, turned inside out, so that only its far
+  walls are drawn and the skull covers all of them but their edges. It turns and tilts with the skull, and it is flat
+  colour that the dark of the arena doesn't dim. It takes the place of the magenta ring that used to float round a
+  Void skull and a comet.
+- **Dying Stars are wither skeletons as the game paints them**, with the stone sword as it is. They were a white remix
+  of both. The boss keeps its white remix, and the Fallen Cherubs keep their own skin and their white wings.
 
 ## New in 0.2.3
 
@@ -217,8 +230,8 @@ of their health and 15 seconds of the debuff. **Be a block under water when it p
 
 ### Dying Stars
 
-Every 40 seconds a pack of white wither skeletons flashes in near a player: two, and one more for each player. They
-are very fast, carry a white stone sword, and hit for one heart (less through armour, and the same on Hard as on
+Every 40 seconds a pack of wither skeletons flashes in near a player: two, and one more for each player. They
+are very fast, carry a stone sword, and hit for one heart (less through armour, and the same on Hard as on
 Easy), with no Wither and no other debuff. However many crowd one player, that player takes one hit a second from the
 lot of them. They are there to be in the way and to cost ammunition, and for one thing more: **they can't follow you
 under the water.** Dive, and the ones chasing you lose you and mill about for a few seconds. You still have to breathe
@@ -226,9 +239,11 @@ down there.
 
 ### Skulls and bone particles
 
-- **Ossified skulls** are bone white with gold cracks. One hit of anything breaks them, and a broken one can drop a
-  **Nucleophilic Bone Particle** (40%). The particle drifts up toward the black hole and is gone after 25 seconds.
-- **Void skulls** are black with a magenta rim. Shots go through them. Dodge them.
+- **Ossified skulls** are the game's pale blue wither skull in a gold outline. One hit of anything breaks them, and a
+  broken one can drop a **Nucleophilic Bone Particle** (40%). The particle drifts up toward the black hole and is gone
+  after 25 seconds.
+- **Void skulls** are the game's black wither skull in a magenta outline. Shots go through them. Dodge them. A comet
+  is a huge one.
 - **4 particles (2x2)** make an **Unstable Nucleophilic Anomaly**: use it for a small Inversion Field (5 blocks, 10
   seconds). It's the weak version.
 - **9 particles (3x3, so bring a crafting table)** make a **Calcified Nucleoagglomerate**: placed, it makes an Inversion
@@ -344,6 +359,8 @@ notes after the first playtest:
 - **Phase 3** is the Watching Eye, not the facet shield.
 - **The boss** is the game's Wither model in a white remix, not a model of its own.
 - **Metastellar Collapse, the wall of light and the Dying Stars** are new.
+- **The skulls** are the game's two wither skulls in outlines (0.2.4), not a bone-white one cracked with gold and a
+  black one with a magenta rim. Gold and magenta still mean what the spec says: break it, or dodge it.
 - **The black hole** is much bigger than the spec's, and shrinks at the end.
 - **5000 health**, not 3000.
 
@@ -380,8 +397,7 @@ And these were different before:
 
 By scripted runs of the development client (NeoForge 21.1.267): a script types the commands, aims the player's view,
 holds keys and takes screenshots; the logs were read and the screenshots looked at one by one. Nobody has played it
-yet. Everything below was run with 0.2.0 unless it says 0.2.1, 0.2.2 or 0.2.3, and the game's window was never in
-focus.
+yet. Everything below was run with 0.2.0 unless it names a later version, and the game's window was never in focus.
 
 With only this mod and GeckoLib, in singleplayer:
 
@@ -510,6 +526,29 @@ names it. That world is the overworld, so this run shows the jar loads, not the 
 Not run with 0.2.3: two players on a server, the fight next to the pack's other mods, a hardcore world (the debuff's
 hearts are the same four pictures there), and any pack other than BSL. Not looked at: the hole and the clouds while
 the picture moves (these were still pictures), and what the clouds' web costs in frames.
+
+0.2.4 is 0.2.3 with the game's own looks back on the skulls and the Dying Stars, and the skulls' outline (see *New in
+0.2.4*). With 0.2.4 these were run, each once with only this mod and once with Sodium, Iris and BSL 10.1.8:
+
+- **Skulls hung still in the air**, two of each kind, two of them turned and tilted, and a comet: seen from 5 blocks,
+  from the side, from 19 and from 39 blocks, against the dark half of the sky and in front of the black hole. The pale
+  ones have a gold outline and the black ones a magenta one, the same width all the way round and turned with the
+  skull; at 39 blocks the outline is a pixel wide and still tells the two apart. Under BSL the outlines glow and the
+  pale skull is greyer.
+- **The boss's own skulls**: a volley in phase 1, the wall of skulls coming and passing the player, the comets'
+  scatter in phase 4. One that reaches the camera shows no outline: it is left out when a skull is within about its
+  own width of the eye, where the shell would fill the screen with its colour.
+- **Dying Stars**, called by command: black wither skeletons with grey stone swords, from above, from beside one, and
+  crowding the player in third person.
+
+With only this mod, the whole way in singleplayer was run again (no error in the log), and the development dedicated
+server was started and listed 0.2.4. The built jar was started once in the Prism profile of the 0.2.0 run, next to 47
+other mods with Iris and BSL on, straight from Java as before: into the overworld, 25 seconds, closed; the game lists
+it as 0.2.4 and no error in the log names it.
+
+Not run with 0.2.4: two players on a server, the fight next to the pack's other mods, any pack other than BSL, and a
+resource pack that repaints the Wither's skulls. Not looked at: the outlines while the skulls fly (these were still
+pictures).
 
 
 Found by these runs and fixed before this build: you couldn't take a node on the next ring while still near the one

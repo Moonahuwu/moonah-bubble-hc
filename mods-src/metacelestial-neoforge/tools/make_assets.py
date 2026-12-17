@@ -534,41 +534,6 @@ def egg_ritual():
 
 # --------------------------------------------------------------------------------- textures for vanilla models
 
-def seraph_skulls():
-    """For the vanilla wither-skull model: one 8x8x8 box at (0, 35) of a 64x64 sheet."""
-    faces = box_faces(0, 35, 8, 8, 8)
-
-    # Ossified: bone white, gold cracks. You can shoot it.
-    rng = rng_for("seraph_skull_ossified")
-    img = canvas(64, 64, SHADOW + (BONE - SHADOW) * 0.9)
-    for face, rect in faces.items():
-        paint_bone(img, None, rect, face, rng, veins=4.0, stains=0.06)
-    x, y, _, _ = faces["north"]
-    for ex in (1, 5):
-        fill(img, x + ex, y + 2, 2, 2, VOID)
-    fill(img, x + 3, y + 5, 2, 1, VOID)
-    for tx in (1, 3, 4, 6):
-        fill(img, x + tx, y + 7, 1, 1, VOID)
-    save(img, TEX / "entity" / "seraph_skull_ossified.png")
-
-    # Void: a hole in the world with a magenta rim. You can't.
-    rng = rng_for("seraph_skull_void")
-    img = canvas(64, 64, VOID)
-    for rect in faces.values():
-        x, y, w, h = rect
-        speck = rng.random((h, w)) < 0.08
-        col = np.where(speck[..., None], ABYSS, VOID)
-        rim = edge_distance(w, h) == 0
-        col = np.where(rim[..., None], MAGENTA, col)
-        img[y:y + h, x:x + w, :3] = col
-    x, y, _, _ = faces["north"]
-    for ex in (1, 5):
-        fill(img, x + ex, y + 3, 2, 1, MAGENTA)
-    fill(img, x + 2, y + 2, 1, 1, MAGENTA)
-    fill(img, x + 5, y + 2, 1, 1, MAGENTA)
-    save(img, TEX / "entity" / "seraph_skull_void.png")
-
-
 def meta_moth():
     """For the vanilla Vex model (32x32): a pale body, dusty wings that thin out toward their tips."""
     rng = rng_for("meta_moth", seed=0xA3578056)  # (the seed it was first drawn with: another would deal it new spots)
@@ -931,7 +896,6 @@ def main():
     bone_particle_item()
     heart_item()
     collapse_icon()
-    seraph_skulls()
     meta_moth()
     fallen_cherub()
     halo()

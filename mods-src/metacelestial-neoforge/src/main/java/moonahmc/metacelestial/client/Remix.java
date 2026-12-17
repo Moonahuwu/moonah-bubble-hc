@@ -23,8 +23,9 @@ import java.util.Random;
  * <li><b>The white remix.</b> The boss is the Wither's model in the Wither's skin, turned white: every pixel keeps its
  * place in the order from darkest to lightest, and that order is laid over our own ramp (deep violet shadow to bone
  * white, a breath of gold at the top). What the Wither's skin has as its few brightest pixels (its eyes and mouths)
- * becomes the wound magenta, and a second picture of only those, to glow. The Dying Stars (the wither skeleton), the
- * cherubs' wings (the elytra) and the stars' swords (the stone sword) get the same ramp.</li>
+ * becomes the wound magenta, and a second picture of only those, to glow. The cherubs' wings (the elytra) get the same
+ * ramp. The skulls and the Dying Stars are not remixed: they are the game's wither skull and wither skeleton as they
+ * are.</li>
  * <li><b>Cracks.</b> Five pictures in the Wither's layout, each with more cracks than the last, for the boss as its
  * health goes.</li>
  * <li><b>The sea floor.</b> Sheets stamped full of the game's sparkle particles and of words in the enchanting table's
@@ -33,12 +34,9 @@ import java.util.Random;
  */
 final class Remix {
 	private static final ResourceLocation VANILLA_WITHER = ResourceLocation.withDefaultNamespace("textures/entity/wither/wither.png");
-	private static final ResourceLocation VANILLA_SKELETON = ResourceLocation.withDefaultNamespace("textures/entity/skeleton/wither_skeleton.png");
 	private static final ResourceLocation VANILLA_ELYTRA = ResourceLocation.withDefaultNamespace("textures/entity/elytra.png");
-	private static final ResourceLocation VANILLA_SWORD = ResourceLocation.withDefaultNamespace("textures/item/stone_sword.png");
 	private static final ResourceLocation WITHER = Metacelestial.id("remix/wither"), EYES = Metacelestial.id("remix/wither_eyes");
-	private static final ResourceLocation STAR = Metacelestial.id("remix/dying_star"), WINGS = Metacelestial.id("remix/wings");
-	private static final ResourceLocation BLADE = Metacelestial.id("remix/blade");
+	private static final ResourceLocation WINGS = Metacelestial.id("remix/wings");
 	private static final ResourceLocation[] CRACKS = new ResourceLocation[6];
 	static final ResourceLocation SEA_SPARKS = Metacelestial.id("remix/sea_sparks"), SEA_GLYPHS = Metacelestial.id("remix/sea_glyphs");
 	static final ResourceLocation SEA_HAZE = Metacelestial.id("remix/sea_haze"), SEA_DEEP = Metacelestial.id("remix/sea_deep");
@@ -48,7 +46,7 @@ final class Remix {
 	/** The sea's lights. */
 	private static final int[] SEA = {Palette.BONE, Palette.BLUSH, Palette.WOUND, Palette.MINT, Palette.GOLD, Palette.AQUA, Palette.AZURE, Palette.VIOLET,
 			Palette.TEAL, Palette.AQUA, Palette.VIOLET, Palette.AZURE};
-	private static boolean wither, eyes, star, wings, blade, cracks;
+	private static boolean wither, eyes, wings, cracks;
 
 	static {
 		for (int i = 1; i < CRACKS.length; i++) {
@@ -79,23 +77,15 @@ final class Remix {
 		return cracks && stage > 0 && stage < CRACKS.length ? CRACKS[stage] : null;
 	}
 
-	static ResourceLocation star() {
-		return star ? STAR : VANILLA_SKELETON;
-	}
-
 	static ResourceLocation wings() {
 		return wings ? WINGS : VANILLA_ELYTRA;
-	}
-
-	static ResourceLocation blade() {
-		return blade ? BLADE : VANILLA_SWORD;
 	}
 
 	// ------------------------------------------------------------------ making them
 
 	/** The game has (re)loaded its resources. On the render thread. */
 	static void reload(ResourceManager manager) {
-		wither = eyes = star = wings = blade = cracks = false;
+		wither = eyes = wings = cracks = false;
 		try {
 			NativeImage skin = read(manager, VANILLA_WITHER);
 			if (skin != null) {
@@ -111,9 +101,7 @@ final class Remix {
 				wither = true;
 				skin.close();
 			}
-			star = remix(manager, VANILLA_SKELETON, STAR);
 			wings = remix(manager, VANILLA_ELYTRA, WINGS);
-			blade = remix(manager, VANILLA_SWORD, BLADE);
 		} catch (Exception e) {
 			Metacelestial.LOG.error("Could not make the white skins from the game's own; the plain ones are used", e);
 		}

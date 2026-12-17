@@ -35,10 +35,10 @@ import java.util.function.Consumer;
 /**
  * Everything the fight throws. There are two kinds, and you can always tell which is which:
  * <ul>
- * <li><b>Ossified</b>: bone white, cracked with gold, sheds bone dust. One hit of anything breaks it, and a broken one
- * can drop a bone particle. It hurts less.</li>
- * <li><b>Void</b>: black with a magenta rim. It can't be hit: shots go straight through it (a magenta ripple shows
- * that). It hurts more; it's the one you dodge.</li>
+ * <li><b>Ossified</b>: the game's pale blue wither skull in a gold outline, shedding bone dust. One hit of anything
+ * breaks it, and a broken one can drop a bone particle. It hurts less.</li>
+ * <li><b>Void</b>: the game's black wither skull in a magenta outline. It can't be hit: shots go straight through it (a
+ * magenta ripple shows that). It hurts more; it's the one you dodge.</li>
  * </ul>
  * A <b>comet</b> is a big Void one that falls on a marked spot. Skulls fly in a straight line, don't care about water,
  * and break on a block.
