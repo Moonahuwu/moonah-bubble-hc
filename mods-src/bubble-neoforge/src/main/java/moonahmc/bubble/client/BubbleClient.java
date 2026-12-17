@@ -64,6 +64,7 @@ public final class BubbleClient {
 			e.registerEntityRenderer(moonahmc.bubble.ModContent.GIANT_POTION.get(), ctx ->
 					new net.minecraft.client.renderer.entity.ThrownItemRenderer<moonahmc.bubble.GiantPotion>(ctx, moonahmc.bubble.GiantPotion.SCALE, true));
 			e.registerEntityRenderer(moonahmc.bubble.ModContent.KNOCKDOWN_ANVIL.get(), KnockdownAnvilRenderer::new);
+			e.registerEntityRenderer(moonahmc.bubble.ModContent.PRISM_BEAM.get(), PrismBeamRenderer::new);
 			e.registerEntityRenderer(moonahmc.bubble.ModContent.GATLING_ARROW.get(), ctx -> new net.minecraft.client.renderer.entity.ArrowRenderer<moonahmc.bubble.GatlingArrow>(ctx) {
 				@Override
 				public net.minecraft.resources.ResourceLocation getTextureLocation(moonahmc.bubble.GatlingArrow arrow) {

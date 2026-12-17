@@ -57,6 +57,11 @@ public final class ModContent {
 			() -> new DispelMagicItem(new Item.Properties().stacksTo(16).rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
 	public static final DeferredHolder<Item, FuckMoonahItem> FUCK_MOONAH = ITEMS.register("fuck_moonah",
 			() -> new FuckMoonahItem(new Item.Properties().stacksTo(16).rarity(net.minecraft.world.item.Rarity.EPIC)));
+	/** Dev items (DevItems): ops and creative only. */
+	public static final DeferredHolder<Item, DevItems.PrismBladeItem> PRISM_BLADE = ITEMS.register("prism_blade",
+			() -> new DevItems.PrismBladeItem(new Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.EPIC).fireResistant()));
+	public static final DeferredHolder<Item, DevItems.ChunkEaterItem> CHUNK_EATER = ITEMS.register("chunk_eater",
+			() -> new DevItems.ChunkEaterItem(new Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.EPIC).fireResistant()));
 	private static final DeferredRegister<com.mojang.serialization.MapCodec<? extends net.neoforged.neoforge.common.loot.IGlobalLootModifier>> LOOT_MODIFIERS =
 			DeferredRegister.create(net.neoforged.neoforge.registries.NeoForgeRegistries.Keys.GLOBAL_LOOT_MODIFIER_SERIALIZERS, Bubble.MOD_ID);
 	static {
@@ -73,6 +78,10 @@ public final class ModContent {
 	public static final DeferredHolder<EntityType<?>, EntityType<GatlingArrow>> GATLING_ARROW = ENTITIES.register("gatling_arrow",
 			() -> EntityType.Builder.<GatlingArrow>of(GatlingArrow::new, MobCategory.MISC).sized(0.5f, 0.5f).clientTrackingRange(4).updateInterval(20)
 					.build("bubble:gatling_arrow"));
+
+	public static final DeferredHolder<EntityType<?>, EntityType<PrismBeam>> PRISM_BEAM = ENTITIES.register("prism_beam",
+			() -> EntityType.Builder.<PrismBeam>of(PrismBeam::new, MobCategory.MISC).sized(0.5f, 0.5f).clientTrackingRange(8).updateInterval(10)
+					.noSave().build("bubble:prism_beam"));
 
 	public static final DeferredHolder<EntityType<?>, EntityType<Watcher>> WATCHER = ENTITIES.register("watcher",
 			() -> EntityType.Builder.of(Watcher::new, MobCategory.MONSTER).sized(0.6f, 2.9f).eyeHeight(2.55f).clientTrackingRange(8).build("bubble:watcher"));
@@ -159,6 +168,8 @@ public final class ModContent {
 			}
 			if (e.getTabKey() == CreativeModeTabs.COMBAT) {
 				e.accept(GATLING_BOW.get());
+				e.accept(PRISM_BLADE.get());
+				e.accept(CHUNK_EATER.get());
 			}
 			if (e.getTabKey() == CreativeModeTabs.SPAWN_EGGS) {
 				ITEMS.getEntries().stream().filter(i -> i.get() instanceof DeferredSpawnEggItem).forEach(i -> e.accept(i.get()));

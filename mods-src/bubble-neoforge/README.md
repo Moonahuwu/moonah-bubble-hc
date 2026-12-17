@@ -600,6 +600,18 @@ ones are announced, how often they come (between X and Y minutes), when the next
 on/off switch, a weight, **Force** (now, announced to everyone) and **Silent** (now, nobody is told). Everything is
 saved to `config/bubble-wheel.json` / `config/bubble-events.json` straight away and other ops see the change.
 
+**Dev items (1.48.0)**, in the creative Combat tab or `/give @s bubble:prism_blade` / `bubble:chunk_eater`. They only
+work for ops and players in creative; for anyone else the blade does nothing and the pickaxe mines like a bare hand.
+
+- **Prism Blade:** an animated rainbow sword with a rainbow name. 676767 damage. Every swing, even at the air, fires a
+  beam (a big spinning copy of the blade with a rainbow trail) that flies about 80 blocks, goes through every mob in
+  its way and stops at walls. Blade and beam hits ignore armour, Resistance and bosses' damage caps, and the kill is
+  yours, so drops and boss rewards are paid. They never hit players, armour stands or anyone's tamed pets.
+- **Chunk Eater:** an animated rainbow pickaxe that breaks anything instantly. Breaking a block clears its whole chunk
+  from that block down to the bottom of the world (right-click to switch to the whole chunk, top to bottom), a few
+  layers a tick, with no drops. Bedrock and other unbreakable blocks stay; nothing falls in and water doesn't rush
+  about. Crouch to break just the one block. If you're standing in the chunk you get Slow Falling. Each use is logged.
+
 ## Random events
 
 **The director (1.39.0, on by default):** events come when the run is quiet, not on a timer. Bubble keeps a "heat"
