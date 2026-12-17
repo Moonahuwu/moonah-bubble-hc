@@ -168,8 +168,10 @@ final class ScratchScreen extends ScaledScreen {
 		}
 	}
 
+	/** Drawn here, not in renderScaled: Screen.render blurs the world after renderBackground, so anything drawn before it gets blurred too. */
 	@Override
-	protected void renderScaled(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
+	public void renderBackground(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
+		super.renderBackground(ctx, mouseX, mouseY, delta);
 		BubbleScreen.panel(ctx, left, top, W, H);
 		BubbleScreen.bigText(ctx, font, "Scratch card", left + 16, top + 14);
 		ctx.drawString(font, "Rub the panels with the mouse. Three of a kind wins.", left + 16, top + 34, MUTED, false);
@@ -238,7 +240,6 @@ final class ScratchScreen extends ScaledScreen {
 		} else {
 			ctx.drawString(font, "Not scratched yet", left + 16, top + H - 24, 0xFF5E6672, false);
 		}
-		super.renderScaled(ctx, mouseX, mouseY, delta);
 	}
 
 	/** A symbol, centred on the pose's origin. */

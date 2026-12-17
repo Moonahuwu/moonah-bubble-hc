@@ -157,8 +157,10 @@ final class CasinoAdminScreen extends ScaledScreen {
 		}
 	}
 
+	/** Drawn here, not in renderScaled: Screen.render blurs the world after renderBackground, so anything drawn before it gets blurred too. */
 	@Override
-	protected void renderScaled(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
+	public void renderBackground(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
+		super.renderBackground(ctx, mouseX, mouseY, delta);
 		BubbleScreen.panel(ctx, left, top, W, H);
 		BubbleScreen.bigText(ctx, font, "Casino", left + 16, top + 14);
 		String status = ClientTable.casino != null && ClientTable.casino.has("status") ? ClientTable.casino.get("status").getAsString() : "Loading...";
@@ -186,7 +188,6 @@ final class CasinoAdminScreen extends ScaledScreen {
 			}
 		}
 		ctx.drawString(font, "Prices: the shop's Gamble tab (Table). Event and slice weights: Events & director, Wheels.", left + 16, top + H - 16, 0xFF5E6672, false);
-		super.renderScaled(ctx, mouseX, mouseY, delta);
 	}
 
 	@Override
