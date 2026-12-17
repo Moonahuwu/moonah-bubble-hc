@@ -3,6 +3,7 @@ package moonahmc.metacelestial.boss;
 import moonahmc.metacelestial.Content;
 import moonahmc.metacelestial.Net;
 import moonahmc.metacelestial.Palette;
+import moonahmc.metacelestial.MetaConfig;
 import moonahmc.metacelestial.Metacelestial;
 import moonahmc.metacelestial.world.Arena;
 import moonahmc.metacelestial.world.ArenaState;
@@ -39,7 +40,7 @@ import java.util.UUID;
  * the boss's health, which of the seven phases it's in, the Nova, and winning or losing.
  * <p>
  * <b>Health.</b> The boss's real health is `hp` (1 = full, 0 = dead) of `maxHp`, which is
- * base x (1 + 0.8 x (players - 1)) and is worked out again whenever someone comes or goes; because `hp` is a share,
+ * bossBaseHealth x (1 + bossPartyScaling x (players - 1)) and is worked out again whenever someone comes or goes; because `hp` is a share,
  * the bar never jumps. The entity's own health is only a mirror of it.
  * <p>
  * <b>Gates.</b> Each phase has a floor that `hp` can't go below until the phase's mechanic is done, so a build that
@@ -53,8 +54,6 @@ public final class Fight {
 	private static int idleTicks;
 	/** Keeps the chunks round the boss (and the Halo) ticking when every player is far away. */
 	private static final TicketType<ChunkPos> TICKET = TicketType.create("metacelestial_fight", Comparator.comparingLong(ChunkPos::toLong), 60);
-	/** The health each phase starts at. */
-	public static final double[] CEILING = {1.0, 0.85, 0.85, 0.65, 0.50, 0.35, 0.20};
 	/** How far over the sea the boss likes to float. */
 	public static final double HOVER = 9;
 	public static final int ENTRANCE_TICKS = 200, DEATH_TICKS = 160;
@@ -92,7 +91,7 @@ public final class Fight {
 	float skyDim;
 	private boolean boneSeen, starsSeen;
 	/** Ticks until the next pack of Dying Stars. */
-	private int starsIn = 400;
+	private int starsIn = MetaConfig.ticks(Metacelestial.config.dyingStarsFirstSeconds);
 	private Vec3 entranceFrom;
 
 	private record Task(int at, Runnable run) {
@@ -106,6 +105,20 @@ public final class Fight {
 
 	public static Fight get() {
 		return current;
+	}
+
+	/** The health phase `number` starts at, as a share (the phase...HealthPct settings). */
+	static double ceiling(int number) {
+		return Metacelestial.config.phaseStart(number);
+	}
+
+	/** Give something this fight summons the number the config has for one of its attributes. */
+	static void attribute(net.minecraft.world.entity.LivingEntity e, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> which,
+			double value) {
+		net.minecraft.world.entity.ai.attributes.AttributeInstance a = e.getAttribute(which);
+		if (a != null) {
+			a.setBaseValue(value);
+		}
 	}
 
 	// ------------------------------------------------------------------ starting and stopping
@@ -190,7 +203,7 @@ public final class Fight {
 		Fight f = new Fight(arena, s);
 		f.anchor = new Vec3(s.anchorX, Arena.SURFACE, s.anchorZ);
 		f.phase = s.phase;
-		f.hp = Math.max(0.01, Math.min(CEILING[f.phase - 1], s.hp));
+		f.hp = Math.max(0.01, Math.min(ceiling(f.phase), s.hp));
 		f.n = Math.max(1, arena.players().size());
 		f.maxHp = f.maxFor(f.n);
 		f.spawnBoss(new Vec3(s.bossX, Math.max(Arena.SURFACE + 4, s.bossY), s.bossZ));
@@ -217,6 +230,7 @@ public final class Fight {
 
 	private void spawnBoss(Vec3 at) {
 		boss = new MetaWither(Content.WITHER.get(), level);
+		attribute(boss, net.minecraft.world.entity.ai.attributes.Attributes.ARMOR, Metacelestial.config.bossArmor);
 		boss.setPos(at.x, at.y, at.z);
 		keepLoaded(at, 4);
 		level.addFreshEntity(boss);
@@ -416,7 +430,7 @@ public final class Fight {
 		if (++leashTicks >= Metacelestial.config.bossLeashSeconds * 20) {
 			// nobody came back: it heals to where the phase began and the phase's mechanic starts over
 			leashTicks = 0;
-			hp = CEILING[phase - 1];
+			hp = ceiling(phase);
 			logic.end();
 			logic = Phase.create(this, phase);
 			phaseTicks = 0;
@@ -524,8 +538,8 @@ public final class Fight {
 		logic.end();
 		boolean jump = next != phase + 1;
 		phase = next;
-		if (jump || hp > CEILING[phase - 1]) {
-			hp = CEILING[phase - 1];
+		if (jump || hp > ceiling(phase)) {
+			hp = ceiling(phase);
 		}
 		staggerTicks = 0;
 		staggerMult = 1;

@@ -27,7 +27,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Every attack pattern. The rules they all follow: anything that takes a big piece of your health is shown on the
+ * Every attack pattern. Each one's numbers (damage, sizes, speeds, timing) are its block in the config: see MetaConfig.
+ * The rules they all follow: anything that takes a big piece of your health is shown on the
  * water at least a second and a half before it lands; damage is a share of YOUR maximum health (with a small flat
  * minimum), so it means the same to every build; nothing slows, blinds or grounds you; being a block or two under water
  * gets you out of most things that sweep the surface.
@@ -38,9 +39,42 @@ final class Attacks {
 	static final ResourceKey<DamageType> ROT = ResourceKey.create(Registries.DAMAGE_TYPE, Metacelestial.id("rot"));
 	/** A Dying Star's sword. Unlike the three above, armour takes its share of it. */
 	static final ResourceKey<DamageType> STAR = ResourceKey.create(Registries.DAMAGE_TYPE, Metacelestial.id("dying_star"));
-	static final double OSSIFIED = 0.12, VOID = 0.20;
 
 	private Attacks() {
+	}
+
+	private static MetaConfig cfg() {
+		return Metacelestial.config;
+	}
+
+	private static int ticks(double seconds) {
+		return MetaConfig.ticks(seconds);
+	}
+
+	/** The share of your maximum health a skull of this kind takes. */
+	static double skull(byte kind) {
+		return (kind == MetaSkull.OSSIFIED ? cfg().skulls.ossifiedDamagePct : cfg().skulls.voidDamagePct) / 100;
+	}
+
+	/** One move of a phase's rotation, by the name it has in the config. `players` is who the "a player" counts are for. */
+	static void play(Fight f, MetaConfig.Rotation r, String move, int players) {
+		switch (move) {
+			case "volley" -> volley(f, r.volley);
+			case "latticeWall" -> lattice(f);
+			case "haloSlash" -> haloSlash(f);
+			case "rotRain" -> rotRain(f, r.rotRainCircles.of(players));
+			case "twinBeams" -> twinBeams(f);
+			case "cometFall" -> cometFall(f, r.comets.of(players), r.cometScatter);
+			// one comet more, each bursting into one skull more
+			case "cometFallHeavy" -> cometFall(f, Math.min(r.comets.max + 1, r.comets.base + 1 + r.comets.perPlayer * players), r.cometScatter + 1);
+			case "waterPillars" -> waterPillars(f);
+			case "gravityWells" -> gravityWells(f);
+			case "accretionSpiral" -> spiral(f);
+			case "haloGuillotine" -> guillotine(f);
+			case "starfall" -> starfall(f);
+			default -> {
+			}
+		}
 	}
 
 	// ------------------------------------------------------------------ helpers
@@ -97,19 +131,23 @@ final class Attacks {
 	 * A Seraph Volley: fans of skulls at the player it's watching, a mix of both kinds. The one aimed straight at you is
 	 * always Void, so shooting the nearest Ossified one never makes standing still safe.
 	 */
-	static void volley(Fight f, int count, double ossified, double speed) {
+	static void volley(Fight f, MetaConfig.Volley v) {
 		ServerPlayer first = f.target();
 		if (first == null) {
 			return;
 		}
+		MetaConfig.VolleyShape shape = cfg().volley;
+		int count = v.count + (v.countRandom > 0 ? f.random.nextInt(v.countRandom + 1) : 0);
+		double ossified = v.ossifiedShare, speed = v.speed / 20;
 		f.boss.anim("attack", "cast_volley");
 		f.sound(SoundEvents.WITHER_SHOOT, 0.7f);
-		int waves = count > 22 ? 3 : 2;
+		int waves = count >= shape.thirdWaveFrom ? 3 : 2;
 		int per = Math.max(3, count / waves);
-		double spread = Math.toRadians(per > 10 ? 76 : 52);
+		double spread = Math.toRadians(per >= shape.wideFromPerWave ? shape.wideSpreadDegrees : shape.spreadDegrees);
+		int life = ticks(shape.skullLifeSeconds);
 		for (int w = 0; w < waves; w++) {
 			final int wave = w;
-			f.later(8 + w * 10, () -> {
+			f.later(ticks(shape.firstWaveSeconds) + w * ticks(shape.waveGapSeconds), () -> {
 				ServerPlayer t = first.isAlive() && !first.isSpectator() && first.level() == f.level ? first : f.target();
 				if (t == null) {
 					return;
@@ -124,8 +162,8 @@ final class Attacks {
 					boolean centre = wave % 2 == 0 && i == per / 2;
 					boolean bone = !centre && ((i * 0.618 + wave * 0.37) % 1.0) < ossified;
 					Vec3 d = dir(yaw, pitch + (f.random.nextDouble() - 0.5) * 0.05);
-					MetaSkull.shoot(f.level, bone ? MetaSkull.OSSIFIED : MetaSkull.VOID, from.add(d.scale(1.5)), d.scale(bone ? speed * 0.9 : speed), 170,
-							bone ? OSSIFIED : VOID);
+					byte kind = bone ? MetaSkull.OSSIFIED : MetaSkull.VOID;
+					MetaSkull.shoot(f.level, kind, from.add(d.scale(1.5)), d.scale(bone ? speed * shape.ossifiedSpeedFactor : speed), life, skull(kind));
 				}
 				f.level.playSound(null, f.boss.blockPosition(), SoundEvents.WITHER_SHOOT, SoundSource.HOSTILE, 3f, 1.1f);
 			});
@@ -145,19 +183,20 @@ final class Attacks {
 		double dist = to.length();
 		Vec3 d = dist < 0.5 ? new Vec3(0, 0, -1) : to.scale(1 / dist);
 		Vec3 side = new Vec3(-d.z, 0, d.x);
-		Vec3 start = sea(t.position()).subtract(d.scale(Math.min(24, Math.max(8, dist - 4))));
-		int cols = 11, rows = 3;
-		double gap = 2.0;
+		MetaConfig.LatticeWall wall = cfg().latticeWall;
+		Vec3 start = sea(t.position()).subtract(d.scale(Math.min(wall.distanceMax, Math.max(wall.distanceMin, dist - 4))));
+		int cols = wall.columns, rows = wall.rows, warn = ticks(wall.warnSeconds), life = ticks(wall.skullLifeSeconds);
+		double gap = wall.gap, rowHeight = wall.rowHeight, speed = wall.speed / 20;
 		Vec3 edge = start.subtract(side.scale(cols / 2 * gap));
-		Net.telegraph(f.level, Net.LINE, edge, (cols - 1) * gap, 1.2, (float) Math.atan2(side.z, side.x), 30, Palette.WOUND);
+		Net.telegraph(f.level, Net.LINE, edge, Math.max(1, (cols - 1) * gap), 1.2, (float) Math.atan2(side.z, side.x), warn, Palette.WOUND);
 		f.level.playSound(null, BlockPos.containing(start), SoundEvents.SKELETON_AMBIENT, SoundSource.HOSTILE, 4f, 0.5f);
 		f.boss.anim("attack", "cast_slash");
-		f.later(30, () -> {
+		f.later(warn, () -> {
 			for (int c = 0; c < cols; c++) {
 				for (int r = 0; r < rows; r++) {
-					Vec3 at = edge.add(side.scale(c * gap)).add(0, 0.6 + r * 1.5, 0);
-					boolean bone = c % 2 == 1;
-					MetaSkull.shoot(f.level, bone ? MetaSkull.OSSIFIED : MetaSkull.VOID, at, d.scale(0.2), 280, bone ? OSSIFIED : VOID);
+					Vec3 at = edge.add(side.scale(c * gap)).add(0, 0.6 + r * rowHeight, 0);
+					byte kind = c % 2 == 1 ? MetaSkull.OSSIFIED : MetaSkull.VOID;
+					MetaSkull.shoot(f.level, kind, at, d.scale(speed), life, skull(kind));
 				}
 			}
 			f.level.playSound(null, BlockPos.containing(start), SoundEvents.WITHER_SHOOT, SoundSource.HOSTILE, 4f, 0.5f);
@@ -170,7 +209,7 @@ final class Attacks {
 		for (int i = 0; i < count; i++) {
 			double a = start + Math.PI * 2 * i / count;
 			Vec3 d = new Vec3(Math.cos(a), 0, Math.sin(a));
-			MetaSkull.shoot(f.level, kind, center.add(d.scale(1.2)), d.scale(speed), life, kind == MetaSkull.OSSIFIED ? OSSIFIED : VOID);
+			MetaSkull.shoot(f.level, kind, center.add(d.scale(1.2)), d.scale(speed), life, skull(kind));
 		}
 	}
 
@@ -178,24 +217,27 @@ final class Attacks {
 	static void spiral(Fight f) {
 		f.boss.anim("attack", "cast_volley");
 		f.sound(SoundEvents.WITHER_SHOOT, 0.5f);
-		int arms = 3, steps = 14;
+		MetaConfig.AccretionSpiral spiral = cfg().accretionSpiral;
+		int arms = spiral.arms, steps = spiral.steps, every = ticks(spiral.stepSeconds);
+		int voidLife = ticks(spiral.voidLifeSeconds), boneLife = ticks(spiral.ossifiedLifeSeconds);
+		double voidSpeed = spiral.voidSpeed / 20, boneSpeed = spiral.ossifiedSpeed / 20;
 		double base = f.random.nextDouble() * Math.PI * 2;
-		double turn = f.random.nextBoolean() ? 0.2 : -0.2;
+		double turn = Math.toRadians(spiral.turnDegrees) * (f.random.nextBoolean() ? 1 : -1);
 		Net.burst(f.level, Net.RIPPLE, sea(f.boss.position()), 8, Palette.WOUND);
-		f.during(12, steps * 4, i -> {
-			if (i % 4 != 0) {
+		f.during(12, steps * every, i -> {
+			if (i % every != 0) {
 				return;
 			}
-			int k = i / 4;
+			int k = i / every;
 			Vec3 o = sea(f.boss.position()).add(0, 1.2, 0);
 			for (int arm = 0; arm < arms; arm++) {
 				double a = base + k * turn + arm * Math.PI * 2 / arms;
 				Vec3 d = new Vec3(Math.cos(a), 0, Math.sin(a));
-				MetaSkull.shoot(f.level, MetaSkull.VOID, o.add(d.scale(2)), d.scale(0.5), 150, VOID);
+				MetaSkull.shoot(f.level, MetaSkull.VOID, o.add(d.scale(2)), d.scale(voidSpeed), voidLife, skull(MetaSkull.VOID));
 			}
 			double a = base + k * turn + Math.PI / arms + (k % arms) * Math.PI * 2 / arms;
 			Vec3 d = new Vec3(Math.cos(a), 0, Math.sin(a));
-			MetaSkull.shoot(f.level, MetaSkull.OSSIFIED, o.add(d.scale(2)), d.scale(0.4), 170, OSSIFIED);
+			MetaSkull.shoot(f.level, MetaSkull.OSSIFIED, o.add(d.scale(2)), d.scale(boneSpeed), boneLife, skull(MetaSkull.OSSIFIED));
 			if (k % 3 == 0) {
 				f.level.playSound(null, f.boss.blockPosition(), SoundEvents.WITHER_SHOOT, SoundSource.HOSTILE, 2.5f, 0.6f);
 			}
@@ -205,17 +247,20 @@ final class Attacks {
 	/** Phase 7's Field Hunter: a dense Void barrage at an Inversion Field. Whoever is in it dodges while they shoot. */
 	static void fieldHunter(Fight f, Fields.Field field) {
 		Vec3 c = sea(field.center);
-		Net.telegraph(f.level, Net.RING, c, field.radius, 1.0, 0, 30, Palette.WOUND);
+		MetaConfig.FieldHunter hunter = cfg().fieldHunter;
+		int warn = ticks(hunter.warnSeconds), gap = ticks(hunter.gapSeconds), life = ticks(hunter.skullLifeSeconds);
+		double speed = hunter.speed / 20;
+		Net.telegraph(f.level, Net.RING, c, field.radius, 1.0, 0, warn, Palette.WOUND);
 		f.boss.anim("attack", "cast_volley");
 		f.sound(SoundEvents.WITHER_AMBIENT, 0.5f);
-		f.during(30, 24, i -> {
-			if (i % 2 != 0) {
+		f.during(warn, hunter.skulls * gap, i -> {
+			if (i % gap != 0) {
 				return;
 			}
 			Vec3 from = f.boss.muzzle();
 			double a = f.random.nextDouble() * Math.PI * 2, r = Math.sqrt(f.random.nextDouble()) * field.radius * 0.85;
 			Vec3 aim = c.add(Math.cos(a) * r, 0.9, Math.sin(a) * r).subtract(from).normalize();
-			MetaSkull.shoot(f.level, MetaSkull.VOID, from.add(aim.scale(1.5)), aim.scale(0.8), 120, VOID);
+			MetaSkull.shoot(f.level, MetaSkull.VOID, from.add(aim.scale(1.5)), aim.scale(speed), life, skull(MetaSkull.VOID));
 		});
 	}
 
@@ -227,8 +272,9 @@ final class Attacks {
 	 */
 	static void haloSlash(Fight f) {
 		Vec3 c = sea(f.boss.position());
-		double from = 3, to = 44;
-		int warn = 30, sweep = 58;
+		MetaConfig.HaloSlash slash = cfg().haloSlash;
+		double from = slash.startRadius, to = slash.endRadius, reach = slash.reach, damage = slash.damagePct / 100;
+		int warn = ticks(slash.warnSeconds), sweep = ticks(slash.sweepSeconds);
 		Net.telegraph(f.level, Net.RING, c, from, 1.5, 0, warn, Palette.WOUND);
 		f.boss.anim("attack", "cast_slash");
 		f.sound(SoundEvents.BEACON_POWER_SELECT, 0.6f);
@@ -241,8 +287,8 @@ final class Attacks {
 			double r = from + (to - from) * i / sweep;
 			for (ServerPlayer p : f.live()) {
 				double d = flat(p.position(), c);
-				if (Math.abs(d - r) < 0.9 && p.getY() < Arena.SURFACE + 0.6 && !dived(p, 1.0) && hit.add(p.getUUID())) {
-					hurt(p, 0.22, SERAPH, null);
+				if (Math.abs(d - r) < reach && p.getY() < Arena.SURFACE + 0.6 && !dived(p, 1.0) && hit.add(p.getUUID())) {
+					hurt(p, damage, SERAPH, null);
 				}
 			}
 		});
@@ -255,25 +301,30 @@ final class Attacks {
 		if (targets.isEmpty()) {
 			return;
 		}
+		MetaConfig.HaloGuillotine blade = cfg().haloGuillotine;
+		int blades = blade.blades, warn = ticks(blade.warnSeconds);
+		double length = blade.length, half = blade.halfWidth, damage = blade.damagePct / 100;
+		// what's drawn is a little narrower than what hits, as it always was
+		double shown = Math.max(1, half * 1.74);
 		double base = f.random.nextDouble() * Math.PI;
-		for (int j = 0; j < 3; j++) {
+		for (int j = 0; j < blades; j++) {
 			final int n = j;
-			f.later(1 + j * 14, () -> {
+			f.later(1 + j * ticks(blade.gapSeconds), () -> {
 				ServerPlayer t = targets.get(n % targets.size());
 				if (!t.isAlive() || t.level() != f.level) {
 					return;
 				}
-				double a = base + n * Math.PI / 3;
+				double a = base + n * Math.PI / blades;
 				Vec3 d = new Vec3(Math.cos(a), 0, Math.sin(a));
-				Vec3 start = sea(t.position()).subtract(d.scale(36)), end = start.add(d.scale(72));
-				Net.telegraph(f.level, Net.LINE, start, 72, 4, (float) a, 30, Palette.WOUND);
+				Vec3 start = sea(t.position()).subtract(d.scale(length / 2)), end = start.add(d.scale(length));
+				Net.telegraph(f.level, Net.LINE, start, length, shown, (float) a, warn, Palette.WOUND);
 				f.level.playSound(null, t.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.HOSTILE, 2f, 0.5f);
-				f.later(30, () -> {
-					Net.beam(f.level, start.add(0, 0.6, 0), end.add(0, 0.6, 0), 4, 8, Palette.BONE);
-					f.level.playSound(null, BlockPos.containing(start.add(d.scale(36))), SoundEvents.ANVIL_LAND, SoundSource.HOSTILE, 3f, 0.5f);
+				f.later(warn, () -> {
+					Net.beam(f.level, start.add(0, 0.6, 0), end.add(0, 0.6, 0), shown, 8, Palette.BONE);
+					f.level.playSound(null, BlockPos.containing(start.add(d.scale(length / 2))), SoundEvents.ANVIL_LAND, SoundSource.HOSTILE, 3f, 0.5f);
 					for (ServerPlayer p : f.live()) {
-						if (toSegment(p.position(), start, end) < 2.3 && p.getY() < Arena.SURFACE + 40 && !dived(p, 1.5)) {
-							hurt(p, 0.30, SERAPH, null);
+						if (toSegment(p.position(), start, end) < half && p.getY() < Arena.SURFACE + 40 && !dived(p, 1.5)) {
+							hurt(p, damage, SERAPH, null);
 						}
 					}
 				});
@@ -287,8 +338,9 @@ final class Attacks {
 	 */
 	static void collapse(Fight f) {
 		Vec3 c = sea(f.boss.position());
-		double from = 150, to = 14;
-		int time = 400;
+		MetaConfig.EventHorizon horizon = cfg().eventHorizon;
+		double from = horizon.startRadius, to = horizon.endRadius, damage = horizon.damagePct / 100;
+		int time = ticks(horizon.closeSeconds);
 		Net.telegraph(f.level, Net.CLOSING_RING, c, from, to, 0, time, Palette.WOUND);
 		Net.banner(f.level, "metacelestial.banner.collapse", Palette.WOUND, 80);
 		f.sound(SoundEvents.END_PORTAL_SPAWN, 0.5f);
@@ -299,7 +351,7 @@ final class Attacks {
 				boolean in = flat(p.position(), c) <= r;
 				Boolean was = inside.put(p.getUUID(), in);
 				if (was != null && was && !in) {
-					hurt(p, 0.35, SERAPH, null);
+					hurt(p, damage, SERAPH, null);
 					Net.to(p, new Net.Burst(Net.FLASH, p.getX(), p.getY() + 1, p.getZ(), 3f, Palette.WOUND));
 				}
 			}
@@ -313,8 +365,9 @@ final class Attacks {
 	 */
 	static void stellarCollapse(Fight f, int seconds) {
 		Vec3 c = sea(f.boss.position());
-		double from = 4, to = 110;
-		int warn = 50, sweep = 80;
+		MetaConfig.CollapseWave wave = cfg().collapseWave;
+		double from = wave.startRadius, to = wave.endRadius, damage = wave.damagePct / 100;
+		int warn = ticks(wave.warnSeconds), sweep = ticks(wave.sweepSeconds);
 		Net.banner(f.level, "metacelestial.banner.stellar_collapse", Palette.BONE, 90);
 		Net.telegraph(f.level, Net.RING, c, from, 2.5, 0, warn, Palette.BONE);
 		Net.burst(f.level, Net.IMPLODE, f.boss.center(), 12, Palette.BONE);
@@ -332,7 +385,7 @@ final class Attacks {
 			for (ServerPlayer p : f.live()) {
 				double d = flat(p.position(), c);
 				if (d <= r && d > r - step - 1.2 && !dived(p, 1.0) && hit.add(p.getUUID())) {
-					hurt(p, 0.08, SERAPH, null);
+					hurt(p, damage, SERAPH, null);
 					Collapse.give(p, seconds);
 					Net.to(p, new Net.Burst(Net.FLASH, p.getX(), p.getY() + 1, p.getZ(), 3f, Palette.BONE));
 				}
@@ -342,7 +395,7 @@ final class Attacks {
 		f.later(warn, () -> {
 			for (ServerPlayer p : f.live()) {
 				if (flat(p.position(), c) <= from && !dived(p, 1.0) && hit.add(p.getUUID())) {
-					hurt(p, 0.08, SERAPH, null);
+					hurt(p, damage, SERAPH, null);
 					Collapse.give(p, seconds);
 				}
 			}
@@ -358,21 +411,24 @@ final class Attacks {
 			return;
 		}
 		f.boss.anim("attack", "cast_comet");
+		MetaConfig.RotRain rain = cfg().rotRain;
+		int warn = ticks(rain.warnSeconds), gap = ticks(rain.gapSeconds);
+		double damage = rain.damagePct / 100;
 		for (int i = 0; i < circles; i++) {
 			ServerPlayer t = targets.get(i % targets.size());
 			double a = f.random.nextDouble() * Math.PI * 2, r = i < targets.size() ? f.random.nextDouble() * 2 : 4 + f.random.nextDouble() * 6;
 			Vec3 at = sea(t.position()).add(Math.cos(a) * r, 0, Math.sin(a) * r);
-			double radius = 4;
-			f.later(1 + i * 4, () -> {
-				Net.telegraph(f.level, Net.CIRCLE, at, radius, 0, 0, 30, Palette.WOUND);
+			double radius = rain.radius;
+			f.later(1 + i * gap, () -> {
+				Net.telegraph(f.level, Net.CIRCLE, at, radius, 0, 0, warn, Palette.WOUND);
 				f.level.playSound(null, BlockPos.containing(at), SoundEvents.BEACON_POWER_SELECT, SoundSource.HOSTILE, 1.5f, 1.4f);
-				f.later(30, () -> {
+				f.later(warn, () -> {
 					Net.burst(f.level, Net.PILLAR, at, radius, Palette.WOUND);
 					f.level.sendParticles(ParticleTypes.DRAGON_BREATH, at.x, at.y + 3, at.z, 50, radius * 0.5, 3, radius * 0.5, 0.01);
 					f.level.playSound(null, BlockPos.containing(at), SoundEvents.WITHER_BREAK_BLOCK, SoundSource.HOSTILE, 1.5f, 0.6f);
 					for (ServerPlayer p : f.live()) {
 						if (flat(p.position(), at) <= radius && p.getY() < Arena.SURFACE + 14 && !dived(p, 1.5)) {
-							hurt(p, 0.15, ROT, null);
+							hurt(p, damage, ROT, null);
 						}
 					}
 				});
@@ -391,9 +447,10 @@ final class Attacks {
 		}
 		double sign = f.random.nextBoolean() ? 1 : -1;
 		double toPlayer = Math.atan2(t.getZ() - f.boss.getZ(), t.getX() - f.boss.getX());
-		double a0 = toPlayer - sign * 0.5, arc = sign * 1.3;
-		double length = 64;
-		int warn = 30, sweep = 56;
+		MetaConfig.TwinBeams beams = cfg().twinBeams;
+		double a0 = toPlayer - sign * Math.toRadians(beams.leadDegrees), arc = sign * Math.toRadians(beams.arcDegrees);
+		double length = beams.length, half = beams.halfWidth, damage = beams.damagePct / 100;
+		int warn = ticks(beams.warnSeconds), sweep = ticks(beams.sweepSeconds), rehit = ticks(beams.rehitSeconds);
 		Vec3 c0 = sea(f.boss.position());
 		Net.telegraph(f.level, Net.LINE, c0, length, 3, (float) a0, warn, Palette.WOUND);
 		Net.telegraph(f.level, Net.LINE, c0, length, 3, (float) (a0 + Math.PI), warn, Palette.WOUND);
@@ -406,19 +463,19 @@ final class Attacks {
 			Vec3 d = new Vec3(Math.cos(a), 0, Math.sin(a));
 			Vec3 e1 = c.add(d.scale(length)), e2 = c.subtract(d.scale(length));
 			if (i % 2 == 0) {
-				Net.beam(f.level, c, e1, 1.6, 4, Palette.WOUND);
-				Net.beam(f.level, c, e2, 1.6, 4, Palette.WOUND);
+				Net.beam(f.level, c, e1, half, 4, Palette.WOUND);
+				Net.beam(f.level, c, e2, half, 4, Palette.WOUND);
 				Net.beam(f.level, f.boss.center(), c, 1.0, 4, Palette.BLUSH);
 			}
 			if (i % 10 == 0) {
 				f.level.playSound(null, f.boss.blockPosition(), SoundEvents.GUARDIAN_ATTACK, SoundSource.HOSTILE, 3f, 0.6f);
 			}
 			for (ServerPlayer p : f.live()) {
-				if (toSegment(p.position(), e2, e1) < 1.6 && p.getY() < Arena.SURFACE + 5 && !dived(p, 1.0)) {
+				if (toSegment(p.position(), e2, e1) < half && p.getY() < Arena.SURFACE + 5 && !dived(p, 1.0)) {
 					Integer was = last.get(p.getUUID());
-					if (was == null || i - was > 16) {
+					if (was == null || i - was > rehit) {
 						last.put(p.getUUID(), i);
-						hurt(p, 0.25, SERAPH, null);
+						hurt(p, damage, SERAPH, null);
 					}
 				}
 			}
@@ -433,19 +490,21 @@ final class Attacks {
 		}
 		f.boss.anim("attack", "cast_comet");
 		f.sound(SoundEvents.PORTAL_TRIGGER, 1.6f);
-		double pull = 12, burst = 6;
-		for (int i = 0; i < 3; i++) {
+		MetaConfig.GravityWells wells = cfg().gravityWells;
+		double pull = wells.pullRadius, burst = wells.burstRadius, damage = wells.damagePct / 100;
+		int time = ticks(wells.seconds);
+		for (int i = 0; i < wells.wells; i++) {
 			ServerPlayer t = targets.get(i % targets.size());
 			double a = f.random.nextDouble() * Math.PI * 2, r = 7 + f.random.nextDouble() * 6;
 			Vec3 at = sea(t.position()).add(Math.cos(a) * r, 0, Math.sin(a) * r);
 			// the pull itself is done by each player's own client from this telegraph, so it's smooth
-			Net.telegraph(f.level, Net.VORTEX, at, pull, burst, 0, 100, Palette.BLUSH);
-			f.later(100, () -> {
+			Net.telegraph(f.level, Net.VORTEX, at, pull, burst, 0, time, Palette.BLUSH);
+			f.later(time, () -> {
 				Net.burst(f.level, Net.FLASH, at.add(0, 1, 0), burst, Palette.BLUSH);
 				f.level.playSound(null, BlockPos.containing(at), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 2f, 1.4f);
 				for (ServerPlayer p : f.live()) {
 					if (flat(p.position(), at) <= burst && p.getY() < Arena.SURFACE + 8) {
-						hurt(p, 0.18, SERAPH, null);
+						hurt(p, damage, SERAPH, null);
 					}
 				}
 			});
@@ -461,7 +520,9 @@ final class Attacks {
 		f.boss.anim("attack", "cast_slash");
 		f.sound(SoundEvents.TRIDENT_THUNDER.value(), 1.4f);
 		Vec3 from = sea(f.boss.position());
-		for (int k = 0; k < Math.min(3, targets.size()); k++) {
+		MetaConfig.WaterPillars pillars = cfg().waterPillars;
+		int warn = ticks(pillars.warnSeconds), every = ticks(pillars.stepSeconds);
+		for (int k = 0; k < Math.min(pillars.lines, targets.size()); k++) {
 			ServerPlayer t = targets.get(k);
 			Vec3 to = sea(t.position()).subtract(from);
 			double dist = to.length();
@@ -469,26 +530,29 @@ final class Attacks {
 				continue;
 			}
 			Vec3 d = to.scale(1 / dist);
-			int steps = (int) Math.min(20, (dist + 10) / 3.5);
+			int steps = (int) Math.min(pillars.pillarsMost, (dist + 10) / pillars.spacing);
 			for (int s = 0; s < steps; s++) {
-				Vec3 at = from.add(d.scale(6 + s * 3.5));
-				f.later(1 + s * 3, () -> {
-					Net.telegraph(f.level, Net.CIRCLE, at, 2.2, 0, 0, 20, Palette.BLUSH);
-					f.later(20, () -> pillar(f, at));
+				Vec3 at = from.add(d.scale(6 + s * pillars.spacing));
+				f.later(1 + s * every, () -> {
+					Net.telegraph(f.level, Net.CIRCLE, at, pillars.radius, 0, 0, warn, Palette.BLUSH);
+					f.later(warn, () -> pillar(f, at));
 				});
 			}
 		}
 	}
 
 	private static void pillar(Fight f, Vec3 at) {
-		Net.burst(f.level, Net.PILLAR, at, 2.2, 0xBFD9FF);
+		MetaConfig.WaterPillars pillars = cfg().waterPillars;
+		Net.burst(f.level, Net.PILLAR, at, pillars.radius, 0xBFD9FF);
 		f.level.sendParticles(ParticleTypes.SPLASH, at.x, at.y + 0.3, at.z, 30, 0.8, 0.3, 0.8, 0.5);
 		f.level.sendParticles(ParticleTypes.CLOUD, at.x, at.y + 2.5, at.z, 6, 0.5, 2, 0.5, 0.02);
 		f.level.playSound(null, BlockPos.containing(at), SoundEvents.GENERIC_SPLASH, SoundSource.HOSTILE, 1.2f, 0.7f);
 		for (ServerPlayer p : f.live()) {
-			if (flat(p.position(), at) <= 2.4 && p.getY() > Arena.SURFACE - 1.3 && p.getY() < Arena.SURFACE + 5) {
-				hurt(p, 0.10, SERAPH, null);
-				Net.to(p, new Net.Push(0, 1.15f, 0)); // about 7 blocks up
+			if (flat(p.position(), at) <= pillars.radius + 0.2 && p.getY() > Arena.SURFACE - 1.3 && p.getY() < Arena.SURFACE + 5) {
+				hurt(p, pillars.damagePct / 100, SERAPH, null);
+				if (pillars.launch > 0) {
+					Net.to(p, new Net.Push(0, (float) pillars.launch, 0)); // 1.15 is about 7 blocks up
+				}
 			}
 		}
 	}
@@ -511,7 +575,8 @@ final class Attacks {
 			ServerPlayer t = targets.get(i % targets.size());
 			double a = f.random.nextDouble() * Math.PI * 2, r = i < targets.size() ? 0 : 6 + f.random.nextDouble() * 8;
 			Vec3 at = sea(t.position()).add(Math.cos(a) * r, 0, Math.sin(a) * r);
-			f.later(1 + i * 6, () -> comet(f, at, 40, 5, scatter + f.random.nextInt(3)));
+			f.later(1 + i * ticks(cfg().comets.gapSeconds), () -> comet(f, at, ticks(cfg().comets.fallSeconds), cfg().comets.radius,
+					scatter + (scatter > 0 ? f.random.nextInt(3) : 0)));
 		}
 	}
 
@@ -530,13 +595,16 @@ final class Attacks {
 		f.boss.anim("attack", "cast_comet");
 		f.sound(SoundEvents.WITHER_AMBIENT, 0.5f);
 		double turn = f.random.nextDouble() * Math.PI * 2;
-		for (int i = 0; i < 8; i++) {
-			double a = turn + Math.PI * 2 * i / 8;
-			comet(f, c.add(Math.cos(a) * 13, 0, Math.sin(a) * 13), 44, 4, i % 3 == 0 ? 4 : 0);
+		MetaConfig.Starfall star = cfg().starfall;
+		int ring = star.ringComets, cross = star.crossComets;
+		for (int i = 0; i < ring; i++) {
+			double a = turn + Math.PI * 2 * i / ring;
+			comet(f, c.add(Math.cos(a) * star.ringRadius, 0, Math.sin(a) * star.ringRadius), ticks(star.ringFallSeconds), star.ringCometRadius,
+					i % 3 == 0 ? star.ringScatter : 0);
 		}
-		for (int i = 0; i < 4; i++) {
-			double a = turn + Math.PI / 8 + Math.PI * 2 * i / 4;
-			comet(f, c.add(Math.cos(a) * 5, 0, Math.sin(a) * 5), 50, 3.2, 0);
+		for (int i = 0; i < cross; i++) {
+			double a = turn + Math.PI / Math.max(1, ring) + Math.PI * 2 * i / cross;
+			comet(f, c.add(Math.cos(a) * star.crossRadius, 0, Math.sin(a) * star.crossRadius), ticks(star.crossFallSeconds), star.crossCometRadius, 0);
 		}
 	}
 
@@ -544,7 +612,7 @@ final class Attacks {
 		ServerLevel level = f.level;
 		Net.telegraph(level, Net.CIRCLE, target, radius, 0, 0, delay, Palette.WOUND);
 		Vec3 from = target.add(Arena.HOLE_DIR.scale(55)).add(0, 8, 0);
-		MetaSkull c = MetaSkull.shoot(level, MetaSkull.COMET, from, target.subtract(from).scale(1.0 / delay), delay + 4, 0.28);
+		MetaSkull c = MetaSkull.shoot(level, MetaSkull.COMET, from, target.subtract(from).scale(1.0 / delay), delay + 4, cfg().comets.damagePct / 100);
 		c.target = target;
 		c.onImpact = s -> {
 			Net.burst(level, Net.FLASH, target.add(0, 1, 0), radius, Palette.WOUND);
@@ -557,7 +625,7 @@ final class Attacks {
 				}
 			}
 			if (scatter > 0) {
-				skullRing(f, target.add(0, 1.2, 0), scatter, MetaSkull.OSSIFIED, 0.28, 130);
+				skullRing(f, target.add(0, 1.2, 0), scatter, MetaSkull.OSSIFIED, cfg().comets.scatterSpeed / 20, ticks(cfg().comets.scatterLifeSeconds));
 			}
 		};
 	}

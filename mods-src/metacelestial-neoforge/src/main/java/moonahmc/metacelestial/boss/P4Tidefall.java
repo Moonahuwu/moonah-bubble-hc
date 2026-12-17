@@ -11,7 +11,7 @@ import net.minecraft.world.phys.Vec3;
  * At 50% the boss screams and splits.
  */
 final class P4Tidefall extends Phase {
-	private int cherubIn = 120;
+	private int cherubIn;
 
 	P4Tidefall(Fight f) {
 		super(f);
@@ -19,31 +19,24 @@ final class P4Tidefall extends Phase {
 
 	@Override
 	double floor() {
-		return 0.50;
+		return cfg().phaseStart(5);
 	}
 
 	@Override
 	void start() {
 		f.placeGeysers(false);
-		attackIn = 60;
+		attackIn = ticks(cfg().phase4.attacks.firstSeconds);
+		cherubIn = ticks(cfg().phase4.cherubFirstSeconds);
 	}
 
 	@Override
 	void tick() {
 		if (--cherubIn <= 0) {
-			cherubIn = 400;
-			cherubs(f, 2, 2 + f.n);
+			cherubIn = ticks(cfg().phase4.cherubEverySeconds);
+			cherubs(f, cfg().phase4.cherubsAtOnce, cfg().phase4.cherubCap.of(f.n));
 		}
-		if (!attackDue(75, 105)) {
-			return;
-		}
-		switch (cycle++ % 5) {
-			case 0 -> Attacks.cometFall(f, Math.min(4, 1 + f.n), 6);
-			case 1 -> Attacks.waterPillars(f);
-			case 2 -> Attacks.gravityWells(f);
-			case 3 -> Attacks.volley(f, 26 + f.random.nextInt(10), 0.4, 0.55);
-			default -> Attacks.cometFall(f, Math.min(5, 2 + f.n), 7);
-		}
+		// by default: comet fall, water pillars, gravity wells, volley, a heavier comet fall (phase4.attacks in the config)
+		rotate(cfg().phase4.attacks, f.n);
 	}
 
 	/** Bring in up to `count` Fallen Cherubim, never more than `cap` at once. */
@@ -51,6 +44,8 @@ final class P4Tidefall extends Phase {
 		int have = f.level.getEntities(Content.CHERUB.get(), e -> e.isAlive()).size();
 		for (int i = 0; i < count && have + i < cap; i++) {
 			FallenCherub c = new FallenCherub(Content.CHERUB.get(), f.level);
+			Fight.attribute(c, net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH, cfg().cherubs.health);
+			c.setHealth(c.getMaxHealth());
 			double a = f.random.nextDouble() * Math.PI * 2;
 			Vec3 at = f.boss.center().add(Math.cos(a) * 10, 6 + f.random.nextDouble() * 4, Math.sin(a) * 10);
 			c.setPos(at.x, at.y, at.z);

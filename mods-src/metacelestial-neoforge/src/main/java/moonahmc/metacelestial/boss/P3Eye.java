@@ -28,8 +28,6 @@ import java.util.UUID;
  * Skulls, halo slashes and twin beams keep coming meanwhile, so the others have something to do.
  */
 final class P3Eye extends Phase {
-	/** How far from the boss's middle the Eye floats. */
-	static final double ORBIT = 11;
 	private static final int BLINK = 12;
 	private MetaTarget eye;
 	private ServerPlayer watched;
@@ -45,7 +43,7 @@ final class P3Eye extends Phase {
 
 	@Override
 	double floor() {
-		return 0.65;
+		return cfg().phaseStart(4);
 	}
 
 	@Override
@@ -61,7 +59,7 @@ final class P3Eye extends Phase {
 		offset = offsetGoal = spot(null);
 		eye = MetaTarget.spawn(f, MetaTarget.EYE, 0, f.boss.center().add(offset));
 		f.placeGeysers(false);
-		attackIn = 100;
+		attackIn = ticks(cfg().phase3.whileEyeOpen.firstSeconds);
 		Net.banner(f.level, "metacelestial.banner.eye", Palette.GOLD, 180);
 		f.sound(SoundEvents.RESPAWN_ANCHOR_SET_SPAWN, 0.5f);
 		f.sound(SoundEvents.ENDER_EYE_DEATH, 0.5f);
@@ -77,7 +75,7 @@ final class P3Eye extends Phase {
 		Vec3 best = null;
 		for (int i = 0; i < 12; i++) {
 			double yaw = toward + (f.random.nextDouble() - 0.5) * Math.toRadians(150), up = Math.toRadians(10 + f.random.nextDouble() * 45);
-			Vec3 v = new Vec3(Math.cos(yaw) * Math.cos(up), Math.sin(up), Math.sin(yaw) * Math.cos(up)).scale(ORBIT);
+			Vec3 v = new Vec3(Math.cos(yaw) * Math.cos(up), Math.sin(up), Math.sin(yaw) * Math.cos(up)).scale(cfg().phase3.eyeDistance);
 			if (from == null || v.distanceTo(from) > 6) {
 				return v;
 			}
@@ -114,13 +112,8 @@ final class P3Eye extends Phase {
 	@Override
 	void tick() {
 		if (done) {
-			if (attackDue(70, 100)) {
-				switch (cycle++ % 3) {
-					case 0 -> Attacks.volley(f, 26, 0.45, 0.55);
-					case 1 -> Attacks.twinBeams(f);
-					default -> Attacks.haloSlash(f);
-				}
-			}
+			// by default: volley, twin beams, halo slash (phase3.afterEye in the config)
+			rotate(cfg().phase3.afterEye, f.n);
 			return;
 		}
 		if (eye == null || eye.isRemoved()) {
@@ -150,13 +143,8 @@ final class P3Eye extends Phase {
 		} else {
 			eye.index(0);
 		}
-		if (attackDue(110, 140)) {
-			switch (cycle++ % 3) {
-				case 0 -> Attacks.volley(f, 10, 0.45, 0.5);
-				case 1 -> Attacks.haloSlash(f);
-				default -> Attacks.twinBeams(f);
-			}
-		}
+		// by default: a small volley, halo slash, twin beams (phase3.whileEyeOpen in the config)
+		rotate(cfg().phase3.whileEyeOpen, f.n);
 	}
 
 	/** Time's up for the player it was watching. */
@@ -170,7 +158,7 @@ final class P3Eye extends Phase {
 			Net.burst(f.level, Net.RIPPLE, Attacks.sea(p.position()), 4, Palette.BONE);
 		} else {
 			Net.to(p, new Net.Burst(Net.FLASH, to.x, to.y, to.z, 3f, Palette.BONE));
-			Attacks.hurt(p, 0.15, Attacks.SERAPH, null);
+			Attacks.hurt(p, cfg().phase3.gazeDamagePct / 100, Attacks.SERAPH, null);
 			Collapse.give(p, Metacelestial.config.phase3EyeCollapseSeconds);
 		}
 		move();
@@ -224,7 +212,7 @@ final class P3Eye extends Phase {
 		f.sound(SoundEvents.GLASS_BREAK, 0.5f);
 		f.sound(SoundEvents.WITHER_HURT, 0.7f);
 		Net.banner(f.level, "metacelestial.banner.shield_broken", Palette.MINT, 80);
-		attackIn = 60;
+		attackIn = ticks(cfg().phase3.afterEye.firstSeconds);
 		f.sync();
 	}
 

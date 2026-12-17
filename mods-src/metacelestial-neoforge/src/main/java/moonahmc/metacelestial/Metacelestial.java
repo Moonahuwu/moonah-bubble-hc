@@ -28,7 +28,7 @@ public final class Metacelestial {
 	public static MetaConfig config = new MetaConfig();
 
 	public Metacelestial(IEventBus modBus) {
-		config = MetaConfig.load(FMLPaths.CONFIGDIR.get().resolve("metacelestial.json"));
+		loadConfig();
 		Content.register(modBus);
 		modBus.addListener(Net::register);
 		Arena.init(); // the arena dimension: its border, who is in it, the fight's saved state
@@ -39,6 +39,11 @@ public final class Metacelestial {
 		FallenStars.init(); // dying in the arena: a star teammates can touch
 		Collapse.init(); // Metastellar Collapse gives back the maximum health it took when it ends
 		NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> MetaCommand.register(e.getDispatcher()));
+	}
+
+	/** Read config/metacelestial.json (again): at start, and for /metacelestial reload. */
+	public static void loadConfig() {
+		config = MetaConfig.load(FMLPaths.CONFIGDIR.get().resolve("metacelestial.json"));
 	}
 
 	public static ResourceLocation id(String path) {

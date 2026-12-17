@@ -1,5 +1,6 @@
 package moonahmc.metacelestial.boss;
 
+import moonahmc.metacelestial.MetaConfig;
 import moonahmc.metacelestial.Metacelestial;
 import moonahmc.metacelestial.Net;
 import moonahmc.metacelestial.Palette;
@@ -24,18 +25,18 @@ import java.util.List;
  * <p>
  * Alone: the body doesn't attack while the Halo is anchored, and the anchor lasts 12 seconds.
  * <p>
- * The Halo has a clock too (twice mechanicPatienceSeconds, and hurting the Halo winds it back up): leave it alone that
+ * The Halo has a clock too (phase5.haloPatienceSeconds, and hurting the Halo winds it back up): leave it alone that
  * long and the body answers with a Metastellar Collapse.
  */
 final class P5Sundered extends Phase {
 	private SunderedHalo halo;
 	private boolean broken;
 	private Vec3 hold;
-	private int cherubIn = 200;
+	private int cherubIn;
 	private int patience, patienceFull;
 	private float haloSeen = 1;
 	// the tether
-	private int tetherIn = 160, tetherTicks, tetherHits;
+	private int tetherIn, tetherTicks, tetherHits;
 	private ServerPlayer tethered;
 	private MetaTarget knot;
 
@@ -45,7 +46,7 @@ final class P5Sundered extends Phase {
 
 	@Override
 	double floor() {
-		return 0.35;
+		return cfg().phaseStart(6);
 	}
 
 	@Override
@@ -57,10 +58,12 @@ final class P5Sundered extends Phase {
 	void start() {
 		hold = new Vec3(f.anchor.x, Arena.SURFACE + Fight.HOVER, f.anchor.z);
 		f.boss.anim("phase", "split");
-		patience = patienceFull = Metacelestial.config.mechanicPatienceSeconds * 40;
+		patience = patienceFull = ticks(cfg().phase5.haloPatienceSeconds);
+		cherubIn = ticks(cfg().phase5.cherubFirstSeconds);
+		tetherIn = ticks(cfg().phase5.tetherFirstSeconds);
 		halo = SunderedHalo.spawn(f, f.boss.center().add(0, 3, 0));
 		f.placeGeysers(true);
-		attackIn = 120;
+		attackIn = ticks(cfg().phase5.whileHaloOut.firstSeconds);
 		Net.banner(f.level, "metacelestial.banner.halo", Palette.GOLD, 160);
 		f.sound(SoundEvents.TOTEM_USE, 0.5f);
 		Net.burst(f.level, Net.FLASH, f.boss.center(), 8, Palette.GOLD);
@@ -80,14 +83,8 @@ final class P5Sundered extends Phase {
 	@Override
 	void tick() {
 		if (broken) {
-			if (attackDue(70, 100)) {
-				switch (cycle++ % 4) {
-					case 0 -> Attacks.volley(f, 28, 0.4, 0.55);
-					case 1 -> Attacks.cometFall(f, Math.min(3, f.n), 6);
-					case 2 -> Attacks.twinBeams(f);
-					default -> Attacks.rotRain(f, 3 + f.n);
-				}
-			}
+			// by default: volley, comet fall, twin beams, rot rain (phase5.afterHalo in the config)
+			rotate(cfg().phase5.afterHalo, f.n);
 			return;
 		}
 		if (halo == null || halo.isRemoved()) {
@@ -108,23 +105,22 @@ final class P5Sundered extends Phase {
 			return;
 		}
 		if (--cherubIn <= 0) {
-			cherubIn = 360;
-			P4Tidefall.cherubs(f, 2, 1 + f.n);
+			cherubIn = ticks(cfg().phase5.cherubEverySeconds);
+			P4Tidefall.cherubs(f, cfg().phase5.cherubsAtOnce, cfg().phase5.cherubCap.of(f.n));
 		}
 		if (tethered == null && f.canAttack() && --tetherIn <= 0) {
-			tetherIn = 240 + f.random.nextInt(80);
+			int min = ticks(cfg().phase5.tetherEveryMinSeconds), max = ticks(cfg().phase5.tetherEveryMaxSeconds);
+			tetherIn = min + f.random.nextInt(Math.max(1, max - min));
 			startTether();
 		}
-		if (attackDue(110, 150)) {
+		// by default: a volley, then rot rain (phase5.whileHaloOut in the config)
+		MetaConfig.Rotation r = cfg().phase5.whileHaloOut;
+		if (due(r)) {
 			// only at players who stayed near the body
-			List<ServerPlayer> near = nearBody(60);
+			List<ServerPlayer> near = nearBody(cfg().phase5.bodyRange);
 			if (!near.isEmpty()) {
 				f.focus = near.get(f.random.nextInt(near.size()));
-				if (cycle++ % 2 == 0) {
-					Attacks.volley(f, 16, 0.45, 0.5);
-				} else {
-					Attacks.rotRain(f, 2 + near.size());
-				}
+				Attacks.play(f, r, next(r), near.size());
 			}
 		}
 	}
@@ -142,13 +138,13 @@ final class P5Sundered extends Phase {
 	// ---- Rot Tether
 
 	private void startTether() {
-		List<ServerPlayer> near = nearBody(40);
+		List<ServerPlayer> near = nearBody(cfg().phase5.tetherRange);
 		if (near.isEmpty()) {
 			return;
 		}
 		tethered = near.get(f.random.nextInt(near.size()));
-		tetherTicks = 160;
-		tetherHits = 2;
+		tetherTicks = ticks(cfg().phase5.tetherSeconds);
+		tetherHits = cfg().phase5.tetherKnotHits;
 		knot = MetaTarget.spawn(f, MetaTarget.TETHER, 0, knotAt());
 		f.sound(SoundEvents.GUARDIAN_ATTACK, 0.5f);
 		Net.to(tethered, new Net.Banner("metacelestial.banner.tethered", Palette.WOUND, 80));
@@ -162,7 +158,8 @@ final class P5Sundered extends Phase {
 		if (tethered == null) {
 			return;
 		}
-		boolean gone = !tethered.isAlive() || tethered.isSpectator() || tethered.level() != f.level || tethered.distanceTo(f.boss) > 48;
+		boolean gone = !tethered.isAlive() || tethered.isSpectator() || tethered.level() != f.level
+				|| tethered.distanceTo(f.boss) > cfg().phase5.tetherBreakDistance;
 		if (gone || --tetherTicks <= 0 || knot == null || knot.isRemoved()) {
 			endTether(false);
 			return;
@@ -174,7 +171,7 @@ final class P5Sundered extends Phase {
 			Net.beam(f.level, a, b, 0.5, 6, Palette.WOUND);
 		}
 		if (tetherTicks % 20 == 0) {
-			Attacks.hurt(tethered, 0.04, Attacks.ROT, null);
+			Attacks.hurt(tethered, cfg().phase5.tetherDamagePct / 100, Attacks.ROT, null);
 		}
 	}
 
@@ -218,8 +215,8 @@ final class P5Sundered extends Phase {
 		Net.banner(f.level, "metacelestial.banner.halo_broken", Palette.MINT, 100);
 		f.sound(SoundEvents.WITHER_HURT, 0.6f);
 		f.boss.anim("phase", "roar");
-		f.stagger(60, 1.0);
-		attackIn = 80;
+		f.stagger(ticks(cfg().phase5.brokenStaggerSeconds), 1.0);
+		attackIn = ticks(cfg().phase5.afterHalo.firstSeconds);
 		f.placeGeysers(false);
 		f.sync();
 	}

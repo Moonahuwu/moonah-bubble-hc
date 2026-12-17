@@ -34,8 +34,6 @@ import java.util.UUID;
  * No pathfinding: the sea is flat and open, so it just runs at its target.
  */
 public final class DyingStar extends Monster {
-	/** A player can be hit by a Dying Star once in this many ticks, whichever star it is. */
-	private static final int HIT_EVERY = 20;
 	/** When each player was last hit by one (the level's game time). */
 	private static final Map<UUID, Long> LAST_HIT = new HashMap<>();
 	private ServerPlayer prey;
@@ -50,6 +48,9 @@ public final class DyingStar extends Monster {
 	/** Bring one in at this spot on the sea, with a flash. */
 	static DyingStar spawn(Fight f, Vec3 at) {
 		DyingStar s = new DyingStar(Content.DYING_STAR.get(), f.level);
+		Fight.attribute(s, net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH, Metacelestial.config.dyingStarHealth);
+		Fight.attribute(s, net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED, Metacelestial.config.dyingStarSpeed);
+		s.setHealth(s.getMaxHealth());
 		s.setPos(at.x, Arena.SURFACE, at.z);
 		s.setYRot(f.random.nextFloat() * 360);
 		f.level.addFreshEntity(s);
@@ -112,7 +113,8 @@ public final class DyingStar extends Monster {
 			swing(InteractionHand.MAIN_HAND);
 			long now = level.getGameTime();
 			Long last = LAST_HIT.get(prey.getUUID());
-			if (last == null || now - last >= HIT_EVERY || now < last) {
+			// a player is hit once in dyingStarHitSeconds, whichever star it is
+			if (last == null || now - last >= moonahmc.metacelestial.MetaConfig.ticks(Metacelestial.config.dyingStarHitSeconds) || now < last) {
 				// a flat little hit, and nothing else: no Wither, and its own damage type so that it is the same on Hard
 				// as on Easy (a mob's ordinary attack is half as much again on Hard, which a hardcore world always is)
 				if (prey.hurt(damageSources().source(Attacks.STAR, this), (float) Metacelestial.config.dyingStarDamage)) {

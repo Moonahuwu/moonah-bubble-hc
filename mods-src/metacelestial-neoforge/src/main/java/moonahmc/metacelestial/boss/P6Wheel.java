@@ -43,18 +43,19 @@ final class P6Wheel extends Phase {
 	static final byte JACKPOT = 0, BUST = 1, GRACE = 2, ROT_TIDE = 3, LOW_HEAVEN = 4, MIRROR = 5;
 	static final String[] NAMES = {"jackpot", "bust", "grace", "rot_tide", "low_heaven", "mirror"};
 	static final int[] COLORS = {Palette.GOLD, Palette.WOUND, Palette.MINT, Palette.ROYAL_ROT, Palette.BLUSH, Palette.BONE};
-	static final int SPIN_TICKS = 80, OUTCOME_TICKS = 300;
 	private static final net.minecraft.resources.ResourceLocation LOW_GRAVITY = Metacelestial.id("low_heaven");
 
-	private int spinIn = 100, spinning, result, busts;
+	private int spinIn, spinning, spinFull = 80, result, busts;
 	private byte active = -1;
-	private int activeTicks;
+	private int activeTicks, activeFull = 300;
 	/** Debug: the next spin lands here whatever anyone does. */
 	private int forced = -1;
 	private MetaTarget pointer;
 	private final Map<UUID, Integer> nudged = new HashMap<>();
 	private final List<MetaIllusion> illusions = new ArrayList<>();
 	private final List<Vec3> bubbles = new ArrayList<>();
+	/** How big the bubbles were made (the setting may change while they're there). */
+	private double bubbleRadius = 4;
 	private Vec3 mirrorSpot;
 
 	P6Wheel(Fight f) {
@@ -63,13 +64,14 @@ final class P6Wheel extends Phase {
 
 	@Override
 	double floor() {
-		return 0.20;
+		return cfg().phaseStart(7);
 	}
 
 	@Override
 	void start() {
 		f.placeGeysers(false);
-		attackIn = 140;
+		spinIn = ticks(cfg().phase6.firstSpinSeconds);
+		attackIn = ticks(cfg().phase6.attacks.firstSeconds);
 		Net.banner(f.level, "metacelestial.banner.wheel", Palette.GOLD, 160);
 	}
 
@@ -91,7 +93,7 @@ final class P6Wheel extends Phase {
 				pointer.center(pointerAt());
 			}
 			if (spinning % 5 == 0) {
-				f.level.playSound(null, f.boss.blockPosition(), SoundEvents.NOTE_BLOCK_HAT.value(), SoundSource.HOSTILE, 4f, 0.8f + (SPIN_TICKS - spinning) / 100f);
+				f.level.playSound(null, f.boss.blockPosition(), SoundEvents.NOTE_BLOCK_HAT.value(), SoundSource.HOSTILE, 4f, 0.8f + (spinFull - spinning) / 100f);
 			}
 			if (--spinning == 0) {
 				land();
@@ -105,12 +107,9 @@ final class P6Wheel extends Phase {
 			startSpin();
 		}
 		// its ordinary attacks go on, less often: the wheel is the star
-		if (active != MIRROR && attackDue(150, 200)) {
-			switch (cycle++ % 3) {
-				case 0 -> Attacks.volley(f, 26, 0.35, 0.55);
-				case 1 -> Attacks.haloSlash(f);
-				default -> Attacks.rotRain(f, 2 + f.n);
-			}
+		// (by default: volley, halo slash, rot rain: phase6.attacks in the config)
+		if (active != MIRROR) {
+			rotate(cfg().phase6.attacks, f.n);
 		}
 	}
 
@@ -120,7 +119,7 @@ final class P6Wheel extends Phase {
 
 	private void startSpin() {
 		spinIn = Metacelestial.config.phase6SpinInterval * 20;
-		spinning = SPIN_TICKS;
+		spinning = spinFull = ticks(cfg().phase6.spinSeconds);
 		result = f.random.nextInt(6);
 		if (busts >= 2 && result == BUST) {
 			result = (result + 1 + f.random.nextInt(5)) % 6; // pity
@@ -128,7 +127,7 @@ final class P6Wheel extends Phase {
 		nudged.clear();
 		pointer = MetaTarget.spawn(f, MetaTarget.POINTER, 0, pointerAt());
 		f.sound(SoundEvents.BEACON_POWER_SELECT, 1.0f);
-		Net.banner(f.level, "metacelestial.banner.spin", Palette.GOLD, SPIN_TICKS);
+		Net.banner(f.level, "metacelestial.banner.spin", Palette.GOLD, spinFull);
 		f.sync();
 	}
 
@@ -138,7 +137,7 @@ final class P6Wheel extends Phase {
 			return;
 		}
 		Integer last = nudged.get(by.getUUID());
-		if (last != null && f.phaseTicks - last < 8) {
+		if (last != null && f.phaseTicks - last < ticks(cfg().phase6.nudgeSeconds)) {
 			return;
 		}
 		nudged.put(by.getUUID(), f.phaseTicks);
@@ -158,16 +157,16 @@ final class P6Wheel extends Phase {
 			forced = -1;
 		}
 		active = (byte) result;
-		activeTicks = OUTCOME_TICKS;
+		activeTicks = activeFull = ticks(cfg().phase6.outcomeSeconds);
 		busts = active == BUST ? busts + 1 : 0;
 		Net.banner(f.level, "metacelestial.wheel." + NAMES[active], COLORS[active], 100);
 		Net.burst(f.level, Net.FLASH, f.boss.center().add(0, 5, 0), 6, COLORS[active]);
 		f.sound(SoundEvents.PLAYER_LEVELUP, active == BUST || active == ROT_TIDE ? 0.5f : 1.2f);
 		switch (active) {
-			case JACKPOT -> f.stagger(OUTCOME_TICKS, 2.0);
+			case JACKPOT -> f.stagger(activeFull, cfg().phase6.jackpotDamageMult);
 			case BUST -> {
 				f.nova.start(true);
-				activeTicks = 100;
+				activeTicks = ticks(cfg().phase6.bustSeconds);
 			}
 			case GRACE -> FallenStars.grace = true;
 			case ROT_TIDE -> bubbles();
@@ -193,7 +192,7 @@ final class P6Wheel extends Phase {
 			case GRACE -> {
 				if (activeTicks % 40 == 0) {
 					for (ServerPlayer p : f.live()) {
-						p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 60, 1, false, false, true));
+						p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 60, cfg().phase6.graceRegenLevel - 1, false, false, true));
 					}
 				}
 			}
@@ -208,7 +207,7 @@ final class P6Wheel extends Phase {
 				if (activeTicks % 20 == 0) {
 					for (ServerPlayer p : f.live()) {
 						if ((Attacks.onSea(p) && p.onGround() || p.isInWater()) && !inBubble(p)) {
-							Attacks.hurt(p, 0.05, Attacks.ROT, null);
+							Attacks.hurt(p, cfg().phase6.rotTideDamagePct / 100, Attacks.ROT, null);
 						}
 					}
 				}
@@ -251,7 +250,7 @@ final class P6Wheel extends Phase {
 			return;
 		}
 		if (low && g.getModifier(LOW_GRAVITY) == null) {
-			g.addTransientModifier(new AttributeModifier(LOW_GRAVITY, -0.65, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+			g.addTransientModifier(new AttributeModifier(LOW_GRAVITY, cfg().phase6.lowHeavenGravityPct / 100 - 1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
 		} else if (!low) {
 			g.removeModifier(LOW_GRAVITY);
 		}
@@ -260,19 +259,21 @@ final class P6Wheel extends Phase {
 	/** Mint circles on the water where the tide doesn't reach. */
 	private void bubbles() {
 		bubbles.clear();
+		bubbleRadius = cfg().phase6.rotTideBubbleRadius;
 		List<ServerPlayer> live = f.live();
-		for (int i = 0; i < 4 + f.n; i++) {
+		double size = cfg().phase6.rotTideBubbleRadius;
+		for (int i = 0, count = cfg().phase6.rotTideBubbles.of(f.n); i < count; i++) {
 			Vec3 near = live.isEmpty() ? f.anchor : live.get(i % live.size()).position();
 			double a = f.random.nextDouble() * Math.PI * 2, r = i < live.size() ? 5 + f.random.nextDouble() * 4 : 10 + f.random.nextDouble() * 14;
 			Vec3 at = new Vec3(near.x + Math.cos(a) * r, Arena.SURFACE, near.z + Math.sin(a) * r);
 			bubbles.add(at);
-			Net.telegraph(f.level, Net.RING, at, 4, 4, 0, OUTCOME_TICKS, Palette.MINT);
+			Net.telegraph(f.level, Net.RING, at, size, size, 0, activeFull, Palette.MINT);
 		}
 	}
 
 	private boolean inBubble(ServerPlayer p) {
 		for (Vec3 b : bubbles) {
-			if (Attacks.flat(p.position(), b) <= 4) {
+			if (Attacks.flat(p.position(), b) <= bubbleRadius) {
 				return true;
 			}
 		}
@@ -286,7 +287,7 @@ final class P6Wheel extends Phase {
 		Vec3 c = new Vec3(f.boss.getX(), Arena.SURFACE + Fight.HOVER, f.boss.getZ());
 		for (int i = 0; i < 3; i++) {
 			double a = start + Math.PI * 2 * i / 3;
-			Vec3 at = c.add(Math.cos(a) * 14, 0, Math.sin(a) * 14);
+			Vec3 at = c.add(Math.cos(a) * cfg().phase6.mirrorDistance, 0, Math.sin(a) * cfg().phase6.mirrorDistance);
 			Net.burst(f.level, Net.FLASH, at.add(0, 2.6, 0), 7, Palette.BONE);
 			if (i == real) {
 				mirrorSpot = at;

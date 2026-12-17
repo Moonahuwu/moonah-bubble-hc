@@ -43,7 +43,7 @@ public final class Nova {
 
 	void phaseStarted() {
 		fired = 0;
-		quiet = Math.max(quiet, 400);
+		quiet = Math.max(quiet, MetaConfig.ticks(Metacelestial.config.novaPhaseQuietSeconds));
 	}
 
 	public boolean charging() {
@@ -67,7 +67,7 @@ public final class Nova {
 			return;
 		}
 		meter = Math.min(1, meter + 1.0 / (Metacelestial.config.novaMeterSeconds * 20.0));
-		int most = f.phase == 7 ? 2 : 1;
+		int most = f.phase == 7 ? Metacelestial.config.novaPerPhase7 : Metacelestial.config.novaPerPhase;
 		if (meter >= 1 && quiet <= 0 && fired < most && !f.logic.shielded() && f.logic.novaAllowed()) {
 			start(false);
 		}
@@ -80,12 +80,12 @@ public final class Nova {
 		}
 		MetaConfig c = Metacelestial.config;
 		mini = small;
-		total = charging = (small ? Math.max(40, c.novaChargeSeconds * 10) : c.novaChargeSeconds * 20);
-		fullRadius = radius = small ? Math.min(80, c.novaRadius) : c.novaRadius;
-		damage = small ? 0.6 : 1.2;
-		threshold = c.novaStaggerThresholdPct / 100.0 * (small ? 0.5 : 1);
+		total = charging = small ? MetaConfig.ticks(c.miniNovaChargeSeconds) : c.novaChargeSeconds * 20;
+		fullRadius = radius = small ? c.miniNovaRadius : c.novaRadius;
+		damage = (small ? c.miniNovaDamagePct : c.novaDamagePct) / 100;
+		threshold = (small ? c.miniNovaStaggerThresholdPct : c.novaStaggerThresholdPct) / 100.0;
 		done = 0;
-		hold = f.boss.position().add(0, small ? 8 : 15, 0);
+		hold = f.boss.position().add(0, small ? c.miniNovaRise : c.novaRise, 0);
 		f.boss.anim("nova", "nova_charge");
 		f.sound(SoundEvents.BEACON_ACTIVATE, 0.5f);
 		f.sound(SoundEvents.WITHER_SPAWN, 0.5f);
@@ -117,14 +117,14 @@ public final class Nova {
 				broken();
 			}
 		} else if (share >= 0.004) {
-			meter = Math.min(1, meter + share * 1.5); // a big burst wakes it up
+			meter = Math.min(1, meter + share * Metacelestial.config.novaMeterPerDamage); // a big burst wakes it up
 		}
 	}
 
 	private void broken() {
 		charging = 0;
 		meter = 0;
-		quiet = 200;
+		quiet = MetaConfig.ticks(Metacelestial.config.novaRestSeconds);
 		if (!mini) {
 			fired++;
 		}
@@ -134,7 +134,7 @@ public final class Nova {
 		f.sound(SoundEvents.GLASS_BREAK, 0.5f);
 		f.sound(SoundEvents.TOTEM_USE, 1.4f);
 		f.boss.anim("nova", "nova_release");
-		f.stagger(80, 1.5);
+		f.stagger(MetaConfig.ticks(Metacelestial.config.novaBrokenStaggerSeconds), Metacelestial.config.novaBrokenDamageMult);
 	}
 
 	private void detonate() {
@@ -149,12 +149,12 @@ public final class Nova {
 			if (p.position().distanceTo(c) <= radius) {
 				boolean under = Attacks.dived(p, 2.0);
 				p.level().playSound(null, p.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 2f, under ? 0.4f : 0.8f);
-				Attacks.hurt(p, damage * (under ? 0.1 : 1), Attacks.NOVA, null);
+				Attacks.hurt(p, damage * (under ? Metacelestial.config.novaUnderwaterPct / 100 : 1), Attacks.NOVA, null);
 			}
 		}
 		scorch(live);
 		meter = 0;
-		quiet = 200;
+		quiet = MetaConfig.ticks(Metacelestial.config.novaRestSeconds);
 		if (!mini) {
 			fired++;
 		}
@@ -165,17 +165,19 @@ public final class Nova {
 	private void scorch(List<ServerPlayer> live) {
 		List<Vec3> spots = new ArrayList<>();
 		List<Double> sizes = new ArrayList<>();
+		int time = MetaConfig.ticks(Metacelestial.config.novaScorchSeconds);
+		double share = Metacelestial.config.novaScorchDamagePct / 100;
 		for (ServerPlayer p : live) {
-			for (int i = 0; i < 3; i++) {
+			for (int i = 0, patches = Metacelestial.config.novaScorchPatches; i < patches; i++) {
 				double a = f.random.nextDouble() * Math.PI * 2, r = i == 0 ? f.random.nextDouble() * 3 : 6 + f.random.nextDouble() * 16;
 				Vec3 at = new Vec3(p.getX() + Math.cos(a) * r, Arena.SURFACE, p.getZ() + Math.sin(a) * r);
 				double size = 5 + f.random.nextDouble() * 3;
 				spots.add(at);
 				sizes.add(size);
-				Net.telegraph(f.level, Net.SCORCH, at, size, 0, 0, 100, Palette.BLUSH);
+				Net.telegraph(f.level, Net.SCORCH, at, size, 0, 0, time, Palette.BLUSH);
 			}
 		}
-		f.during(10, 100, i -> {
+		f.during(10, time, i -> {
 			if (i % 20 != 0) {
 				return;
 			}
@@ -185,7 +187,7 @@ public final class Nova {
 				}
 				for (int k = 0; k < spots.size(); k++) {
 					if (Attacks.flat(p.position(), spots.get(k)) <= sizes.get(k)) {
-						Attacks.hurt(p, 0.03, Attacks.ROT, null);
+						Attacks.hurt(p, share, Attacks.ROT, null);
 						p.level().playSound(null, BlockPos.containing(p.position()), SoundEvents.FIRE_EXTINGUISH, SoundSource.HOSTILE, 0.4f, 1.4f);
 						break;
 					}

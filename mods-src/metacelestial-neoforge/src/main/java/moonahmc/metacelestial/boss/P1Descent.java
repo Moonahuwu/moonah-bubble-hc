@@ -12,26 +12,18 @@ final class P1Descent extends Phase {
 
 	@Override
 	double floor() {
-		return 0.85;
+		return cfg().phaseStart(2);
 	}
 
 	@Override
 	void start() {
 		f.placeGeysers(false);
-		attackIn = 40;
+		attackIn = ticks(cfg().phase1.attacks.firstSeconds);
 	}
 
 	@Override
 	void tick() {
-		if (!attackDue(80, 115)) {
-			return;
-		}
-		switch (cycle++ % 6) {
-			case 0, 3 -> Attacks.volley(f, 12 + f.random.nextInt(5), 0.5, 0.5);
-			case 1 -> Attacks.lattice(f);
-			case 2 -> Attacks.haloSlash(f);
-			case 4 -> Attacks.rotRain(f, 2 + Math.min(3, f.n));
-			default -> Attacks.haloSlash(f);
-		}
+		// by default: volley, lattice wall, halo slash, volley, rot rain, halo slash (phase1.attacks in the config)
+		rotate(cfg().phase1.attacks, f.n);
 	}
 }

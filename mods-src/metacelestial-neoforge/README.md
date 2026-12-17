@@ -4,14 +4,52 @@ A raid boss in seven phases, in its own mod (`metacelestial`). You summon it wit
 Wither, and fight it on a walkable sea under a black hole. It is built for a team with guns, elytra and odd builds, but
 one player can finish it.
 
-It needs GeckoLib (already in the pack) and nothing else. It does not need Bubble or the pack's server, so it can be
-tried alone in singleplayer. Built for NeoForge 21.1.267.
+It needs GeckoLib (already in the pack) and nothing else. **It is a mod of its own and stays one**: its own jar, its
+own config, nothing of Bubble's in it and nothing of it in Bubble. It does not need Bubble or the pack's server, so it
+can be tried alone in singleplayer, and it runs next to Bubble when both are there (see *What was tested*). Built for
+NeoForge 21.1.267.
 
-**Status: 0.2.4, second playable build.** It runs from the summoning to the way out. 0.2.0 reworked phases 2 and 3,
+**Status: 0.2.5, second playable build.** It runs from the summoning to the way out. 0.2.0 reworked phases 2 and 3,
 added a debuff and a pack of adds, and changed most of what the fight looks like (see *New in 0.2.0*); 0.2.1 to
-0.2.3 change the black hole, 0.2.2 adds bent light, 0.2.3 gives the debuff hearts of its own, and 0.2.4 gives the
-skulls and the Dying Stars the game's own looks back. It has been checked by scripted runs in a development client
-(see *What was tested*), not yet by people playing it, and it is not in `pack/` yet.
+0.2.3 change the black hole, 0.2.2 adds bent light, 0.2.3 gives the debuff hearts of its own, 0.2.4 gives the
+skulls and the Dying Stars the game's own looks back, and 0.2.5 gives the boss more health, makes its weaker hits
+harder and puts every number of the fight in the config. It has been checked by scripted runs in a development client
+(see *What was tested*), not yet by people playing it, and its jar is not in `pack/` yet.
+
+## New in 0.2.5
+
+- **7000 health for one player** (was 5000). The Halo of phase 5 is a quarter of that for each player, so it grew too.
+- **The weaker hits are harder.** A hit takes a share of your own maximum health and armour doesn't count against it,
+  so each number below is what a player in full diamond loses: that is the build these are set for, and any other
+  armour loses the same. The Halo Guillotine (30%), the Event Horizon Collapse (35%), a comet (28%) and the Nova (120%)
+  are as they were.
+
+  | | was | now | with 10 hearts |
+  |---|---|---|---|
+  | Fallen Cherub's bolt | 8% | 20% | 2 hearts |
+  | The wall of light | 8% | 20% | 2 hearts |
+  | Water Pillar | 10% | 22% | 2.2 |
+  | Ossified skull | 12% | 22% | 2.2 |
+  | Rot Rain | 15% | 25% | 2.5 |
+  | The Eye's gaze | 15% | 25% | 2.5 |
+  | Gravity Well | 18% | 25% | 2.5 |
+  | Void skull | 20% | 28% | 2.8 |
+  | Halo Slash | 22% | 28% | 2.8 |
+  | Twin Beams | 25% | 30% | 3 |
+
+  No hit ever did less than `damageFloor` (2 hearts), so with 10 hearts everything down to the Void skull took the
+  same 2 hearts before; the old percentages only showed on players with more health than that.
+- **A Dying Star's sword and a moth's bite**, the two hits that armour does take its share of, are set for diamond
+  too. A Dying Star hits for 8 before armour (was 2, which full diamond turned into a fifth of a heart): about one
+  heart through full diamond, 4 hearts with no armour. A moth bites for 5 (was 3).
+- **Every number of the fight is in `config/metacelestial.json`** (see *Settings*): the boss's health, armour and the
+  health each phase begins at; for every attack its damage, sizes, speeds, warning and timing; for every phase which
+  attacks it throws, in what order, how often, and how many skulls, circles and comets; the Nova and the Mini-Nova;
+  the wheel; the tether; the cherubim, the moths and the Dying Stars. `/metacelestial reload` reads the file again
+  without a restart, and a fight that is going uses the new numbers from then on.
+- **Your old config file is kept.** New settings are added to it with their defaults. `bossBaseHealth` and
+  `dyingStarDamage` take their new defaults only if the file still had the old ones (5000 and 2); a number you chose
+  is left alone.
 
 ## New in 0.2.4
 
@@ -188,12 +226,14 @@ It shrinks in the last phase and all but goes out when the boss dies.
 
 ## The fight
 
-- **Health** is 5000 for one player, plus 80% of that for each player after the first. It is worked out again when
+- **Health** is 7000 for one player, plus 80% of that for each player after the first. It is worked out again when
   someone arrives or leaves; the bar doesn't jump.
 - **Gates.** Each phase has a floor the health can't go below until the phase's task is done (the gold mark on the
   bar). A build that does absurd damage finishes phases fast but can't skip them.
-- **Damage to you** is a share of your own maximum health, so it means the same to every build. Anything that takes a
-  big piece is drawn on the water at least a second and a half before it lands.
+- **Damage to you** is a share of your own maximum health, and armour doesn't count against it, so it means the same
+  to every build: a skull takes 22% (Ossified) or 28% (Void) whether you wear diamond or nothing. Only a Dying Star's
+  sword and a moth's bite are ordinary hits. Anything that takes a big piece is drawn on the water at least a second
+  and a half before it lands.
 - **Nothing forces melee.** The only thing that stops bullets is the Horizon Veil in the last phase, and there are two
   ways through it without a sword.
 - **Leash.** If nobody is within 128 blocks for 10 seconds, the boss heals to the start of the phase and the phase's
@@ -225,14 +265,14 @@ While it is on you, your hearts are black with a rim that runs from orange to wh
 dark red rim), in a hardcore world too.
 
 You get it from the Eye's gaze (phase 3) and from the **wall of light**: when a task is left undone too long, a ring
-closes on the boss, and a second later a wall races out from it across the whole sea. Everyone it passes over takes 8%
+closes on the boss, and a second later a wall races out from it across the whole sea. Everyone it passes over takes 20%
 of their health and 15 seconds of the debuff. **Be a block under water when it passes** and it does nothing.
 
 ### Dying Stars
 
 Every 40 seconds a pack of wither skeletons flashes in near a player: two, and one more for each player. They
-are very fast, carry a stone sword, and hit for one heart (less through armour, and the same on Hard as on
-Easy), with no Wither and no other debuff. However many crowd one player, that player takes one hit a second from the
+are very fast, carry a stone sword, and hit for 4 hearts before armour: about one heart through full diamond (the
+same on Hard as on Easy), with no Wither and no other debuff. However many crowd one player, that player takes one hit a second from the
 lot of them. They are there to be in the way and to cost ammunition, and for one thing more: **they can't follow you
 under the water.** Dive, and the ones chasing you lose you and mill about for a few seconds. You still have to breathe
 down there.
@@ -278,26 +318,42 @@ for 30 seconds the fight is lost and the egg comes back at the overworld portal.
 
 ## Settings
 
-**Server: `config/metacelestial.json`** (made on first start; times in seconds, distances in blocks).
+**Server: `config/metacelestial.json`** (made on first start). Times are in seconds, distances in blocks, speeds in
+blocks a second, and a `...DamagePct` is a percent of the maximum health of whoever is hit (armour doesn't count
+against it). A setting that is missing from the file gets its default, a number out of range is pulled back into it,
+and `/metacelestial reload` reads the file again while the game runs. The file has three parts: the settings in the
+first table, then one block for each attack, then one block for each phase.
 
 | Setting | Default | |
 |---|---|---|
-| `bossBaseHealth` | 5000 | Health for one player. |
+| `bossBaseHealth` | 7000 | Health for one player. |
 | `bossPartyScaling` | 0.8 | Extra health per further player, as a share of the base. |
+| `bossArmor` | 4 | The boss's armour points. |
 | `bossLeashRadius`, `bossLeashSeconds` | 128, 10 | The leash. |
 | `damageScale` | 1.0 | Multiplies everything the boss does to players. |
-| `damageFloor` | 4 | The least a hit does, in half hearts. |
+| `damageFloor` | 4 | The least a hit does, in half hearts. A `...DamagePct` that comes to less than this does this. |
+| `phase2HealthPct`, `phase4HealthPct`, `phase5HealthPct`, `phase6HealthPct`, `phase7HealthPct` | 85, 65, 50, 35, 20 | The health each phase begins at (phases 2 and 3 both hold it at the first). |
+| `phase2StaggerFloorPct`, `lastLightHealthPct` | 75, 5 | How far down it can be hurt while staggered after the Orrery, and where Last Light begins. |
 | `boneParticleDropChance` | 0.40 | |
 | `boneParticleLifetimeSeconds`, `boneParticleDriftSpeed` | 25, 0.4 | |
 | `nucleoagglomerateRadius`, `nucleoagglomerateSeconds` | 14, 40 | The big Inversion Field. |
 | `anomalyRadius`, `anomalySeconds` | 5, 10 | The small one. |
 | `veilRadius`, `veilRangedDistance` | 8, 5 | The Horizon Veil, and how far away a hit counts as ranged. |
 | `veilOverloadPct`, `veilBankDecayPerSecond` | 25, 0.10 | Overload. |
+| `veilDownSeconds`, `veilOverloadStaggerSeconds` | 8, 4 | After an Overload: how long the Veil is down and the boss stunned. |
 | `geyserCount`, `geyserLaunchHeight`, `geyserCooldownSeconds` | 6, 40, 8 | |
 | `novaMeterSeconds`, `novaChargeSeconds`, `novaRadius`, `novaStaggerThresholdPct` | 90, 6, 200, 8 | The Nova. |
+| `novaDamagePct`, `novaUnderwaterPct`, `novaRise` | 120, 10, 15 | What it takes, how much of that reaches you two blocks under water, and how far the boss rises to charge. |
+| `novaPerPhase`, `novaPerPhase7`, `novaPhaseQuietSeconds`, `novaRestSeconds` | 1, 2, 20, 10 | How many a phase, and how long after a phase starts or after another Nova before one may come. |
+| `novaMeterPerDamage` | 1.5 | A big hit on the boss pushes the meter by this many times the share of its health the hit took. |
+| `novaBrokenStaggerSeconds`, `novaBrokenDamageMult` | 4, 1.5 | Breaking the charge: how long the boss is stunned, and how much more damage it takes. |
+| `novaScorchPatches`, `novaScorchSeconds`, `novaScorchDamagePct` | 3, 5, 3 | The scorched patches it leaves: how many near each player, for how long, and what a second in one takes. |
+| `miniNovaDamagePct`, `miniNovaRadius`, `miniNovaChargeSeconds`, `miniNovaStaggerThresholdPct`, `miniNovaRise` | 60, 80, 3, 4, 8 | The wheel's Bust. |
 | `collapseTickSeconds`, `collapseSharePct`, `collapseMinHealth` | 2.5, 5, 6 | Metastellar Collapse: how often it bites, how much of your maximum health each time, and the least it leaves (half hearts). |
 | `mechanicPatienceSeconds`, `collapsePunishSeconds` | 45, 15 | How long a task may be left undone before the wall of light, and how long its debuff lasts. |
-| `dyingStarsEverySeconds`, `dyingStarsBase`, `dyingStarsCap`, `dyingStarDamage` | 40, 2, 4, 2 | Dying Stars: how often, how many at once (plus one a player), the most alive (plus two a player), and a hit in half hearts. `dyingStarsEverySeconds` 0 turns them off. |
+| `dyingStarsEverySeconds`, `dyingStarsFirstSeconds`, `dyingStarsBase`, `dyingStarsCap` | 40, 20, 2, 4 | Dying Stars: how often, when the first pack comes, how many at once (plus one a player), and the most alive (plus two a player). |
+| `dyingStarDamage`, `dyingStarHitSeconds` | 8, 1 | A hit in half hearts before armour (8 is about one heart through full diamond), and how often one player can be hit by the lot of them. |
+| `dyingStarHealth`, `dyingStarSpeed` | 20, 0.42 | Their health, and the game's own movement speed number (a zombie is 0.23). |
 | `phase2NodeSpeed` | 18 | Blocks a second an Orrery node moves along its ring. |
 | `phase3EyeHits`, `phase3EyeHitsPerPlayer` | 5, 3 | Hits the Eye takes. |
 | `phase3EyeSeconds`, `phase3EyeSoloSeconds`, `phase3EyeCollapseSeconds` | 6, 8, 8 | How long the watched player has, and the debuff if they don't use it. |
@@ -307,6 +363,53 @@ for 30 seconds the fight is lost and the egg comes back at the overworld portal.
 | `reviveEnabled`, `reviveWindowSeconds` | true, 20 | Fallen Stars. |
 | `portalIdleSeconds` | 300 | The overworld portal closes if nobody enters. |
 | `wipeSeconds` | 30 | Everyone dead or gone this long: the fight is lost. |
+
+**The attacks.** Each is a block of its own in the file, with these settings.
+
+| Block | Settings (defaults) |
+|---|---|
+| `skulls` | `ossifiedDamagePct` 22, `voidDamagePct` 28: every skull the boss throws, in every attack. |
+| `volley` | The shape of a Seraph Volley: `spreadDegrees` 52, `wideSpreadDegrees` 76 from `wideFromPerWave` 11 skulls a wave, a third wave from `thirdWaveFrom` 23 skulls, `firstWaveSeconds` 0.4, `waveGapSeconds` 0.5, `skullLifeSeconds` 8.5, `ossifiedSpeedFactor` 0.9. How many skulls and how fast is each phase's own. |
+| `latticeWall` | `columns` 11, `rows` 3, `gap` 2, `rowHeight` 1.5, `warnSeconds` 1.5, `speed` 4, `skullLifeSeconds` 14, `distanceMin` 8, `distanceMax` 24 (how far in front of you it appears). |
+| `haloSlash` | `damagePct` 28, `startRadius` 3, `endRadius` 44, `warnSeconds` 1.5, `sweepSeconds` 2.9, `reach` 0.9. |
+| `rotRain` | `damagePct` 25, `radius` 4, `warnSeconds` 1.5, `gapSeconds` 0.2. |
+| `twinBeams` | `damagePct` 30, `length` 64, `warnSeconds` 1.5, `sweepSeconds` 2.8, `arcDegrees` 74.5, `leadDegrees` 28.6, `halfWidth` 1.6, `rehitSeconds` 0.8. |
+| `gravityWells` | `damagePct` 25, `wells` 3, `pullRadius` 12, `burstRadius` 6, `seconds` 5. |
+| `waterPillars` | `damagePct` 22, `lines` 3, `pillarsMost` 20, `spacing` 3.5, `radius` 2.2, `warnSeconds` 1, `stepSeconds` 0.15, `launch` 1.15 (about 7 blocks up). |
+| `comets` | `damagePct` 28, `radius` 5, `fallSeconds` 2, `gapSeconds` 0.3, `scatterSpeed` 5.6, `scatterLifeSeconds` 6.5. |
+| `starfall` | `ringComets` 8, `ringRadius` 13, `ringCometRadius` 4, `ringFallSeconds` 2.2, `ringScatter` 4, `crossComets` 4, `crossRadius` 5, `crossCometRadius` 3.2, `crossFallSeconds` 2.5. Each does a comet's damage. |
+| `accretionSpiral` | `arms` 3, `steps` 14, `stepSeconds` 0.2, `turnDegrees` 11.5, `voidSpeed` 10, `ossifiedSpeed` 8, `voidLifeSeconds` 7.5, `ossifiedLifeSeconds` 8.5. |
+| `haloGuillotine` | `damagePct` 30, `blades` 3, `gapSeconds` 0.7, `warnSeconds` 1.5, `length` 72, `halfWidth` 2.3. |
+| `eventHorizon` | `damagePct` 35, `firstSeconds` 25, `everySeconds` 55, `startRadius` 150, `endRadius` 14, `closeSeconds` 20. |
+| `fieldHunter` | `everySeconds` 15, `warnSeconds` 1.5, `skulls` 12, `gapSeconds` 0.1, `speed` 16, `skullLifeSeconds` 6. |
+| `collapseWave` | The wall of light: `damagePct` 20, `startRadius` 4, `endRadius` 110, `warnSeconds` 2.5, `sweepSeconds` 4. |
+| `cherubs` | `health` 16, `boltDamagePct` 20, `boltSpeed` 7.6, `boltLifeSeconds` 7, `fireMinSeconds` 2.75, `fireMaxSeconds` 4.2, `fireRange` 40. |
+| `moths` | `health` 8, `damage` 5 (half hearts before armour; Hard makes it half as much again), `count` 2 and 1 a player, `refillSeconds` 25. |
+
+**The phases.** `phase1` to `phase7` each hold that phase's own numbers and one or two **rotations**: what the boss
+throws by itself while the phase goes on. A rotation is:
+
+| In a rotation | |
+|---|---|
+| `firstSeconds`, `everyMinSeconds`, `everyMaxSeconds` | The wait before the first attack, and between one attack and the next. |
+| `moves` | The attacks, in order, round and round. Any of `volley`, `latticeWall`, `haloSlash`, `rotRain`, `twinBeams`, `cometFall`, `cometFallHeavy` (one comet more), `waterPillars`, `gravityWells`, `accretionSpiral`, `haloGuillotine`, `starfall`, as often as you like; a name it doesn't know is left out (the log says so), and an empty list means no attacks. |
+| `volley` | This phase's volley: `count` skulls and up to `countRandom` more, `ossifiedShare` of them breakable (0 to 1), `speed`. |
+| `rotRainCircles`, `comets` | How many: `base`, and `perPlayer` more for each player, never more than `max`. |
+| `cometScatter` | The Ossified skulls a comet bursts into (and up to two more). |
+
+| Block | Besides its rotation |
+|---|---|
+| `phase1` | `attacks`: volley, lattice wall, halo slash, volley, rot rain, halo slash, every 4 to 5.75 seconds. |
+| `phase2` | `solvedStaggerSeconds` 10, `solvedDamageMult` 1.5. `attacks`: a volley of 8 every 6.5 to 8 seconds. |
+| `phase3` | `eyeDistance` 11, `gazeDamagePct` 25. `whileEyeOpen` and `afterEye`. |
+| `phase4` | Cherubim: `cherubFirstSeconds` 6, `cherubEverySeconds` 20, `cherubsAtOnce` 2, `cherubCap` 2 and 1 a player. `attacks`. |
+| `phase5` | `haloHealthPct` 25 (of `bossBaseHealth`, for each player), `haloPatienceSeconds` 90, `brokenStaggerSeconds` 3, `bodyRange` 60, the cherubim as in phase 4, and the Rot Tether: `tetherFirstSeconds` 8, `tetherEveryMinSeconds` 12, `tetherEveryMaxSeconds` 16, `tetherSeconds` 8, `tetherKnotHits` 2, `tetherDamagePct` 4 a second, `tetherRange` 40, `tetherBreakDistance` 48. `whileHaloOut` and `afterHalo`. |
+| `phase6` | The wheel: `firstSpinSeconds` 5, `spinSeconds` 4, `outcomeSeconds` 15, `bustSeconds` 5, `nudgeSeconds` 0.4, `jackpotDamageMult` 2, `rotTideDamagePct` 5 a second, `rotTideBubbles` 4 and 1 a player, `rotTideBubbleRadius` 4, `lowHeavenGravityPct` 35, `graceRegenLevel` 2, `mirrorDistance` 14. `attacks`. |
+| `phase7` | `lastLightSeconds` 15, `guardDownDamageMult` 3. `attacks`, and `lastLight`: every move of its list once, spread over Last Light (its three timing numbers aren't used). |
+
+What is not in the config: the Orrery's rings and how near a node your crosshair takes it (each player's game draws
+those from its own copy), how long the boss takes to fly up and eat the sky's hole at the start of phase 7 (it is the
+length of an animation), and anything that is only looks or sound.
 
 **Each player: `config/metacelestial-client.json`.**
 
@@ -348,6 +451,14 @@ If the picture tears or smears round the hole or a portal, set `lightBending` to
   tooltip (the boss's would show the entity's health, not the
   fight's, and a Mirror copy's would give it away).
 - **JourneyMap** shows the boss and its adds on the minimap like any mob.
+- **Bubble** (the pack's own mod): the two start together and each runs (0.2.5 next to Bubble 1.46.0, see *What was
+  tested*). Both add to the game's `bypasses_armor` list of damage kinds, and neither replaces the other's. A fight
+  with Bubble installed has not been played, and one thing in it needs a decision before it is: Bubble holds every
+  group of two or more players inside its bubble (50 blocks round the middle of the group by default) in whatever
+  dimension they are, and that includes the arena. Phase 5 sends a runner 80 to 130 blocks out after the Halo, and the
+  geysers are 40 to 120 blocks out, so with two or more players Bubble would pull the runner back. Either Bubble
+  leaves the arena alone, or its radius is raised for the fight, or `phase5HaloOrbitMin` and `phase5HaloOrbitMax` are
+  set to fit inside it.
 
 ## Where it differs from the spec
 
@@ -362,7 +473,9 @@ notes after the first playtest:
 - **The skulls** are the game's two wither skulls in outlines (0.2.4), not a bone-white one cracked with gold and a
   black one with a magenta rim. Gold and magenta still mean what the spec says: break it, or dodge it.
 - **The black hole** is much bigger than the spec's, and shrinks at the end.
-- **5000 health**, not 3000.
+- **7000 health**, not 3000 (0.2.5).
+- **The hits** are harder than the spec's first numbers (0.2.5): an Ossified skull takes 22% and a Void one 28%, not
+  about 12% and 20%. See *New in 0.2.5*.
 
 One of those notes is not in yet: that failing a task could instead bring a sure bad result of the pack's wheel. The
 wheel belongs to the Bubble mod, which this mod doesn't talk to; a failed task brings the wall of light and the debuff.
@@ -549,6 +662,29 @@ it as 0.2.4 and no error in the log names it.
 Not run with 0.2.4: two players on a server, the fight next to the pack's other mods, any pack other than BSL, and a
 resource pack that repaints the Wither's skulls. Not looked at: the outlines while the skulls fly (these were still
 pictures).
+
+0.2.5 is 0.2.4 with more health, harder weak hits and all the fight's numbers in the config (see *New in 0.2.5*). The
+attack code was rewritten to read its numbers from the config, so these were run, all with only this mod unless said:
+
+- **Startup.** The development dedicated server started and listed 0.2.5, and so did the development client.
+- **The config file.** A 0.2.4 file was there at the first start: it came back with the new settings added, 7000
+  health and 8 for a Dying Star's hit in place of the old defaults. Then the file was spoilt on purpose (a health of
+  6000, one setting deleted from inside a block, a whole block deleted, a word where a number belongs, a move name
+  that doesn't exist, a setting nobody knows): the 6000 was kept, everything missing or wrong came back as its
+  default, the unknown move was left out with a line in the log, and the unknown setting was dropped.
+- **The whole way in singleplayer** once more, from the ritual to the way out: no error in the log.
+- **Every attack once**: a fight held in each phase for 25 to 40 seconds, in survival with Resistance V so that the
+  hits land and nothing dies, with the Dying Stars, the wall of light, the Eye open and shut, the Halo out and
+  broken, all six results of the wheel, a Nova, `/metacelestial reload` in the middle of phase 7, Last Light and the
+  death. 5 minutes 37 of fight, no error in the log, and the fight never stopped itself.
+- **Next to Bubble.** The built jar was started once in the Prism profile of the 0.2.0 run with Bubble 1.46.0 (the
+  pack's jar) added, next to 47 other mods with Iris and BSL on, straight from Java as before: into the overworld
+  after 39 seconds, 25 seconds there, closed. The game lists both mods, Bubble logs that it is ready, there is no
+  crash report, and no error in the log names either mod.
+
+Not run with 0.2.5: a fight with Bubble installed (see *Other mods*), two players on a server, and any shader pack
+in a fight. Not judged at all: whether the new numbers are right. Nobody has taken a hit from them in a real fight;
+they are in the config to be changed.
 
 
 Found by these runs and fixed before this build: you couldn't take a node on the next ring while still near the one

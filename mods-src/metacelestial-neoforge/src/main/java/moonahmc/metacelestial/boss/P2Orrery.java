@@ -78,7 +78,7 @@ final class P2Orrery extends Phase {
 
 	@Override
 	double floor() {
-		return solved ? 0.75 : 0.85;
+		return (solved ? cfg().phase2StaggerFloorPct : cfg().phase2HealthPct) / 100;
 	}
 
 	@Override
@@ -121,8 +121,8 @@ final class P2Orrery extends Phase {
 		}
 		patience = Metacelestial.config.mechanicPatienceSeconds * 20;
 		f.placeGeysers(false);
-		moths(2 + f.n);
-		attackIn = 80;
+		moths(cfg().moths.count.of(f.n));
+		attackIn = ticks(cfg().phase2.attacks.firstSeconds);
 		Net.banner(f.level, "metacelestial.banner.orrery", Palette.GOLD, 200);
 	}
 
@@ -139,6 +139,9 @@ final class P2Orrery extends Phase {
 	private void moths(int count) {
 		for (int i = 0; i < count; i++) {
 			MetaMoth m = new MetaMoth(Content.MOTH.get(), f.level);
+			Fight.attribute(m, net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH, cfg().moths.health);
+			Fight.attribute(m, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE, cfg().moths.damage);
+			m.setHealth(m.getMaxHealth());
 			Vec3 c = f.boss.center();
 			m.setPos(c.x + (f.random.nextDouble() - 0.5) * 8, c.y - 4 + f.random.nextDouble() * 4, c.z + (f.random.nextDouble() - 0.5) * 8);
 			f.level.addFreshEntity(m);
@@ -250,15 +253,15 @@ final class P2Orrery extends Phase {
 			patience = Metacelestial.config.mechanicPatienceSeconds * 20;
 			Attacks.stellarCollapse(f, Metacelestial.config.collapsePunishSeconds);
 		}
-		if (f.phaseTicks % 500 == 499) {
+		int refill = ticks(cfg().moths.refillSeconds), want = cfg().moths.count.of(f.n);
+		if (f.phaseTicks % refill == refill - 1) {
 			int have = f.level.getEntities(Content.MOTH.get(), e -> e.isAlive()).size();
-			if (have < 2 + f.n) {
-				moths(2 + f.n - have);
+			if (have < want) {
+				moths(want - have);
 			}
 		}
-		if (attackDue(130, 160)) {
-			Attacks.volley(f, 8, 0.5, 0.42);
-		}
+		// by default: a small, slow volley (phase2.attacks in the config)
+		rotate(cfg().phase2.attacks, f.n);
 	}
 
 	/**
@@ -365,7 +368,7 @@ final class P2Orrery extends Phase {
 		f.sound(SoundEvents.GLASS_BREAK, 0.5f);
 		f.sound(SoundEvents.BEACON_POWER_SELECT, 1.6f);
 		Net.banner(f.level, "metacelestial.banner.staggered", Palette.MINT, 100);
-		f.stagger(200, 1.5);
+		f.stagger(ticks(cfg().phase2.solvedStaggerSeconds), cfg().phase2.solvedDamageMult);
 		f.sync();
 	}
 

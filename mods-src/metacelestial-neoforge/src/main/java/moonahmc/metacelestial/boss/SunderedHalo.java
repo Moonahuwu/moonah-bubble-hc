@@ -67,7 +67,7 @@ public final class SunderedHalo extends Entity implements GeoEntity {
 		SunderedHalo h = new SunderedHalo(Content.HALO.get(), f.level);
 		h.fightId = f.state.fightId;
 		h.middle = f.anchor;
-		h.maxHp = h.hp = Metacelestial.config.bossBaseHealth * 0.25 * f.n;
+		h.maxHp = h.hp = Metacelestial.config.bossBaseHealth * Metacelestial.config.phase5.haloHealthPct / 100 * f.n;
 		h.angle = f.random.nextDouble() * Math.PI * 2;
 		h.turn = f.random.nextBoolean() ? 1 : -1;
 		h.weave = f.random.nextDouble() * 6;

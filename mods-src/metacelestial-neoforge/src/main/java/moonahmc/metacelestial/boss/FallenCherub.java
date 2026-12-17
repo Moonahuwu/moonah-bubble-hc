@@ -1,5 +1,7 @@
 package moonahmc.metacelestial.boss;
 
+import moonahmc.metacelestial.MetaConfig;
+import moonahmc.metacelestial.Metacelestial;
 import moonahmc.metacelestial.world.Arena;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
@@ -64,11 +66,14 @@ public final class FallenCherub extends Monster {
 		float yaw = (float) Mth.wrapDegrees(Math.toDegrees(Math.atan2(target.getZ() - getZ(), target.getX() - getX())) - 90);
 		setYRot(yaw);
 		yBodyRot = yaw;
-		if (--fireIn <= 0 && distanceToSqr(target) < 40 * 40 && hasLineOfSight(target)) {
-			fireIn = 55 + random.nextInt(30);
+		MetaConfig.Cherubs c = Metacelestial.config.cherubs;
+		if (--fireIn <= 0 && distanceToSqr(target) < c.fireRange * c.fireRange && hasLineOfSight(target)) {
+			int min = MetaConfig.ticks(c.fireMinSeconds), max = MetaConfig.ticks(c.fireMaxSeconds);
+			fireIn = min + random.nextInt(Math.max(1, max - min + 1));
 			Vec3 from = getEyePosition();
 			Vec3 aim = target.getBoundingBox().getCenter().subtract(from).normalize();
-			MetaSkull bolt = MetaSkull.shoot(level, MetaSkull.OSSIFIED, from.add(aim.scale(0.8)), aim.scale(0.38), 140, 0.08);
+			MetaSkull bolt = MetaSkull.shoot(level, MetaSkull.OSSIFIED, from.add(aim.scale(0.8)), aim.scale(c.boltSpeed / 20), MetaConfig.ticks(c.boltLifeSeconds),
+					c.boltDamagePct / 100);
 			bolt.drops = false;
 			swing(net.minecraft.world.InteractionHand.MAIN_HAND);
 			level.playSound(null, blockPosition(), SoundEvents.SKELETON_SHOOT, SoundSource.HOSTILE, 0.9f, 0.6f);

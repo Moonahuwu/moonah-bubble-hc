@@ -39,6 +39,7 @@ import java.util.List;
  * reset                  end the fight and forget it
  * quality low|med|high   your own client's render tier
  * status                 what the fight is doing
+ * reload                 read config/metacelestial.json again (a fight that's going uses the new numbers from then on)
  * </pre>
  */
 public final class MetaCommand {
@@ -121,6 +122,10 @@ public final class MetaCommand {
 				}))
 				.then(Commands.literal("quality").then(Commands.literal("low").executes(c -> quality(c, 0))).then(Commands.literal("med").executes(c -> quality(c, 1)))
 						.then(Commands.literal("high").executes(c -> quality(c, 2))))
+				.then(Commands.literal("reload").executes(c -> {
+					Metacelestial.loadConfig();
+					return ok(c, "config/metacelestial.json was read again: " + (long) Metacelestial.config.bossBaseHealth + " health for one player");
+				}))
 				.then(Commands.literal("status").executes(c -> {
 					ServerLevel arena = Arena.level(c.getSource().getServer());
 					if (arena == null) {

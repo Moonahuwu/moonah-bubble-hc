@@ -1,5 +1,7 @@
 package moonahmc.metacelestial.boss;
 
+import moonahmc.metacelestial.MetaConfig;
+import moonahmc.metacelestial.Metacelestial;
 import moonahmc.metacelestial.Net;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
@@ -121,6 +123,32 @@ abstract class Phase {
 	/** How the boss carries itself when it isn't staggered. */
 	byte mood() {
 		return MetaWither.MOOD_IDLE;
+	}
+
+	static MetaConfig cfg() {
+		return Metacelestial.config;
+	}
+
+	static int ticks(double seconds) {
+		return MetaConfig.ticks(seconds);
+	}
+
+	/** The next move of this rotation, when it's due. `players` is who its "a player" counts are for. */
+	boolean rotate(MetaConfig.Rotation r, int players) {
+		if (!due(r)) {
+			return false;
+		}
+		Attacks.play(f, r, next(r), players);
+		return true;
+	}
+
+	/** Is this rotation's next move due? (Never, when its list of moves is empty.) */
+	boolean due(MetaConfig.Rotation r) {
+		return !r.moves.isEmpty() && attackDue(ticks(r.everyMinSeconds), ticks(r.everyMaxSeconds));
+	}
+
+	String next(MetaConfig.Rotation r) {
+		return r.moves.get(Math.floorMod(cycle++, r.moves.size()));
 	}
 
 	/** True when it's time for the next attack (and sets the wait for the one after). */

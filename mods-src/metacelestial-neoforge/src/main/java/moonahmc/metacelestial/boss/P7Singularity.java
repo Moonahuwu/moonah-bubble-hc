@@ -1,5 +1,6 @@
 package moonahmc.metacelestial.boss;
 
+import moonahmc.metacelestial.MetaConfig;
 import moonahmc.metacelestial.Net;
 import moonahmc.metacelestial.Palette;
 import moonahmc.metacelestial.Metacelestial;
@@ -31,15 +32,17 @@ import net.minecraft.world.phys.Vec3;
  * down for good: no attacks, no Veil, triple damage.
  */
 final class P7Singularity extends Phase {
-	static final int TRANSITION = 120, LAST_LIGHT = 300;
+	static final int TRANSITION = 120;
 	private int transition = TRANSITION;
 	private boolean veil;
 	private int veilDown;
 	/** What the Veil has devoured, as a share of the boss's health. */
 	private double bank;
-	private int lastLight;
+	private int lastLight, lastLightFull = 300;
 	private boolean guardDown;
-	private int hunterIn = 300, collapseIn = 500;
+	private int hunterIn, collapseIn;
+	/** How many of Last Light's moves have been thrown. */
+	private int lastLightMove;
 	private Vec3 hold;
 
 	P7Singularity(Fight f) {
@@ -48,7 +51,7 @@ final class P7Singularity extends Phase {
 
 	@Override
 	double floor() {
-		return guardDown ? 0 : 0.05;
+		return guardDown ? 0 : cfg().lastLightHealthPct / 100;
 	}
 
 	@Override
@@ -58,7 +61,7 @@ final class P7Singularity extends Phase {
 
 	@Override
 	double damageMult() {
-		return guardDown ? 3 : 1;
+		return guardDown ? cfg().phase7.guardDownDamageMult : 1;
 	}
 
 	boolean veilUp() {
@@ -67,7 +70,7 @@ final class P7Singularity extends Phase {
 
 	/** The devoured damage that makes the Veil implode. */
 	private double threshold() {
-		return Metacelestial.config.veilOverloadPct / 100.0 * Fight.CEILING[6];
+		return Metacelestial.config.veilOverloadPct / 100.0 * cfg().phaseStart(7);
 	}
 
 	@Override
@@ -77,7 +80,9 @@ final class P7Singularity extends Phase {
 		f.boss.anim("phase", "transform");
 		f.sound(SoundEvents.END_PORTAL_SPAWN, 0.5f);
 		Net.banner(f.level, "metacelestial.banner.singularity", Palette.WOUND, 160);
-		attackIn = TRANSITION + 60;
+		attackIn = TRANSITION + ticks(cfg().phase7.attacks.firstSeconds);
+		hunterIn = ticks(cfg().fieldHunter.everySeconds);
+		collapseIn = ticks(cfg().eventHorizon.firstSeconds);
 	}
 
 	@Override
@@ -123,25 +128,19 @@ final class P7Singularity extends Phase {
 		}
 		if (f.canAttack()) {
 			if (--hunterIn <= 0) {
-				hunterIn = 300;
+				hunterIn = ticks(cfg().fieldHunter.everySeconds);
 				Fields.Field field = Fields.largest(f.level);
 				if (field != null) {
 					Attacks.fieldHunter(f, field); // it notices fields
 				}
 			}
 			if (--collapseIn <= 0) {
-				collapseIn = 1100;
+				collapseIn = ticks(cfg().eventHorizon.everySeconds);
 				Attacks.collapse(f);
 			}
 		}
-		if (attackDue(50, 75)) {
-			switch (cycle++ % 4) {
-				case 0 -> Attacks.spiral(f);
-				case 1 -> Attacks.guillotine(f);
-				case 2 -> Attacks.starfall(f);
-				default -> Attacks.volley(f, 42 + f.random.nextInt(12), 0.3, 0.6);
-			}
-		}
+		// by default: accretion spiral, halo guillotine, starfall, a big volley (phase7.attacks in the config)
+		rotate(cfg().phase7.attacks, f.n);
 	}
 
 	@Override
@@ -176,13 +175,13 @@ final class P7Singularity extends Phase {
 	private void implode() {
 		double dealt = bank;
 		bank = 0;
-		veilDown = 160;
+		veilDown = ticks(cfg().veilDownSeconds);
 		Net.burst(f.level, Net.IMPLODE, f.boss.center(), Metacelestial.config.veilRadius * 1.5, Palette.WOUND);
 		Net.burst(f.level, Net.SHATTER, f.boss.center(), Metacelestial.config.veilRadius, Palette.VOID_INK);
 		Net.banner(f.level, "metacelestial.banner.overload", Palette.MINT, 100);
 		f.sound(SoundEvents.WARDEN_SONIC_BOOM, 0.7f);
 		f.sound(SoundEvents.GLASS_BREAK, 0.5f);
-		f.stagger(80, 1.0);
+		f.stagger(ticks(cfg().veilOverloadStaggerSeconds), 1.0);
 		f.drain(dealt);
 	}
 
@@ -193,7 +192,8 @@ final class P7Singularity extends Phase {
 		if (guardDown) {
 			f.startDeath();
 		} else if (lastLight == 0) {
-			lastLight = LAST_LIGHT;
+			lastLight = lastLightFull = ticks(cfg().phase7.lastLightSeconds);
+			lastLightMove = 0;
 			veil = false;
 			f.boss.mood(MetaWither.MOOD_LAST_LIGHT);
 			f.sound(SoundEvents.WITHER_SPAWN, 1.6f);
@@ -204,17 +204,15 @@ final class P7Singularity extends Phase {
 
 	/** Fifteen seconds of a little of everything. */
 	private void tickLastLight() {
-		int t = LAST_LIGHT - lastLight;
-		if (!f.targets().isEmpty()) {
-			switch (t) {
-				case 20 -> Attacks.volley(f, 20, 0.4, 0.5);
-				case 70 -> Attacks.haloSlash(f);
-				case 110 -> Attacks.rotRain(f, 2 + f.n);
-				case 150 -> Attacks.cometFall(f, Math.min(3, f.n + 1), 4);
-				case 195 -> Attacks.twinBeams(f);
-				case 240 -> Attacks.spiral(f);
-				default -> {
-				}
+		// every move of phase7.lastLight once, the first after a second and the last three seconds before the end
+		// (by default: volley, halo slash, rot rain, comet fall, twin beams, accretion spiral)
+		MetaConfig.Rotation r = cfg().phase7.lastLight;
+		int t = lastLightFull - lastLight, moves = r.moves.size();
+		int gap = moves > 1 ? Math.max(1, (lastLightFull - 80) / (moves - 1)) : 0;
+		if (lastLightMove < moves && t >= 20 + lastLightMove * gap) {
+			String move = r.moves.get(lastLightMove++);
+			if (!f.targets().isEmpty()) {
+				Attacks.play(f, r, move, f.n);
 			}
 		}
 		if (--lastLight == 0) {
@@ -276,7 +274,7 @@ final class P7Singularity extends Phase {
 
 	@Override
 	float gateProgress() {
-		return lastLight > 0 ? 1f - lastLight / (float) LAST_LIGHT : (float) Math.min(1, bank / threshold());
+		return lastLight > 0 ? 1f - lastLight / (float) lastLightFull : (float) Math.min(1, bank / threshold());
 	}
 
 	@Override
