@@ -5,7 +5,7 @@ instance picks it up on launch). Run this after changing mods in the instance; s
 
 - Mods on Modrinth or CurseForge are stored as small .pw.toml files (a download link and a hash), not as jars, so the
   repo never re-uploads other people's mods.
-- Our own files (the Bubble mod, the Lucky Block pack in addons/) are copied in as they are.
+- Our own files (the Bubble mod, the Metacelestial Wither, the Lucky Block pack in addons/) are copied in as they are.
 - A mod that's on neither site is left out of the pack, with a warning: add its download page by hand or ask its
   author, rather than putting their jar in a public repo.
 
@@ -29,7 +29,7 @@ GAME = os.path.join(os.environ.get("APPDATA", ""), "PrismLauncher", "instances",
 INSTANCE_MODS = os.path.join(GAME, "mods")
 INSTANCE_ADDONS = os.path.join(GAME, "addons")
 # Jars we make ourselves: copied into the pack as files.
-OWN_PREFIXES = ("bubble-neoforge-",)
+OWN_PREFIXES = ("bubble-neoforge-", "metacelestial-neoforge-")
 # Never in the pack: the auto-updater replaces AutoModpack in the pack's instance.
 SKIP_PREFIXES = ("automodpack-",)
 

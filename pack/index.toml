@@ -85,8 +85,8 @@ hash = "68d6016fa3707c434b3aca5db041c7518c70feb53d0183faa2502cc6efd4c827"
 metafile = true
 
 [[files]]
-file = "mods/bubble-neoforge-1.46.0.jar"
-hash = "91dd6f3d4f017a114b90afbc21061a98acfb1a1e7204cef23a517908efaf8fcf"
+file = "mods/bubble-neoforge-1.46.2.jar"
+hash = "f1ebd6f6dc3282a8a766ec2a9d9cd9c3aa0189de25d16fe03e0cdba66c7b5a85"
 
 [[files]]
 file = "mods/cataclysm-dimension.pw.toml"
@@ -292,6 +292,10 @@ metafile = true
 file = "mods/melody.pw.toml"
 hash = "d7ff27bf5e0c0bd5ede8303d5a41cec193f700292c78c86ad6812a5193f013d9"
 metafile = true
+
+[[files]]
+file = "mods/metacelestial-neoforge-0.2.5.jar"
+hash = "ac931fb8cb4afe2ba2739261aa5722487a42a826d3949fb5be2a1fabcebfcc7a"
 
 [[files]]
 file = "mods/mezzconfig.pw.toml"
@@ -511,6 +515,11 @@ metafile = true
 [[files]]
 file = "mods/vivecraft.pw.toml"
 hash = "ea0413c80dea2f9214472f16e8dda2d7178e20255199256440f18962927e14ff"
+metafile = true
+
+[[files]]
+file = "mods/waifucraft.pw.toml"
+hash = "b66a84ee47526062acd91edfa759459fc3484c881c92146a754b8e498e680165"
 metafile = true
 
 [[files]]
