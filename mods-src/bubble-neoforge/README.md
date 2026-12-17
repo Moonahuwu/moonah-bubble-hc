@@ -335,6 +335,29 @@ way through the run).
     winning the jackpot (5), three blackjack wins in a row (3), a 20x cash-out in Crash (3), each at most 3 times a run.
   - This run's house money, losses and milestones live in bubble-casino-run.json in the world folder, so a new world
     starts clean.
+- **Waifucraft (1.47.0).** Bubble ties the Waifucraft mod into the run (it does nothing without it). Settings: **Admin >
+  Casino > Waifus**.
+  - **Pets come along.** When Bubble moves you (Pull, Wrap, following through a portal, Swap!, Another life), or a
+    portal or command does, the tamed pets that were following you within 32 blocks come too, across dimensions as
+    well: waifus and vanilla pets. A pet that's sitting, wandering, leashed, riding something or away on a job stays.
+    It's noticed as a jump of more than 48 blocks or a dimension change, so every kind of teleport counts.
+  - **Stage locks.** Golden Bouquets (+3 levels) work after 1 stage is cleared and Diamond Rings (level 10: her job and
+    her Ocarina song) after 2, wherever they came from: a waifu just won't take one before then. Shop offers for them
+    show the lock at the bottom of the tooltip and can't be bought yet. The Waifu Case can be locked the same way (off
+    by default).
+  - **Waifu Case** (Gamble tab, 200): love potions, snacks and mob-waifu eggs; hats and gear; the less famous Totems and
+    Bouquets; the famous Totems, Rings and the 1-Up Mushroom; Makima, Frieren, Zero Two, Miku, Reze, Excalibur, the
+    Blood Scythe, Megumin's Staff and the Ocarina of Time. Odds 55 / 28 / 12 / 4 / 1%. **Pity:** after 20 opens
+    without an Epic or better, the next is one (per player; resets when the server restarts). A Totem summons her
+    where you use it; tame her with what she likes (the Book of Love lists it).
+  - **Waifus chip in Fun:** Book of Love 25, Waifu Potion 80, Laser Pointer 60, Golden Bouquet 400, Diamond Ring 900.
+  - **Milestones:** a waifu reaching level 10 is announced to everyone, pays 3 Eidolons (once per waifu per run),
+    unlocks the **Senpai** title (also 40 Eidolons in the shop) and counts toward **Most devoted** in the hall of fame.
+    Finishing the run with a tamed waifu alive pays 2 Eidolons. Everyone hears when someone's waifu dies.
+  - Waifucraft keeps each waifu's level on the player, so a new world starts everyone's waifus at 0. Who reached level
+    10 this world is in `bubble-waifus.json` in the world folder.
+  - Worth turning off on the server: `/gamerule waifucraftSchematics false` stops players building Waifucraft's
+    structures anywhere from schematics.
 - **Motion:** Bubble screens ease open; shop tiles lift on hover, the selected tab's highlight slides, the grid slides
   in on a tab change and your balance counts up/down.
 - **Edit mode (ops):** the Edit button in the shop. Click an item to change its price and amount, move it, or remove it.

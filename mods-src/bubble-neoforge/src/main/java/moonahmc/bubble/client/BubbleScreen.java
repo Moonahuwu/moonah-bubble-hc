@@ -479,7 +479,7 @@ public final class BubbleScreen extends ScaledScreen {
 			{"Wheels", "Slices, weights, spin", "wheel"},
 			{"Objectives", "Goals and stages", "goals"},
 			{"Rules", "Revive, cooldown, falls", "rules"},
-			{"Casino", "Chips, items, table events", "casino"}};
+			{"Casino", "Chips, items, table events, waifus", "casino"}};
 	private final long[] armed = new long[RUN.length];
 	private int statusAge;
 

@@ -700,6 +700,7 @@ public final class Goals {
 				server.getPlayerList().broadcastSystemMessage(Component.literal("✦ VICTORY! " + m.name + " complete. +10 Eidolons each.")
 						.withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD), false);
 				Eidolons.victory(facts.stagesCleared);
+				Waifus.victory();
 			}
 		}
 		if (changed) {

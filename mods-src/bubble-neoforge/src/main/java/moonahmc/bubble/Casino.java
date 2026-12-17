@@ -162,6 +162,20 @@ public final class Casino {
 		count("msStreak", s, "3 blackjack wins in a row", "Eidolons", 3, "", 0, 1, 2, 3, 5);
 		count("msCrash", s, "Cashing out at 20× in Crash", "Eidolons", 3, "", 0, 1, 2, 3, 5);
 		count("msCap", s, "Each milestone, per run", "At most this many times", 3, "×", 1, 2, 3, 5, 10);
+
+		s = "Waifus"; // Waifucraft (Waifus.java); does nothing without it
+		bool("bringPets", s, "Pets come along", "Waifus and pets following you come too when Bubble, a portal or a command moves you", true);
+		stages("bouquetStage", s, "Golden Bouquets work after", "Stages cleared before a waifu takes one (+3 levels)", 1);
+		stages("ringStage", s, "Diamond Rings work after", "Stages cleared before a ring (level 10: her job and her song)", 2);
+		stages("waifuCaseStage", s, "Waifu Case unlocks after", "Stages cleared before it can be bought", 0);
+		count("waifuPity", s, "Waifu Case pity", "An Epic or better at least this often", 20, " opens", 0, 10, 20, 30, 50);
+		count("msWaifu10", s, "A waifu reaches level 10", "Eidolons, once per waifu per run (and the Senpai title)", 3, "", 0, 1, 2, 3, 5);
+		count("msWaifuWin", s, "Victory with your waifu", "Eidolons for each player whose waifu is alive at the end", 2, "", 0, 1, 2, 3, 5);
+		bool("waifuDeaths", s, "Waifu deaths in chat", "Everyone hears when a tamed waifu dies", true);
+	}
+
+	private static void stages(String key, String section, String label, String desc, double def) {
+		def(key, section, label, desc, def, new double[]{0, 1, 2, 3, 4}, "No lock", "1 stage", "2 stages", "3 stages", "4 stages");
 	}
 
 	static double num(String key) {
