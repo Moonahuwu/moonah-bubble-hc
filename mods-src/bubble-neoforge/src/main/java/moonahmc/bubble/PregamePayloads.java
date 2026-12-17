@@ -112,6 +112,7 @@ public final class PregamePayloads {
 		Notice.register(s2c);
 		Revive.register(s2c, c2s);
 		Gamble.register(s2c, c2s);
+		Table.register(s2c, c2s);
 		VideoShare.register(s2c, c2s);
 		Lobby.register(s2c, c2s);
 		Goals.register(s2c, c2s);

@@ -116,7 +116,39 @@ public final class ShopScreen extends ScaledScreen {
 	}
 
 	private int gridY() {
-		return top + 60 + (chipsShown() ? 22 : 0);
+		return top + 60 + (tableBanner() ? 34 : 0) + (chipsShown() ? 22 : 0);
+	}
+
+	/** The Gamble side starts with the live table's banner (Table): click it to sit down. */
+	private boolean tableBanner() {
+		return gambleMode && !editing && !searching() && !ClientTable.game.isEmpty() && (ClientTable.on || ClientState.canEdit);
+	}
+
+	private boolean overBanner(double mx, double my) {
+		return tableBanner() && mx >= gridX() && mx < gridX() + gridW() - 14 && my >= top + 60 && my < top + 60 + 28;
+	}
+
+	private void drawBanner(GuiGraphics ctx, int mouseX, int mouseY) {
+		int x = gridX();
+		int y = top + 60;
+		int w = gridW() - 14;
+		boolean hover = overBanner(mouseX, mouseY);
+		roundRect(ctx, x, y, w, 28, 6, hover ? 0xFF3A3220 : 0xFF2C2719);
+		roundRect(ctx, x, y + 6, 3, 16, 1, 0xFFF2C14E);
+		float pulse = (float) (0.5 + 0.5 * Math.sin(net.minecraft.Util.getMillis() / 260.0));
+		roundRect(ctx, x + 10, y + 11, 6, 6, 3, BubbleScreen.lerpColor(0xFFE0544A, 0xFFFF9C8A, pulse));
+		ctx.drawString(font, ClientTable.on ? "LIVE TABLE" : "LIVE TABLE (closed: ops can open it in Admin)", x + 21, y + 5, 0xFFE0544A, false);
+		ctx.drawString(font, Component.literal(ClientTable.name).withStyle(ChatFormatting.BOLD), x + 21, y + 16, TEXT, false);
+		String next = "next: " + ClientTable.next + " in " + ClientTable.switchIn();
+		ctx.drawString(font, next, x + 21 + font.width(Component.literal(ClientTable.name).withStyle(ChatFormatting.BOLD)) + 8, y + 16, MUTED, false);
+		if (ClientTable.jackpot > 0) {
+			String pot = "Jackpot " + moonahmc.bubble.Matter.format(ClientTable.jackpot) + (ClientTable.hot ? "  \u00B7  HOT \u00D71.5" : "");
+			ctx.drawString(font, pot, x + w - font.width("Play \u203A") - 16 - 12 - font.width(pot), y + 10, 0xFFF2C14E, false);
+		}
+		String play = "Play \u203A";
+		int pw = font.width(play) + 16;
+		roundRect(ctx, x + w - pw - 6, y + 6, pw, 16, 5, hover ? 0xFFFFD36E : 0xFFF2C14E);
+		ctx.drawString(font, play, x + w - pw - 6 + 8, y + 10, 0xFF1D1410, false);
 	}
 
 	private int gridW() {
@@ -642,6 +674,10 @@ public final class ShopScreen extends ScaledScreen {
 		if (super.clicked(mx, my, button)) {
 			return true;
 		}
+		if (button == 0 && overBanner(mx, my)) {
+			minecraft.setScreen(new TableScreen(this));
+			return true;
+		}
 		ShopPayloads.Catalog c = ClientState.catalog;
 		if (c == null) {
 			return false;
@@ -940,6 +976,9 @@ public final class ShopScreen extends ScaledScreen {
 			ctx.drawString(font, Component.literal(gambleMode ? "No cases yet." : "Nothing here."), gridX(), gridY() + 4, MUTED, false);
 		}
 
+		if (tableBanner()) {
+			drawBanner(ctx, mouseX, mouseY);
+		}
 		ShopPayloads.Section sec = currentSection();
 		if (sec == null) {
 			return;

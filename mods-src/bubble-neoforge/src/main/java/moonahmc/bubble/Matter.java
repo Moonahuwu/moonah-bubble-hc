@@ -165,7 +165,9 @@ public final class Matter {
 
 	/** Items that can't be sold at all (they stay where they are). The Stellar Remote is a super-rare case prize whose
 	 *  crafting tree would make it worth tens of thousands of Strange Matter. */
-	private static final java.util.Set<String> UNSELLABLE = java.util.Set.of("shooting_star_demo:stellar_remote", "shooting_star_demo:stellar_core");
+	private static final java.util.Set<String> UNSELLABLE = java.util.Set.of("shooting_star_demo:stellar_remote", "shooting_star_demo:stellar_core",
+			"bubble:table_chip", "bubble:scratch_card", "bubble:loaded_dice", "bubble:crash_shield", "bubble:plinko_magnet", "bubble:second_chance",
+			"bubble:slot_machine");
 
 	/** This stack can't be sold: it's on the list, or it's a shulker box / bundle with something on the list inside. */
 	public static boolean unsellable(ItemStack stack) {

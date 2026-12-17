@@ -126,6 +126,7 @@ under it and a green bar while someone revives you. You see "YOU'RE DOWN" with r
   ragdoll key. Saved as `ragdolls` in `config/bubble.json` and put into Ragdoll Reactions / Sable Ragdolls at startup
   (their own toml files are just the starting point). `/bubble ragdolls [sturdy|normal|fragile|glass]` shows what the
   mods are using, or sets a preset. Bubble also turns off Sable Ragdolls' debug logging, which floods the server log.
+  Swarmlings (the swarm zombie's minis) never ragdoll (1.44.1): they come in dozens, and that many ragdolls lags.
 - **Fragile mode (wheel, 1.37.0):** a mid-run slice that switches everyone to Glass for 3 minutes (countdown bar), then
   puts the settings back. Only on the wheel with the ragdoll mods installed.
 - **Bullet cam (1.32.0):** if what got you was shot from 10+ blocks away (a skeleton's arrow, a sniper's bullet, a
@@ -271,6 +272,69 @@ way through the run).
     of the total; stored as `"odds": [..5 numbers..]`). Pick a tier to see its items: click one twice to remove it, or
     click anything in your inventory (shown below) to add a copy, enchantments and all (saved as a full `stack`).
     Saved to `config/bubble-cases.json` and used from the next case opened.
+- **Live table (1.42.0):** the Gamble side opens with a *LIVE TABLE* banner. Click it to sit down at whichever game is
+  up. Everyone at the table sees everyone's bets, balls, hands and cash-outs. The game switches every 5 minutes, in
+  the order Plinko, Roulette, Blackjack, Crash; a round in play always finishes first. The switch shows on everyone's
+  action bar, and wins of 10× or more (and roulette greens) are announced in chat. Bets are 5 to 1,000 by default, from
+  your Strange Matter; the space bar plays (drop, bet, cash out). The server decides every result.
+  - **Faces (1.43.0):** everyone at the table shows as their skin's face along the top. Plinko balls are the dropper's
+    face, roulette bets slide in with the bettor's face, Crash players ride the tip of the curve (cashing out pops your
+    face off where you left; whoever's still on falls when it crashes), and blackjack seats have faces, with cards dealt
+    out of the shoe and turned over.
+  - **Plinko:** 12 rows, low, medium or high risk (0.5–10×, 0.3–33×, 0.2–170×; about 99% back on average). Up to 6
+    balls in the air at once; other players' balls fall on the same board.
+  - **Roulette:** a 15-slot strip like CS. Red 1–7 and black 8–14 pay 2×, green 0 pays 14×. The first bet starts a
+    15 s countdown; you can bet on several colours.
+  - **Blackjack:** up to 6 seats, everyone plays at once (25 s to act). The dealer stands on 17, blackjack pays 3:2, and
+    you can double on your first two cards (no splits).
+  - **Crash:** the multiplier climbs (2× at 10 s, 4× at 20 s, 10× at 33 s) until it crashes at a random point (96% back
+    on average, up to 100×). Cash out in time, or set an auto cash-out before the round.
+  - **Ops:** *Admin* at the top of the table: turn it on or off (off refunds open bets), how often it switches, the
+    biggest bet, which games are in the rotation, and switch now. Also `/bubble table [on|off|next [game]|minutes <n>]`.
+    Saved in `config/bubble-table.json`. The table ignores shop windows; it's always open unless an op turns it off.
+  - **Jackpot (1.45.0):** 2% of every table bet goes into a pot (starts at 250), shown on the banner and under the
+    table's side panel. Won by a Plinko ball in an edge slot, a Crash cash-out at 50× or more (the gold line), or a
+    green on Roulette Roulette (split between everyone playing). Announced with a title for everyone. `/bubble table`
+    shows the pot.
+  - **Hot Table** (wheel slice, 3 min): winning table payouts are ×1.5. **Bad Beat** (wheel slice, 3 min): every bet
+    you lose at the table brings a zombie right next to you (at most one a second; Dispel Magic gets you out of it).
+  - **Roulette Roulette** (random event, `/bubble table roulette` to fire it by hand): a 15-slot roulette spins on
+    everyone's screen. Red brings a zombie siege, black a supply drop, green the jackpot for everyone.
+- **The casino (1.46.0)**, everything around the live table. All of it is set in **Bubble menu > Admin > Casino**
+  (config/bubble-casino.json): one tab each for Chips, Items, Table, Events and Eidolons, plus a "Run now" tab to set
+  things off by hand. `/bubble casino [house|ante|dealer|stage|free <n>]` does the same from chat.
+  - **Table Chips** (item): worth 25 (set in Admin) at the table only, spent before Strange Matter, never sold, and
+    a slot machine pull costs one. They come from chests (15%, 1-3), elites and mini-bosses (50%, 2-4), each boss
+    helper (8), swarm kills (3%), every cleared stage (2 each), and now and then a quantum chest that's full of chips.
+  - **House money**: a free stake per player, spent first. A bet made with it pays only its winnings; losing it
+    costs nothing. Handed out by House Round, Last Call, Lucky Seat and the House Money slice.
+  - **Bets grow with the run**: the most you can bet starts at 100 and goes up 150 per stage cleared (never past the
+    table's own limit). The table screen shows your own limit, chips, house money and anything armed.
+  - **Table items** (right-click to arm, in chests at 2% and in the shop's Gamble tab under "Table"): Loaded Dice
+    (your next roulette bet pays double if it wins), Crash Shield (your next Crash bet comes back if it crashes on
+    you), Plinko Magnet (your next ball leans hard to one edge, towards the jackpot slots), Second Chance (takes back
+    your next blackjack bust; you stand instead).
+  - **Scratch cards**: right-click and rub the three panels off with the mouse; three of a kind wins (Strange Matter,
+    chips, a case, a Wheel Spin, a table item, diamonds; about 56% win something). Chests 6%, hostile kills 0.5%,
+    half of boss helpers, shop 40.
+  - **Slot machine** (block, shop 1500, chests 0.3%): right-click to pull (1 chip, or 20 Strange Matter). Three of a
+    kind pops prizes out of the front; 7-7-7 is 25 chips and a case; three skulls lets a zombie out; a pair gives
+    your chip back.
+  - **House Round** (random event, a gift): for 45 s mobs freeze and nobody takes damage (the director waits), everyone
+    gets 50 house money and is dealt a free bet in whatever's on, and the table opens on their screen.
+  - **The Dealer** (random event, a gift): a wandering trader in a long coat walks up to the group for 3 minutes.
+    Right-click it for a hand of high card (50; chips and house money work); higher card pays double. Kill it and it
+    drops 6 chips.
+  - **Last Call**: when your shop window has 10 seconds left, 25 house money.
+  - **Wheel slices** (mid-run): House Money (100 house money each), Jackpot Boost (+500 to the pot), Mandatory Ante
+    (everyone puts 10% of their Strange Matter, max 500, into one roulette spin, half on red and half on black;
+    the winners split it, green sends it all to the jackpot).
+  - **Table perks** (Eidolons screen, new "Table perks" tab): Cashback (5% a level of what you lose back each stage
+    and at the end of the run), High Roller (+50% a level on your biggest bet), Insurance (your first loss of 200+ a
+    run comes back, two with level 2), Lucky Seat (25 house money a level each stage). **Milestones** pay Eidolons:
+    winning the jackpot (5), three blackjack wins in a row (3), a 20x cash-out in Crash (3), each at most 3 times a run.
+  - This run's house money, losses and milestones live in bubble-casino-run.json in the world folder, so a new world
+    starts clean.
 - **Motion:** Bubble screens ease open; shop tiles lift on hover, the selected tab's highlight slides, the grid slides
   in on a tab change and your balance counts up/down.
 - **Edit mode (ops):** the Edit button in the shop. Click an item to change its price and amount, move it, or remove it.
@@ -282,6 +346,18 @@ way through the run).
 - Balances are saved in the world (`bubble-matter.json`), so everyone starts at 0 in a new world. "Another life" keeps them.
 - Items from mods that aren't installed are hidden (and kept in the file). The default tabs list both Sophisticated
   Backpacks and Traveler's Backpack items, so whichever one is installed shows up.
+
+## Quantum chests (1.43.0)
+
+Every 3 to 8 minutes during a run, a loot chest turns up behind someone or tucked in a corner near them, somewhere
+nobody is looking. A faint chime where it appears is the only clue. It's a Lootr chest, so everyone who opens it gets
+their own loot (dungeon, mineshaft, desert and jungle temple loot; rarely buried treasure, bastion, end city or ancient
+city). It only exists while it's observed: once someone has seen it, the moment nobody can see it (not in front of
+anyone's eyes, or a wall in the way), it's gone, loot and all. Anything you put in it goes too. Never noticed, it fades
+after 2 minutes. At most 3 at once; none survive a server restart.
+
+- Settings: `config/bubble-quantum.json` (on/off, minutes between, how many at once, the loot tables and their weights).
+- Ops: `/bubble quantum` (status), `on` / `off`, `spawn [player]` (one behind them now). The Admin status card shows it.
 
 ## Creepers and other mobs
 
@@ -533,11 +609,18 @@ With the director off, every 10 to 20 minutes of a run (not in the lobby) someth
 - **Free Wheel Spin:** the mid-run wheel spins by itself.
 - **Ammo drop:** a barrel of ammo lands 6-14 blocks from everyone who has a gun, with 4 magazines for each gun they're
   carrying and a beam over it. It only comes up when someone playing has a gun.
+- **The TUFF Witch** and **Aura Man (1.44.0):** a title warns everyone, then the boss comes for someone 8 seconds
+  later with a lightning strike, like the wheel's "Summon a boss". They pay out like any boss.
+- **Quantum chest (1.44.0, a gift):** a quantum chest appears behind someone (see Quantum chests).
+
+Any event can be fired by hand from Admin > Random events (announced or silent); these three are added to an existing
+`config/bubble-events.json` once.
 
 Event mobs hunt the player they spawned near, and leave again after a few minutes (they puff away) so they don't pile
 up. Announced events get a chat line, a title and a horn. Ops: `/bubble event [id] [silent]` (no id = a random one).
 Event types for your own: `horde` (`entity` or `entities`, `count`, `min`/`max` distance, `side`, `air`,
-`leave_after`), `status`, `supply_drop`, `wheel`, `ammo_drop` (`magazines`, `min`/`max` distance).
+`leave_after`), `status`, `supply_drop`, `wheel`, `ammo_drop` (`magazines`, `min`/`max` distance), `boss` (`bosses`,
+`warning` seconds, `distance`), `quantum`.
 
 ## Start-of-run wheel
 

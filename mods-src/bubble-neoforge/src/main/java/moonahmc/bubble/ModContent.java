@@ -18,6 +18,26 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 public final class ModContent {
 	private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, Bubble.MOD_ID);
 	private static final DeferredRegister<Item> ITEMS = DeferredRegister.create(Registries.ITEM, Bubble.MOD_ID);
+	private static final DeferredRegister<net.minecraft.world.level.block.Block> BLOCKS = DeferredRegister.create(Registries.BLOCK, Bubble.MOD_ID);
+	// ---- the casino (Casino): chips, scratch cards, the four table items, the slot machine
+	public static final DeferredHolder<Item, CasinoItem> TABLE_CHIP = ITEMS.register("table_chip",
+			() -> new CasinoItem("chip", new Item.Properties().stacksTo(64).rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
+	public static final DeferredHolder<Item, CasinoItem> SCRATCH_CARD = ITEMS.register("scratch_card",
+			() -> new CasinoItem("scratch", new Item.Properties().stacksTo(16).rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
+	public static final DeferredHolder<Item, CasinoItem> LOADED_DICE = ITEMS.register("loaded_dice",
+			() -> new CasinoItem("loaded_dice", new Item.Properties().stacksTo(16).rarity(net.minecraft.world.item.Rarity.RARE)));
+	public static final DeferredHolder<Item, CasinoItem> CRASH_SHIELD = ITEMS.register("crash_shield",
+			() -> new CasinoItem("crash_shield", new Item.Properties().stacksTo(16).rarity(net.minecraft.world.item.Rarity.RARE)));
+	public static final DeferredHolder<Item, CasinoItem> PLINKO_MAGNET = ITEMS.register("plinko_magnet",
+			() -> new CasinoItem("plinko_magnet", new Item.Properties().stacksTo(16).rarity(net.minecraft.world.item.Rarity.RARE)));
+	public static final DeferredHolder<Item, CasinoItem> SECOND_CHANCE = ITEMS.register("second_chance",
+			() -> new CasinoItem("second_chance", new Item.Properties().stacksTo(16).rarity(net.minecraft.world.item.Rarity.RARE)));
+	public static final DeferredHolder<net.minecraft.world.level.block.Block, SlotMachineBlock> SLOT_MACHINE = BLOCKS.register("slot_machine",
+			() -> new SlotMachineBlock(net.minecraft.world.level.block.state.BlockBehaviour.Properties.of()
+					.mapColor(net.minecraft.world.level.material.MapColor.GOLD).strength(2.5f, 6f)
+					.sound(net.minecraft.world.level.block.SoundType.METAL)));
+	public static final DeferredHolder<Item, net.minecraft.world.item.BlockItem> SLOT_MACHINE_ITEM = ITEMS.register("slot_machine",
+			() -> new net.minecraft.world.item.BlockItem(SLOT_MACHINE.get(), new Item.Properties().rarity(net.minecraft.world.item.Rarity.EPIC)));
 	/** A case to open (quest rewards, /bubble givecase). Which case is in its custom data. */
 	public static final DeferredHolder<Item, CaseItem> CASE = ITEMS.register("case",
 			() -> new CaseItem(new Item.Properties().stacksTo(16).rarity(net.minecraft.world.item.Rarity.RARE)));
@@ -102,6 +122,7 @@ public final class ModContent {
 
 	static void register(IEventBus modBus) {
 		ENTITIES.register(modBus);
+		BLOCKS.register(modBus);
 		ITEMS.register(modBus);
 		EFFECTS.register(modBus);
 		LOOT_MODIFIERS.register(modBus);
@@ -128,6 +149,13 @@ public final class ModContent {
 				e.accept(KNOCKDOWN.get());
 				e.accept(DISPEL_MAGIC.get());
 				e.accept(FUCK_MOONAH.get());
+				e.accept(TABLE_CHIP.get());
+				e.accept(SCRATCH_CARD.get());
+				e.accept(LOADED_DICE.get());
+				e.accept(CRASH_SHIELD.get());
+				e.accept(PLINKO_MAGNET.get());
+				e.accept(SECOND_CHANCE.get());
+				e.accept(SLOT_MACHINE_ITEM.get());
 			}
 			if (e.getTabKey() == CreativeModeTabs.COMBAT) {
 				e.accept(GATLING_BOW.get());

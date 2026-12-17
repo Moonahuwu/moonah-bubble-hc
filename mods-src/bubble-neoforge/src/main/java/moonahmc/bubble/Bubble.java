@@ -33,12 +33,18 @@ public final class Bubble {
 		Knockdown.init(); // the Knockdown item: things it has knocked out of the air, on their way down
 		CurrencyAdmin.init(); // ops: give/take/set Strange Matter and Eidolons
 		Gamble.init(); // case opening (shop Gamble tab)
+		Quantum.init(); // quantum chests: loot that only exists while someone is looking at it
+		Casino.init(); // around the table: chips, house money, scratch cards, slot machines, The Dealer, House Round
+		Table.init(); // the live table on the Gamble side: Plinko, Roulette, Blackjack, Crash, switching every few minutes
 		Lobby.init(); // ready-up lobby at the start of a run
 		RunModifiers.init(); // wheel modifiers + upgrade attributes
 		Eidolons.init(); // permanent currency, upgrades, cosmetics, hall of fame, bets
 		Goals.init(); // game modes, stages and the goals HUD
 		Guns.init(); // TACZ guns on rare mobs
 		MobDrops.init(); // cases, spins and Strange Matter from mobs
+		if (net.neoforged.fml.ModList.get().isLoaded("sable_player_ragdoll")) {
+			MobRagdollFilter.init(); // swarmlings never ragdoll (too many at once)
+		}
 		RagdollTuning.init(); // how fragile ragdolls are, live from Admin > Ragdolls
 		Director.init(); // random events come in the lulls
 		AdminStatus.init(); // the Admin tab's status card

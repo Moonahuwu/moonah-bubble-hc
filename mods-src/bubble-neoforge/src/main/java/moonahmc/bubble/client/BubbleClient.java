@@ -313,8 +313,10 @@ public final class BubbleClient {
 				() -> NoticeToast.show(payload.title(), payload.body(), payload.ok())));
 		SellTooltip.register(); // "Sells for ..." on your own items' tooltips
 		bus.addListener((ClientPlayerNetworkEvent.LoggingIn e) -> ClientState.lastServer = null);
+		ClientPlayNetworking.registerGlobalReceiver(moonahmc.bubble.Table.Msg.ID, (payload, context) -> context.client().execute(() -> ClientTable.receive(payload.json())));
 		bus.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> {
 			ClientState.reset();
+			ClientTable.reset();
 			SellTooltip.forget();
 			ReviveClient.reset();
 			RibbonTrails.reset();

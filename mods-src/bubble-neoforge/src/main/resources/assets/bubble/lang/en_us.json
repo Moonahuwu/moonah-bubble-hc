@@ -45,5 +45,12 @@
   "death.attack.bubble.aura.player": "%1$s stood too close to %2$s",
   "death.attack.bubble.zap": "%1$s was zapped by %2$s",
   "death.attack.bubble.zap.item": "%1$s was zapped by %2$s",
-  "death.attack.bubble.zap.player": "%1$s was zapped by %2$s"
+  "death.attack.bubble.zap.player": "%1$s was zapped by %2$s",
+  "item.bubble.table_chip": "Table Chip",
+  "item.bubble.scratch_card": "Scratch Card",
+  "item.bubble.loaded_dice": "Loaded Dice",
+  "item.bubble.crash_shield": "Crash Shield",
+  "item.bubble.plinko_magnet": "Plinko Magnet",
+  "item.bubble.second_chance": "Second Chance",
+  "block.bubble.slot_machine": "Slot Machine"
 }
