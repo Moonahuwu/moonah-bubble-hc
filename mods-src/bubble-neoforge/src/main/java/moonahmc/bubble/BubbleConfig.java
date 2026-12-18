@@ -28,6 +28,8 @@ public final class BubbleConfig {
 	public boolean soulLink = false;
 	/** Any death ends the run: kill cam, post-game stats, then a vote on what's next. */
 	public boolean hardcoreReset = true;
+	/** New worlds get closer Nether Fortresses and Strongholds (a data pack written when the world is made). */
+	public boolean closerStructures = true;
 	/** true = the bubble is a sphere (it also limits how far apart people can be up and down). */
 	public boolean vertical = false;
 	public int radius = DEFAULT_RADIUS;

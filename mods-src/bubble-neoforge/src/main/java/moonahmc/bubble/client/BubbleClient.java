@@ -123,6 +123,9 @@ public final class BubbleClient {
 		}));
 		bus.addListener((net.neoforged.neoforge.client.event.RenderGuiEvent.Post e) -> GoalsHud.render(e.getGuiGraphics()));
 		bus.addListener((net.neoforged.neoforge.client.event.RenderGuiEvent.Post e) -> TuffiumHud.render(e.getGuiGraphics()));
+		bus.addListener((net.neoforged.neoforge.client.event.RenderGuiEvent.Post e) -> LocatorHud.render(e.getGuiGraphics()));
+		ClientPlayNetworking.registerGlobalReceiver(moonahmc.bubble.Payloads.LocatorPing.ID,
+				(payload, context) -> context.client().execute(() -> LocatorHud.ping(payload)));
 		ClientPlayNetworking.registerGlobalReceiver(moonahmc.bubble.Payloads.TuffiumPing.ID,
 				(payload, context) -> context.client().execute(() -> TuffiumHud.ping(payload)));
 		bus.addListener((net.neoforged.neoforge.client.event.RenderGuiEvent.Post e) -> MatterPopups.renderHud(e.getGuiGraphics()));

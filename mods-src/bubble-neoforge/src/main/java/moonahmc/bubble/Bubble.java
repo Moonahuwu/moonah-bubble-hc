@@ -34,6 +34,9 @@ public final class Bubble {
 		CurrencyAdmin.init(); // ops: give/take/set Strange Matter and Eidolons
 		Gamble.init(); // case opening (shop Gamble tab)
 		Quantum.init(); // quantum chests: loot that only exists while someone is looking at it
+		MoltenSurge.init(); // TUFFium Sword right-click
+		Crits.init(); // jump crits with Better Combat
+		Pacing.init(); // locators, sharing found fortresses/strongholds
 		Tuffium.init(); // TUFFium gear's Molten Core set bonus
 		DevItems.init(); // ops' Prism Blade and Chunk Eater
 		Waifus.init(); // Waifucraft: pets come along, stage locks, level-10 milestones

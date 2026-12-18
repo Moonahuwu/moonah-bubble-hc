@@ -256,9 +256,61 @@ public final class Tuffium {
 			return super.hurtEnemy(stack, target, attacker);
 		}
 
+		// Molten Surge (1.53.0): hold right-click to charge, let go to cast (MoltenSurge)
+		@Override
+		public net.minecraft.world.InteractionResultHolder<ItemStack> use(net.minecraft.world.level.Level level,
+				net.minecraft.world.entity.player.Player player, net.minecraft.world.InteractionHand hand) {
+			ItemStack stack = player.getItemInHand(hand);
+			if (hand != net.minecraft.world.InteractionHand.MAIN_HAND || player.getCooldowns().isOnCooldown(this)) {
+				return net.minecraft.world.InteractionResultHolder.pass(stack);
+			}
+			player.startUsingItem(hand);
+			return net.minecraft.world.InteractionResultHolder.consume(stack);
+		}
+
+		@Override
+		public int getUseDuration(ItemStack stack, LivingEntity entity) {
+			return 72000;
+		}
+
+		@Override
+		public net.minecraft.world.item.UseAnim getUseAnimation(ItemStack stack) {
+			return net.minecraft.world.item.UseAnim.SPEAR;
+		}
+
+		@Override
+		public void onUseTick(net.minecraft.world.level.Level level, LivingEntity user, ItemStack stack, int left) {
+			int held = getUseDuration(stack, user) - left;
+			if (level instanceof net.minecraft.server.level.ServerLevel sl) {
+				if (held % 3 == 0) {
+					sl.sendParticles(held >= 20 ? net.minecraft.core.particles.ParticleTypes.LAVA : net.minecraft.core.particles.ParticleTypes.FLAME,
+							user.getX(), user.getY() + 0.1, user.getZ(), held >= 20 ? 2 : 3, 0.7, 0.05, 0.7, 0.01);
+				}
+				if (held == 20) {
+					sl.playSound(null, user.blockPosition(), net.minecraft.sounds.SoundEvents.BLAZE_AMBIENT,
+							net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 0.6f);
+				}
+			}
+		}
+
+		@Override
+		public void releaseUsing(ItemStack stack, net.minecraft.world.level.Level level, LivingEntity user, int left) {
+			int held = getUseDuration(stack, user) - left;
+			if (held < MoltenSurge.MIN_CHARGE || !(user instanceof net.minecraft.server.level.ServerPlayer p)) {
+				return;
+			}
+			MoltenSurge.cast(p, Math.min(1f, held / 20f), p.isShiftKeyDown());
+			p.getCooldowns().addCooldown(this, MoltenSurge.COOLDOWN);
+			p.awardStat(net.minecraft.stats.Stats.ITEM_USED.get(this));
+		}
+
 		@Override
 		public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> lines, TooltipFlag flag) {
 			lines.add(Component.literal("Sets what it hits on fire").withStyle(s -> s.withColor(COLOR)));
+			lines.add(Component.literal("Hold right-click, let go: Molten Surge").withStyle(s -> s.withColor(0xFF3A1E)));
+			lines.add(Component.literal(" A wave of erupting magma (a ring if sneaking)").withStyle(net.minecraft.ChatFormatting.GRAY));
+			lines.add(Component.literal(" and two Molten Golems fight for you for 30s").withStyle(net.minecraft.ChatFormatting.GRAY));
+			lines.add(Component.literal(" 20s cooldown").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
 		}
 	}
 

@@ -639,6 +639,16 @@ dark tuff-metal plates with molten cracks, a glowing visor and a core on the che
 pulse from orange to deep red running down from the helmet. **Molten Core** (all four pieces): no fire or lava
 damage, +4 hearts, no knockback, and anything that hits you in melee is set on fire and takes 4 damage back.
 
+**Molten Surge (1.53.0), the sword's right-click:** a molten take on Cataclysm's Ceraunus wave. Hold right-click to
+charge (embers at your feet, lava sparks and a blaze growl at full charge after 1 second), let go (at least 0.4s) and
+a fan of erupting magma, netherrack and glowing TUFFium blocks rolls out in front of you (100 degrees, 8 to 15 blocks
+with charge; sneak to make it a ring all round you, 6 to 9 blocks). It hits monsters and anything that's after a
+player (not villagers, animals, pets or players) for 10 to 20, sets them on fire and throws them up. The blocks are
+block displays that burst up and sink back, never real blocks. Two **Molten Golems** (friendly iron golems, burning
+but fireproof, red name) climb out beside you and fight for 30 seconds: they go after what you hit and what hits you,
+set what they punch on fire, follow you if they wander off, and drop no iron. A new cast replaces your old pair.
+20-second cooldown (MoltenSurge).
+
 ## Better Combat, VR, EDF Remastered, Lodestone (1.51.0)
 
 All optional; each part only runs when its mod is installed.
@@ -650,13 +660,39 @@ All optional; each part only runs when its mod is installed.
   sweep). The pickaxe keeps Better Combat's pickaxe swing with the molten trail; the Prism Blade swings as a katana. Better Combat doesn't
   tell the server about swings, so with it the client says when a Prism Blade swing starts and the beam still fires
   (client/CombatCompat, `prism_swing`).
+- **Jump crits with Better Combat (1.53.0):** Better Combat's hit lands after the swing's wind-up, usually once
+  you've landed, so vanilla's "falling" check failed and crits all but vanished. At the start of each swing the client
+  now checks vanilla's crit rules (falling, not on a ladder, in water, blind, riding or sprinting) and tells the server
+  (`swing_start`); that swing's hits crit for 1.5x, or your Apothic Crit Damage if it's higher, with the usual crit
+  sound and sparks (Crits).
 - **VR players (Vivecraft):** while VR is on, Better Combat is switched off on that player's client, so they fight
   by swinging their arms the Vivecraft way; it's back on the moment they leave VR. Desktop players keep Better Combat.
   This is what the VR Combat mod does, which is Fabric only.
+- **No ragdolls in VR (1.53.0):** players in VR (asked through Vivecraft's server API) are never turned into a
+  Sable ragdoll: going down they crawl instead, and the wheel's toss and Yeet and the Fuck Moonah fling skip them (Fuck
+  Moonah falls back to its plain launch).
 - **Ender Dragon Fight Remastered:** the dragon becomes a Bubble boss: 600 Strange Matter and 6 Eidolons to everyone
   who helped (added once to the cases file, migration `edf_dragon_v1`; change it in `mobDrops`).
 - **Lodestone:** Molten Core (full TUFFium) gets glowing embers drifting up off the armour, a faint heat haze round the
   legs and the odd spark (client/MoltenFx), seen by everyone nearby.
+
+## Pacing: fortresses and strongholds (1.53.0)
+
+Finding the Nether Fortress and the Stronghold took too long. The objectives are the same (you still go there, fight
+blazes, throw eyes and fill the portal); only the searching is shorter:
+
+- **Closer structures in new worlds:** when a run's new world is made, it gets a `bubble_pacing` data pack: fortresses
+  and bastions share a 19-chunk grid (vanilla 27) with even odds (vanilla 2 : 3), about 2.5x the fortresses, and the
+  stronghold rings are at half the distance (the first ring about 640 to 1400 blocks out instead of 1280 to 2800).
+  A world that's already being played is never changed (its eyes would point at strongholds that were never built).
+  Off with `closerStructures` in config/bubble.json (takes effect at the next new world).
+- **Fortress Locator (50) and Stronghold Locator (75)** in Essentials: one use, in the Nether and the Overworld
+  respectively; a panel in the top-left corner points to the nearest one (arrow, flat distance) until you're there,
+  leave that dimension, or 15 minutes pass. If none is found you keep the locator.
+- **Shared finds:** the first time each player reaches a fortress or the stronghold (the vanilla advancements),
+  everyone sees who found it and its coordinates, and teammates in that dimension who haven't been to one get the
+  pointer to it.
+- **Aircraft in the shop** (Mods, Immersive Aircraft): Quadrocopter 250, Biplane 500, Gyrodyne 750, Airship 1200.
 
 ## Random events
 

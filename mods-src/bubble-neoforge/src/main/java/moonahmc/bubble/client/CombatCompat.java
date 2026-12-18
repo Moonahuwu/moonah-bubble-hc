@@ -31,6 +31,10 @@ final class CombatCompat {
 	static void init() {
 		vivecraft = ModList.get().isLoaded("vivecraft");
 		BetterCombatClientEvents.ATTACK_START.register((player, hand) -> {
+			// vanilla's jump-crit rules, checked now (the hit itself lands after the wind-up, usually once you've landed)
+			boolean crit = player.fallDistance > 0 && !player.onGround() && !player.onClimbable() && !player.isInWater()
+					&& !player.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS) && !player.isPassenger() && !player.isSprinting();
+			moonahmc.bubble.client.net.ClientPlayNetworking.send(new Payloads.SwingStart(crit));
 			if (player.getMainHandItem().is(ModContent.PRISM_BLADE.get())) {
 				moonahmc.bubble.client.net.ClientPlayNetworking.send(new Payloads.PrismSwing());
 			}

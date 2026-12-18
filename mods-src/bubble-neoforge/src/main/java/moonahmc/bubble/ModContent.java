@@ -88,6 +88,10 @@ public final class ModContent {
 			() -> new Tuffium.Armor(TUFFIUM_ARMOR, net.minecraft.world.item.ArmorItem.Type.LEGGINGS, new Item.Properties().rarity(net.minecraft.world.item.Rarity.EPIC)));
 	public static final DeferredHolder<Item, Tuffium.Armor> TUFFIUM_BOOTS = ITEMS.register("tuffium_boots",
 			() -> new Tuffium.Armor(TUFFIUM_ARMOR, net.minecraft.world.item.ArmorItem.Type.BOOTS, new Item.Properties().rarity(net.minecraft.world.item.Rarity.EPIC)));
+	public static final DeferredHolder<Item, Pacing.Locator> FORTRESS_LOCATOR = ITEMS.register("fortress_locator",
+			() -> new Pacing.Locator(Pacing.FORTRESS, new Item.Properties().stacksTo(16).rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
+	public static final DeferredHolder<Item, Pacing.Locator> STRONGHOLD_LOCATOR = ITEMS.register("stronghold_locator",
+			() -> new Pacing.Locator(Pacing.STRONGHOLD, new Item.Properties().stacksTo(16).rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
 	/** Everything TUFFium that's drawn as a tinted vanilla iron texture (client/BubbleClient pulses the tint). */
 	public static java.util.List<DeferredHolder<Item, ? extends Item>> tuffiumTinted() {
 		return java.util.List.of(RAW_TUFFIUM, TUFFIUM_INGOT, TUFFIUM_SWORD, TUFFIUM_AXE, TUFFIUM_PICKAXE,
@@ -211,6 +215,8 @@ public final class ModContent {
 			}
 			if (e.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
 				e.accept(TUFFIUM_PICKAXE.get());
+				e.accept(FORTRESS_LOCATOR.get());
+				e.accept(STRONGHOLD_LOCATOR.get());
 			}
 			if (e.getTabKey() == CreativeModeTabs.INGREDIENTS) {
 				e.accept(RAW_TUFFIUM.get());

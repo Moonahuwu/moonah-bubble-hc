@@ -312,6 +312,18 @@ public final class Shop {
 				Bubble.LOG.info("Shop: added the Waifus chip (Book of Love, Waifu Potion, Laser Pointer, Golden Bouquet, Diamond Ring) to Fun");
 			}
 		}
+		// 1.53.0: pacing: Fortress/Stronghold Locators in Essentials, aircraft in Mods
+		if (defaultsSeen.add("+pacing_v1")) {
+			int n = addOffer(secs, "Essentials", "bubble:fortress_locator", 50, null)
+					+ addOffer(secs, "Essentials", "bubble:stronghold_locator", 75, null);
+			if (net.neoforged.fml.ModList.get().isLoaded("immersive_aircraft")) {
+				n += addOffer(secs, "Mods", "immersive_aircraft:quadrocopter", 250, "Immersive Aircraft")
+						+ addOffer(secs, "Mods", "immersive_aircraft:biplane", 500, "Immersive Aircraft")
+						+ addOffer(secs, "Mods", "immersive_aircraft:gyrodyne", 750, "Immersive Aircraft")
+						+ addOffer(secs, "Mods", "immersive_aircraft:airship", 1200, "Immersive Aircraft");
+			}
+			Bubble.LOG.info("Shop: added {} pacing offers (locators, aircraft)", n);
+		}
 		// 1.29.0: the Boss Case (Cataclysm boss gear)
 		if (defaultsSeen.add("+Gamble:case:boss")) {
 			addCaseOffer(secs, "case:boss", bossCase());
@@ -331,6 +343,35 @@ public final class Shop {
 			}
 		}
 		return secs;
+	}
+
+	/** Adds one plain item offer to a tab (unless the tab already sells that item). Returns 1 if it was added. */
+	private static int addOffer(JsonArray secs, String tab, String id, int price, String group) {
+		for (JsonElement e : secs) {
+			JsonObject so = e.getAsJsonObject();
+			if (!tab.equals(so.get("name").getAsString()) || !so.has("items")) {
+				continue;
+			}
+			for (JsonElement ie : so.getAsJsonArray("items")) {
+				JsonObject io = ie.getAsJsonObject();
+				if (io.has("item") && io.get("item").isJsonObject() && io.getAsJsonObject("item").has("id")
+						&& id.equals(io.getAsJsonObject("item").get("id").getAsString())) {
+					return 0;
+				}
+			}
+			JsonObject item = new JsonObject();
+			item.addProperty("id", id);
+			item.addProperty("count", 1);
+			JsonObject io = new JsonObject();
+			io.add("item", item);
+			io.addProperty("price", price);
+			if (group != null) {
+				io.addProperty("group", group);
+			}
+			so.getAsJsonArray("items").add(io);
+			return 1;
+		}
+		return 0;
 	}
 
 	/** Things that skip the run's progression; not sold (1.32.0). */
