@@ -643,8 +643,11 @@ damage, +4 hearts, no knockback, and anything that hits you in melee is set on f
 
 All optional; each part only runs when its mod is installed.
 
-- **Better Combat movesets** (`data/bubble/weapon_attributes/`): the TUFFium Sword swings as a two-handed claymore,
-  the TUFFium Axe as a heavy axe, the TUFFium Pickaxe as a pickaxe, the Prism Blade as a katana. Better Combat doesn't
+- **Better Combat movesets** (`data/bubble/weapon_attributes/`, 1.52.0): TUFFium has its own animations
+  (`assets/bubble/player_animations/`) and molten orange trails with a deep red edge. Sword (two-handed): Rising
+  Cleave (low crouch into an upward diagonal), Whirlwind (two full spins, hits all round), Meteor Slam (arched
+  windup into a lunging ground slam, 1.5x). Axe (heavy): Cleave (diagonal overhead chop) and Reap (low full-body
+  sweep). The pickaxe keeps Better Combat's pickaxe swing with the molten trail; the Prism Blade swings as a katana. Better Combat doesn't
   tell the server about swings, so with it the client says when a Prism Blade swing starts and the beam still fires
   (client/CombatCompat, `prism_swing`).
 - **VR players (Vivecraft):** while VR is on, Better Combat is switched off on that player's client, so they fight

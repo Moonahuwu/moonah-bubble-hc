@@ -1,3 +1,17 @@
 {
-  "parent": "bettercombat:pickaxe"
+  "parent": "bettercombat:pickaxe",
+  "attributes": {
+    "trail_appearance": {
+      "default_appearance": {
+        "primary": {
+          "color_rgba": 4286193343,
+          "glows": true
+        },
+        "secondary": {
+          "color_rgba": 2954107506,
+          "glows": true
+        }
+      }
+    }
+  }
 }

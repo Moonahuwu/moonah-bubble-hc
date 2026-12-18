@@ -1,3 +1,64 @@
 {
-  "parent": "bettercombat:heavy_axe"
+  "attributes": {
+    "range_bonus": 0.25,
+    "two_handed": true,
+    "pose": "bettercombat:pose_two_handed_heavy",
+    "category": "heavy_axe",
+    "trail_appearance": {
+      "default_appearance": {
+        "primary": {
+          "color_rgba": 4286193343,
+          "glows": true
+        },
+        "secondary": {
+          "color_rgba": 2954107506,
+          "glows": true
+        }
+      }
+    },
+    "attacks": [
+      {
+        "hitbox": "VERTICAL_PLANE",
+        "damage_multiplier": 1.2,
+        "angle": 120,
+        "upswing": 0.5,
+        "animation": "bubble:tuffium_axe_cleave",
+        "swing_sound": {
+          "id": "bettercombat:double_axe_swing"
+        },
+        "trail_particles": [
+          {
+            "particle_type": "slash90",
+            "x_addition": 0.0,
+            "y_addition": -0.1,
+            "z_addition": 0.0,
+            "local_yaw": 45,
+            "pitch_addition": 0.0,
+            "roll_set": -80
+          }
+        ]
+      },
+      {
+        "hitbox": "HORIZONTAL_PLANE",
+        "damage_multiplier": 0.9,
+        "angle": 180,
+        "upswing": 0.45,
+        "animation": "bubble:tuffium_axe_reap",
+        "swing_sound": {
+          "id": "bettercombat:axe_slash"
+        },
+        "trail_particles": [
+          {
+            "particle_type": "slash180",
+            "x_addition": 0.0,
+            "y_addition": -0.1,
+            "z_addition": 0.0,
+            "local_yaw": 0.0,
+            "pitch_addition": 0.0,
+            "roll_set": 180
+          }
+        ]
+      }
+    ]
+  }
 }
