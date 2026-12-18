@@ -38,9 +38,13 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Case opening (the shop's Gamble tab), CS:GO style. A case has five rarity tiers with fixed odds (common 79.92%,
+ * Case opening, CS:GO style. A case has five rarity tiers with fixed odds (common 79.92%,
  * uncommon 15.98%, rare 3.2%, epic 0.64%, legendary 0.26%), each with its own item pool. Opening one sends the player
- * a reel of 60 items with the winner near the end; the screen spins it, and the item arrives when the reel stops.
+ * a reel of 60 items with the winner near the end; the client spins it over the game (client CaseOverlay: no screen,
+ * you keep playing), and the item arrives when the reel stops.
+ * <p>
+ * Since 1.55.0 a case is always an item first ({@link CaseItem}): the shop's Gamble tab sells them, and they're
+ * opened by right-click or with the "Open a case" key ({@link OpenHeld}).
  * Cases live in config/bubble-cases.json; items from mods that aren't installed are left out.
  */
 public final class Gamble {
@@ -122,8 +126,26 @@ public final class Gamble {
 		}
 	}
 
+	/**
+	 * Client to server: the "Open a case" key. Opens a case you're carrying (the one in your hand first), or up to 5 of
+	 * that stack with `five`. Nothing happens while a reel is still spinning (the client sends {@link Skip} for that).
+	 */
+	public record OpenHeld(boolean five) implements CustomPacketPayload {
+		public static final Type<OpenHeld> ID = new Type<>(ResourceLocation.fromNamespaceAndPath(Bubble.MOD_ID, "case_open_held"));
+		public static final StreamCodec<RegistryFriendlyByteBuf, OpenHeld> CODEC = StreamCodec.ofMember((o, buf) -> buf.writeBoolean(o.five),
+				buf -> new OpenHeld(buf.readBoolean()));
+
+		@Override
+		public Type<? extends CustomPacketPayload> type() {
+			return ID;
+		}
+	}
+
 	private record Pending(UUID player, Drop drop, int tier, String caseName, long due) {
 	}
+
+	/** The Attachment Case isn't in the cases file: it's made for your gun when you open it. */
+	static final String ATTACHMENT = "attachment";
 
 	private static final Map<String, Case> cases = new LinkedHashMap<>();
 	private static final List<Pending> pending = new ArrayList<>();
@@ -135,12 +157,14 @@ public final class Gamble {
 	static void register(PayloadTypeRegistry<RegistryFriendlyByteBuf> s2c, PayloadTypeRegistry<RegistryFriendlyByteBuf> c2s) {
 		s2c.register(Roll.ID, Roll.CODEC);
 		c2s.register(Skip.ID, Skip.CODEC);
+		c2s.register(OpenHeld.ID, OpenHeld.CODEC);
 		s2c.register(CaseList.ID, CaseList.CODEC);
 		c2s.register(CaseEdit.ID, CaseEdit.CODEC);
 	}
 
 	static void init() {
 		ServerPlayNetworking.registerGlobalReceiver(CaseEdit.ID, (payload, context) -> context.server().execute(() -> editCase(context.player(), payload)));
+		ServerPlayNetworking.registerGlobalReceiver(OpenHeld.ID, (payload, context) -> context.server().execute(() -> openHeld(context.player(), payload.five())));
 		var bus = NeoForge.EVENT_BUS;
 		bus.addListener((ServerStartedEvent e) -> {
 			server = e.getServer();
@@ -170,13 +194,57 @@ public final class Gamble {
 
 	static String caseName(String id) {
 		Case c = cases.get(id);
-		return c != null ? c.name : id.isEmpty() ? "Case" : id + " case";
+		return c != null ? c.name : id.equals(ATTACHMENT) ? "Attachment Case" : id.isEmpty() ? "Case" : id + " case";
 	}
 
 	/** RGB, for the case item's band and name. */
 	static int caseColor(String id) {
 		Case c = cases.get(id);
-		return c != null ? c.color : 0xE4AE39;
+		return c != null ? c.color : id.equals(ATTACHMENT) ? 0x9FD3FF : 0xE4AE39;
+	}
+
+	/** Can this case be bought and held as an item: one from the cases file, or the Attachment Case when guns are installed. */
+	static boolean sold(String id) {
+		return cases.containsKey(id) || (id.equals(ATTACHMENT) && Guns.available());
+	}
+
+	/** Is one of this player's reels still spinning (their prize hasn't been handed over yet)? */
+	static boolean spinning(ServerPlayer p) {
+		return pending.stream().anyMatch(x -> x.player.equals(p.getUUID()));
+	}
+
+	/**
+	 * The "Open a case" key: opens a case from what you carry, the one in your hand first and otherwise the first in
+	 * your inventory. `five` opens up to 5 of that stack.
+	 */
+	static void openHeld(ServerPlayer p, boolean five) {
+		if (!p.isAlive() || p.isSpectator() || spinning(p)) {
+			return;
+		}
+		if (Cursed.is(p)) {
+			p.displayClientMessage(Component.literal("You're cursed: you can't open a case right now.").withStyle(ChatFormatting.RED), true);
+			return;
+		}
+		ItemStack stack = ItemStack.EMPTY;
+		for (net.minecraft.world.InteractionHand hand : net.minecraft.world.InteractionHand.values()) {
+			if (stack.isEmpty() && p.getItemInHand(hand).getItem() instanceof CaseItem) {
+				stack = p.getItemInHand(hand);
+			}
+		}
+		for (int i = 0; stack.isEmpty() && i < p.getInventory().getContainerSize(); i++) {
+			if (p.getInventory().getItem(i).getItem() instanceof CaseItem) {
+				stack = p.getInventory().getItem(i);
+			}
+		}
+		if (stack.isEmpty()) {
+			p.displayClientMessage(Component.literal("You have no cases to open. The shop's Gamble tab sells them.").withStyle(ChatFormatting.YELLOW), true);
+			return;
+		}
+		int n = five ? Math.min(5, stack.getCount()) : 1;
+		if (open(p, CaseItem.caseId(stack), 0, -1, -1, n)) {
+			stack.shrink(n);
+			p.containerMenu.broadcastChanges();
+		}
 	}
 
 	/** "color" in the case file: "#rrggbb" or a chat colour name; the built-in cases have their own. */
@@ -206,10 +274,14 @@ public final class Gamble {
 	}
 
 	/**
-	 * Shop action "case:<id>". Opens `count` cases (1, or 5 with shift-click): charges, rolls and sends the reels.
+	 * Opens `count` cases of this kind (1 to 5): rolls and sends the reels. A case item costs nothing to open (price 0:
+	 * it was paid for when it was bought, or it was a prize).
 	 * Your Luck (potions, gear, Apotheosis affixes...) makes the rarer tiers more likely for what you actually win.
 	 */
 	static boolean open(ServerPlayer p, String id, int price, int section, int index, int count) {
+		if (id.equals(ATTACHMENT)) {
+			return openAttachmentCase(p, price, section, index, count);
+		}
 		Case c = cases.get(id);
 		if (c == null) {
 			p.displayClientMessage(Component.literal("That case doesn't exist (any more).").withStyle(ChatFormatting.RED), true);
@@ -219,7 +291,7 @@ public final class Gamble {
 	}
 
 	/**
-	 * Shop action "attachment_case": a case made for the gun you're holding (or the first one you carry): every
+	 * The Attachment Case: a case made for the gun you're holding (or the first one you carry) when you open it: every
 	 * attachment that fits it and isn't already on it, rarer the better it is.
 	 */
 	static boolean openAttachmentCase(ServerPlayer p, int price, int section, int index, int count) {
@@ -229,7 +301,7 @@ public final class Gamble {
 		}
 		ItemStack gun = GunSupply.mainGun(p);
 		if (gun.isEmpty()) {
-			p.displayClientMessage(Component.literal("Hold the gun you want an attachment for.").withStyle(ChatFormatting.RED), true);
+			p.displayClientMessage(Component.literal("Carry the gun you want an attachment for (the one in your hotbar first).").withStyle(ChatFormatting.RED), true);
 			p.playNotifySound(SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.6f, 1.2f);
 			return false;
 		}
@@ -243,7 +315,7 @@ public final class Gamble {
 			return false;
 		}
 		String name = "Attachment Case (" + GunSupply.gunName(gun).getString() + ")";
-		return open(p, new Case("attachment", name, tiers, 0x9FD3FF, attachmentOdds()), price, section, index, count);
+		return open(p, new Case(ATTACHMENT, name, tiers, 0x9FD3FF, attachmentOdds()), price, section, index, count);
 	}
 
 	/** The Attachment Case's odds: from the cases file's "attachmentOdds" if it's there, otherwise the usual ones. */
@@ -265,7 +337,7 @@ public final class Gamble {
 	}
 
 	private static boolean open(ServerPlayer p, Case c, int price, int section, int index, int count) {
-		if (pending.stream().anyMatch(x -> x.player.equals(p.getUUID()))) {
+		if (spinning(p)) {
 			p.displayClientMessage(Component.literal("Wait for your case to finish spinning.").withStyle(ChatFormatting.YELLOW), true);
 			return false;
 		}
@@ -277,7 +349,9 @@ public final class Gamble {
 			p.playNotifySound(SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.6f, 1.2f);
 			return false;
 		}
-		Eidolons.recordGamble(p, cost);
+		if (cost > 0) {
+			Eidolons.recordGamble(p, cost);
+		}
 		Goals.custom("case_opened");
 		RandomSource rand = p.getRandom();
 		float luck = (float) p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.LUCK);

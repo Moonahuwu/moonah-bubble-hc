@@ -107,6 +107,13 @@ final class BubbleCommand {
 			}));
 		}
 		d.register(literal("bubble").then(modifier));
+		// /bubble buffs: the wheel's run-long buffs that are on (anyone can ask)
+		d.register(literal("bubble").then(literal("buffs").executes(c -> {
+			for (Component line : RunBuffs.describe()) {
+				c.getSource().sendSuccess(() -> line, false);
+			}
+			return 1;
+		})));
 		// /bubble givecase <players> <case> [count]
 		d.register(literal("bubble").then(literal("givecase").requires(src -> src.hasPermission(2))
 				.then(argument("players", EntityArgument.players())

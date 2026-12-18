@@ -27,6 +27,9 @@ final class ClientSettings {
 	/** Revive down cam (DownCam): 0 = off, 1 = when you go down, 2 = when anyone goes down. */
 	static int downCam = 1;
 	static final String[] DOWN_CAM = {"Off", "Just mine", "Everyone's"};
+	/** Opening a case: true = the reel rolls on your HUD, false = quiet (no reel, the prize just arrives). */
+	static boolean caseReel = true;
+	static final String[] CASE_REEL = {"Quiet", "On screen"};
 
 	private ClientSettings() {
 	}
@@ -53,6 +56,7 @@ final class ClientSettings {
 				shopAmount = o.has("shopAmount") ? Math.max(0, Math.min(3, o.get("shopAmount").getAsInt())) : 0;
 				shopTab = o.has("shopTab") ? o.get("shopTab").getAsString() : "";
 				shopGamble = o.has("shopGamble") && o.get("shopGamble").getAsBoolean();
+				caseReel = !o.has("caseReel") || o.get("caseReel").getAsBoolean();
 				if (o.has("downCamMode")) {
 					downCam = Math.max(0, Math.min(2, o.get("downCamMode").getAsInt()));
 				} else {
@@ -76,6 +80,7 @@ final class ClientSettings {
 			o.addProperty("shopTab", shopTab);
 			o.addProperty("shopGamble", shopGamble);
 			o.addProperty("downCamMode", downCam);
+			o.addProperty("caseReel", caseReel);
 			Files.createDirectories(file().getParent());
 			Files.writeString(file(), o.toString());
 		} catch (Exception e) {

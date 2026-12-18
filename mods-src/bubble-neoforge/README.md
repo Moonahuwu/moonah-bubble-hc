@@ -251,12 +251,27 @@ way through the run).
   times. You only pay for rolls that happened.
 - **Lucky Blocks** tab: buy lucky blocks.
 - The shop has a **Shop | Gamble** bar at the top: Gamble shows the case tabs, Shop everything else.
-- **Gamble:** CS-style cases. Click one to open it (shift-click opens **5 at once**, five reels stopping one after
-  another). **Speed up** stops the reels right away and hands the items over. Your **Luck** (Luck potions, gear and
-  Apotheosis affixes that add Luck) makes the rarer tiers more likely: each point multiplies uncommon odds by 1.08,
-  rare 1.15, epic 1.25 and legendary 1.35 (negative luck lowers them). The case screen shows your luck. Click one to open it: a reel of 60 items races past, ticking, and slows to a stop on
-  what you won. The item arrives when the reel stops (or right away if you log out). Epic and legendary unboxings are
-  announced to everyone. Odds: Common 79.92%, Uncommon 15.98%, Rare 3.2%, Epic 0.64%, Legendary 0.26%.
+- **Gamble:** CS-style cases. Your **Luck** (Luck potions, gear and Apotheosis affixes that add Luck) makes the rarer
+  tiers more likely: each point multiplies uncommon odds by 1.08, rare 1.15, epic 1.25 and legendary 1.35 (negative
+  luck lowers them). Epic and legendary unboxings are announced to everyone. Odds: Common 79.92%, Uncommon 15.98%,
+  Rare 3.2%, Epic 0.64%, Legendary 0.26%.
+  - **Cases are items (1.55.0).** Clicking a case in the Gamble tab **buys it** (shift-click buys 5) and puts it in
+    your inventory; nothing opens in the shop any more, so you're out of the menu again in a second. The Attachment
+    Case is bought the same way. Open cases whenever you like, three ways: right-click one (sneak: up to 5 of the
+    stack), press **Open a case** (`,` by default; opens the one in your hand, or else the first you carry; sneak:
+    up to 5), or press **Open a case quietly** (`.` by default). Both keys are under Controls > Bubble.
+  - **The reel rolls on your HUD, not in a screen (1.55.0).** It's a see-through strip at the top of the screen (under
+    any boss bars, clear of the crosshair, chat and hotbar, and sliding left when the goals list pops up): 60 items
+    race past, ticking, and slow to a stop on what you won. You keep walking, fighting and looking
+    around the whole time, and nothing is paused. One case is one reel; up to five are small reels side by side that
+    stop one after another. Pressing **Open a case** again while it rolls stops it right away. The prize arrives when
+    the reel stops (or right away if you log out), and stays on show for about 3 seconds.
+  - **Quiet opening (1.55.0).** *Open a case quietly* shows no reel at all: the prize just arrives, with the usual
+    "You unboxed ..." chat line. To open every case that way, set **Case reel** to *Quiet* (Bubble menu, in the "Just
+    for you" card, or the *Reel* button at the top of the Gamble tab). Saved for you in `config/bubble-client.json`
+    (`caseReel`).
+  - A shop file from before 1.55.0 has its case tiles' "Click to open" line changed once to say how buying works
+    (migration `~case_items_v1`); nothing else in the file is touched.
   - **Mod Case** (80): items from every mod. **Progression Case** (150): pearls, eyes of ender, blaze rods, netherite,
     elytra, nether stars, with progression items in the rarer tiers. **Weapon Case** (150): Simply Swords and Bows, mod
     swords and Apotheosis gear.
@@ -455,23 +470,30 @@ Two small bosses of Bubble's own. Both have their normal health and Resistance I
   second death is the real one, and the only one that pays.
 - Ops: `/bubble bosstest summon bubble:tuff_witch` or `bubble:aura_man` brings one the way the wheel does.
 
-### One-use items (1.41.0)
+### One-use items (1.41.0, common since 1.55.0)
 
-Three items you use up, all drawn as a sheet of paper for now, with no tooltips yet. They're rare loot:
+Three items you use up, all drawn as a sheet of paper for now, with no tooltips yet. They used to be rare finds. Since
+1.55.0 they come from the same places as Table Chips, a little less often than chips everywhere:
 
-- **Chests:** about 1 chest in 33 has one (any chest loot, Lootr chests included).
-- **Trial chambers:** about 1 vault in 12 (ominous ones too), and the same for what a trial spawner throws out when
-  it's beaten. The chamber's ordinary chests and barrels count as chests.
-- **Bubble's own bosses, and only those:** each player who helped kill a TUFF Witch or an Aura Man has about a 1 in 7
-  chance of one on top of the usual rewards, and the server is told who got what. Cataclysm's bosses and mini-bosses
-  never give them.
+| Where | One-use item | Table Chips, to compare |
+|---|---|---|
+| A chest (any chest loot, Lootr included) | 12% | 15% (1-3) |
+| A trial chamber vault, or a beaten trial spawner | 25% | counts as a chest |
+| An elite or a mini-boss, killed by a player | 40% | 50% (2-4) |
+| A swarm zombie or swarmling, killed by a player | 2% | 3% |
+| A boss, for each player who helped | 60% (TUFF Witch, Aura Man: 75%) | 8 chips, always |
+| A stage cleared, for everyone playing | 1 each | 2 each |
+
+The wheel's **Paper Trail** slice gives 2 each as well. A boss tells everyone only when someone gets the rare one
+(Fuck Moonah); the other two are a line in your own chat.
 
 Which one it is: Knockdown 45%, Dispel Magic 45%, Fuck Moonah 10%. The numbers are `extras` in
-`config/bubble-cases.json`: `chestOneUse` (0.03), `trialOneUse` (0.08), `bubbleBossOneUse` (0.15), and the weights
-`oneUseKnockdown`, `oneUseDispelMagic`, `oneUseFuckMoonah` (45 / 45 / 10). They aren't written into the file: add the
-ones you want to change. Either of Bubble's bosses can have its own chance, `"oneUse"` in its `mobDrops` entry (it
-does nothing on any other mob). Ops can also `/give`
-them or take them from the creative Tools tab.
+`config/bubble-cases.json`: `chestOneUse` (0.12), `trialOneUse` (0.25), `eliteOneUse` (0.4), `swarmOneUse` (0.02),
+`bossOneUse` (0.6), `bubbleBossOneUse` (0.75), `stageOneUse` (1: how many each; 1.5 is one, and a second one half the
+time), and the weights `oneUseKnockdown`, `oneUseDispelMagic`, `oneUseFuckMoonah` (45 / 45 / 10). They aren't written
+into the file: add the ones you want to change (0 turns a source off, and the old rare numbers were 0.03, 0.08 and
+0.15). Any boss can have its own chance, `"oneUse"` in its `mobDrops` entry. Ops can also `/give` them or take them
+from the creative Tools tab.
 
 - **Knockdown** (`bubble:knockdown`): look at a mob up to 48 blocks away and use it. An anvil (the **Knockdown
   Anvil**, its own entity, not a block) appears over its head, hangs there for 2 seconds following it, then drops.
@@ -497,7 +519,7 @@ Every run has a **game mode**: a list of stages plus bonus goals, shown in the t
 mode and stage, then objectives with checkboxes and progress, bonus goals, and any run modifiers with timers). Progress
 is shared, and anything you did earlier in the run counts when its stage comes up. Clearing an objective or stage pays
 Strange Matter to everyone, and most stages (plus the Wither, Warden and Watcher bonus goals) also hand everyone online
-**case items**: right-click one to open it with the usual reel, sneak + right-click to open up to 5. Finishing the last stage is a **Victory** (+10 Eidolons each). The HUD stays hidden so it doesn't cover
+**case items**: right-click one (or press *Open a case*) to open it with the usual reel, sneak to open up to 5. Finishing the last stage is a **Victory** (+10 Eidolons each). The HUD stays hidden so it doesn't cover
 minimaps: it slides in for 8 seconds whenever the team makes progress (changed lines highlighted in gold), then
 fades out. **F4** ("Show/hide objectives" in Controls) pins it open or hides it. Pick the mode for the next world in the *Next run* tab.
 
@@ -526,6 +548,34 @@ The wheel can land on a modifier that lasts the whole run: **Low gravity**, **Ti
 (half your max health, but 5x damage on every hit you deal, bows and modded weapons included), **Swap!** (everyone swaps
 places every 5 minutes, with a countdown), **Speedrun** (kill any boss within 30 minutes: 500 Strange Matter each),
 **Lifesteal** (every hit you deal heals you for 20% of the damage). Ops can force one with `/bubble modifier <id>`.
+
+**Run buffs (1.55.0)** are the mid-run wheel's version: good news for everyone that lasts until the world ends, and
+unlike a modifier a buff has levels. Landing on it again adds a level, up to its maximum; at the top it pays 100
+Strange Matter each instead, so the slice is never a dud. They keep working through deaths, Another life, dimension
+changes and logins, show under MODIFIERS on the goals HUD (the first few; `/bubble buffs` lists them all, for anyone),
+and `/bubble wheel clear buffs` takes them off. The ten that come with Bubble, each level adding the same again:
+
+| Buff | One level | Levels |
+|---|---|---|
+| **Thick Skin** | +2 hearts | 5 |
+| **Fleet Foot** | +10% speed | 3 |
+| **Long Arms** | +1 block of reach (blocks and mobs) | 3 |
+| **Sharpened** | +10% damage dealt to mobs, with any weapon | 5 |
+| **Plated** | +3 armour, +1 armour toughness | 4 |
+| **Troll Blood** | half a heart back every 5 seconds | 3 |
+| **Lucky Charm** | +1 Luck (better case and loot odds) | 5 |
+| **Matter Magnet** | +15% Strange Matter earned (goals, kills, the wheel; not selling) | 4 |
+| **Featherfall** | half fall damage, and 3 more blocks before a fall hurts (level 2: no fall damage) | 2 |
+| **Quick Hands** | +10% attack speed, +20% mining speed | 3 |
+
+What a buff does is written in its slice in `config/bubble-wheel.json`, so every number above can be changed and new
+buffs added without touching the mod. A `buff` action has an `id`, a `max` (levels), a `text` (what one level gives,
+for chat and the HUD) and any of: `attribute` + `amount` (+ `op`: `add`, `multiply_base` or `multiply_total`), or a
+list of those in `attributes` (any attribute a player has, by id, e.g. `minecraft:generic.max_health`); `damage` (a
+fraction: 0.1 is +10% dealt to mobs); `matter` (a fraction more Strange Matter earned); `regen` (health points back
+every 5 seconds); `consolation` (Strange Matter each when it's already at the top, 100 if left out). What's on is kept
+in the world's `bubble-buffs.json` together with what it does, so editing the wheel file never changes a run that's
+already going.
 
 ## Eidolons (permanent)
 
@@ -847,13 +897,45 @@ Funny ones:
 - **Random teleport:** everyone is sent somewhere safe up to 50 blocks away.
 - **Chickens everywhere:** 30 chickens, gone again after 2 minutes.
 
+**30 more good ones (1.55.0)**, for everyone unless it says otherwise. They're added once to a wheel file that already
+exists, like every new default slice (one you delete stays deleted):
+- Potion effects: **Second Wind** (Regeneration II for 45 s and Absorption II for 2 minutes), **Iron Skin**
+  (Resistance II, 3 minutes), **Berserk** (Strength II, 2 minutes), **Mining Frenzy** (Haste III, 5 minutes),
+  **Fireproof** (Fire Resistance, 10 minutes), **Moon Boots** (Jump Boost II and Slow Falling, 3 minutes), **Lucky
+  Streak** (Luck II for 5 minutes: open your cases now), **Deep Breath** (Water Breathing for 10 minutes, Dolphin's
+  Grace for 5), **Untouchable** (Resistance V for 15 seconds: nothing hurts), **Big Heart** (10 extra hearts for 5
+  minutes, and healed to full).
+- Items, each: **Golden Feast** (32 golden carrots, 3 golden apples), **Diamond Shower** (5 diamonds), **Pearl Pouch**
+  (8 ender pearls), **Guardian Angel** (a totem of undying), **Chip Stack** (10 Table Chips), **Scratch Cards** (3),
+  **Shop Key** (1), **Paper Trail** (2 one-use items), **Arsenal** (2 Weapon Cases).
+- Company: **Bodyguards** (3 iron golems near the group for 5 minutes), **Wolf Pack** (2 wolves each, already tamed to
+  you).
+- Things done for you: **Level Up** (15 levels), **Field Repairs** (everything you carry and wear is repaired),
+  **Blessing** (the item in your hand is enchanted as a level 30 table would, or else the first thing you carry that
+  can be; with nothing like that you get an enchanted book), **Smelter** (the raw ores and ore blocks in your
+  inventory come out smelted; with none you get 8 iron ingots), **Payday** (15% of your Strange Matter on top, at
+  least 75 and at most 600), **Shop's Open** (the shop opens for 2 minutes; where shop windows are off, 75 Strange
+  Matter each instead).
+- Timed, with a countdown bar: **Magnet** (dropped items and XP within 10 blocks fly to whoever is nearest, 5
+  minutes), **Double Drops** (mobs killed by players drop everything twice, 5 minutes), **Power Surge** (everything
+  you do to a mob hits twice as hard, 45 seconds). Dispel Magic leaves these three on.
+
+**10 run buffs (1.55.0):** Thick Skin, Fleet Foot, Long Arms, Sharpened, Plated, Troll Blood, Lucky Charm, Matter
+Magnet, Featherfall and Quick Hands last for the rest of the run and level up when they land again. See *Run
+modifiers* above for what each does.
+
 Both wheels are in `config/bubble-wheel.json` (`slices` is the start-of-run wheel, `midrun` the mid-run one). Each slice
 has a name, colour, optional weight and a list of actions: `give` (add `"charged": true` for energy items),
 `give_random` from a tag, `give_one_of` a list, `summon` (optional `count`, `radius`, `leave_after` seconds), `drop`,
 `command`, `modifier`, `effect`, `fx` (`upside_down` / `ice`), `skydrop`, `matter`, `status` (a timed one: `meteor_rain`,
 `tnt_rain`, `lightning`, `random_gravity`, `floor_is_lava`, `butterfingers`, `midas`, `flight`, `double_matter`, `size`),
 `shuffle_hotbar`, `swap_hotbars`, `heal`, `teleport`, `ambush`, `loot`, `extra_life` (optional `count`), `chunk_snap`
-(optional `warning` seconds and `distance` in chunks, default 10 and 2). Actions can have `"who": "all" | "spinner" | "random"`. Add as many as you
+(optional `warning` seconds and `distance` in chunks, default 10 and 2). New in 1.55.0: `buff` (a run buff, see *Run
+modifiers*), `xp` (`levels`), `one_use` (`count`), `repair`, `enchant` (`level`), `smelt` (`otherwise`: iron ingots when
+there's nothing to smelt), `pets` (`entity`, `count`; tamed to each player when it's an animal that can be),
+`matter_percent` (`percent`, `min`, `max`), `shop_window` (`seconds`, and `otherwise`: Strange Matter when shop windows
+are off), `cases` can name one kind (`"case": "weapons"`), and three more timed statuses: `magnet` (`amount`: reach in
+blocks), `double_drops`, `power_surge` (`amount`: the damage multiplier). Actions can have `"who": "all" | "spinner" | "random"`. Add as many as you
 like, then `/bubble wheel reload`. Ops can spin with `/bubble wheel` (start-of-run) or `/bubble wheel midrun`. The
 start-of-run wheel can be switched off for the next world in the *Next run* tab.
 
@@ -1006,7 +1088,8 @@ completely, so a gun like the P90 goes through almost all of it.
 - The **Ammo drop** random event and the **Locked and loaded** mid-run wheel slice.
 - Ops: `/bubble ammo <players> [magazines]`.
 
-**Attachment Case** (400, in the Gamble tab): a case made for the gun you're holding (or the first one you carry). It
+**Attachment Case** (400, in the Gamble tab; bought as an item like every case since 1.55.0): when you open it, it's a
+case made for the gun you're holding (or the first one you carry). Without a gun it stays unopened. It
 only has attachments that fit that gun and aren't already on it. Grips, lasers and bayonets are common; sights, stocks
 and muzzle brakes uncommon; scopes and small extended mags rare; silencers, thermal scopes and bigger mags epic; the
 biggest mags and special rounds (hollow point, armour piercing, incendiary, slug...) legendary. Factory parts and
@@ -1112,7 +1195,8 @@ your GUI scale, so they never get cut off. At sizes where they fit, nothing chan
 - Ops: `/bubble start` (end the lobby), `/bubble wheel [reload|midrun]`, `/bubble wheel clear [status]` (take wheel statuses off: a run modifier, a timed status, `upside_down`, `ice`, `effects`, or everything), `/bubble wheel apply <slice>` (do one slice right now, no spin), `/bubble wheel move <slice>` (move it to the other wheel), `/bubble event [id] [silent]` (force a random event), `/bubble givecase <players> <case> [count]`,
   `/bubble givespin <players> [count]`, `/bubble gun <players> [gun] [apothic|factory_new]`, `/bubble ammo <players> [magazines]`,
   `/bubble attachments <gun>`, `/bubble odds mob|elite <mob> [n]`, `/bubble odds case <case> [n]`, `/bubble elite <mob>`, `/bubble mobpower <mod>` (a mod's mobs by health, armour and damage), `/bubble bosstest kill|summon <mob>`, `/bubble nuke [pos]` (a Lucky Block can do this).
-- Everyone: `/bubble vote next|retry|life`, `/bubble saveseed`, `/bubble seeds`, `/bubble matter`, `/bubble matter worth <item>`.
+- Everyone: `/bubble vote next|retry|life`, `/bubble saveseed`, `/bubble seeds`, `/bubble matter`, `/bubble matter worth <item>`,
+  `/bubble buffs` (the wheel's run buffs that are on). Ops: `/bubble wheel clear buffs` takes them off.
 - Settings are saved in `config/bubble.json`, favourite seeds in `bubble-seeds.json`.
 
 ## Installing

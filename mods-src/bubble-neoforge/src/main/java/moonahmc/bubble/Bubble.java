@@ -45,6 +45,7 @@ public final class Bubble {
 		Table.init(); // the live table on the Gamble side: Plinko, Roulette, Blackjack, Crash, switching every few minutes
 		Lobby.init(); // ready-up lobby at the start of a run
 		RunModifiers.init(); // wheel modifiers + upgrade attributes
+		RunBuffs.init(); // the wheel's run-long buffs (levels, written in the wheel file)
 		Eidolons.init(); // permanent currency, upgrades, cosmetics, hall of fame, bets
 		Goals.init(); // game modes, stages and the goals HUD
 		Guns.init(); // TACZ guns on rare mobs
@@ -58,6 +59,7 @@ public final class Bubble {
 		ShopWindows.init(); // the shop only opens at key moments of a run
 		RunTally.init(); // downs and deaths this run in the tab list; everyone on one team
 		Bosses.init(); // bosses pay everyone who helped, boss cam, mini-boss elites, the wheel's "Summon a boss"
+		OneUseLoot.init(); // Knockdown / Dispel Magic / Fuck Moonah from elites, mini-bosses and swarms
 		VideoShare.init(); // shop Video tab
 		AccessoryCompat.init(); // Curios: right-click to equip accessories
 		RelicMax.init(); // artifacts / relics come fully levelled

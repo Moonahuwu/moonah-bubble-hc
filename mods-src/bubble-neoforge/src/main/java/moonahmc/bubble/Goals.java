@@ -688,6 +688,7 @@ public final class Goals {
 			}
 			server.getPlayerList().broadcastSystemMessage(Component.literal("★ Stage cleared: " + st.name).withStyle(ChatFormatting.GOLD), false);
 			Casino.stageCleared();
+			OneUseLoot.stageCleared(server);
 			if (BubbleServer.config.shopGoalSeconds > 0) {
 				ShopWindows.openAll(BubbleServer.config.shopGoalSeconds, "stage cleared: " + st.name);
 			}

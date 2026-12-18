@@ -17,9 +17,11 @@ import net.minecraft.world.level.Level;
 import java.util.List;
 
 /**
- * A case you hold: quests (run goals) and /bubble givecase hand these out. Right-click opens one with the usual
- * spinning reel; sneak + right-click opens up to 5 from the stack. Which case it is lives in the item's custom data
- * ("bubble_case"), so one item type covers every case in config/bubble-cases.json, tinted with the case's colour.
+ * A case you hold: the shop's Gamble tab sells these (1.55.0), and goals, bosses, mobs, the wheel and /bubble givecase
+ * hand them out. Right-click opens one with the reel spinning over the game (you keep playing); sneak + right-click
+ * opens up to 5 from the stack. The "Open a case" key does the same from anywhere in your inventory. Which case it is
+ * lives in the item's custom data ("bubble_case"), so one item type covers every case in config/bubble-cases.json,
+ * tinted with the case's colour.
  */
 public final class CaseItem extends Item {
 	static final String KEY = "bubble_case";
@@ -42,7 +44,8 @@ public final class CaseItem extends Item {
 		s.set(DataComponents.ITEM_NAME, Component.literal(Gamble.caseName(caseId)).withStyle(s2 -> s2.withColor(Gamble.caseColor(caseId))));
 		s.set(DataComponents.LORE, new ItemLore(List.of(
 				Component.literal("Right-click to open").withStyle(s2 -> s2.withItalic(false).withColor(ChatFormatting.GRAY)),
-				Component.literal("Sneak + right-click: open up to 5").withStyle(s2 -> s2.withItalic(false).withColor(ChatFormatting.DARK_GRAY)))));
+				Component.literal("Sneak + right-click: open up to 5").withStyle(s2 -> s2.withItalic(false).withColor(ChatFormatting.DARK_GRAY)),
+				Component.literal("Or press the Open a case key").withStyle(s2 -> s2.withItalic(false).withColor(ChatFormatting.DARK_GRAY)))));
 		return s;
 	}
 

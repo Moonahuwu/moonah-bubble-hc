@@ -116,7 +116,7 @@ public final class RunModifiers {
 			}
 		});
 		bus.addListener((net.neoforged.neoforge.event.entity.living.LivingDropsEvent e) -> {
-			if (active.containsKey("double_loot") && e.getSource().getEntity() instanceof net.minecraft.world.entity.player.Player
+			if ((active.containsKey("double_loot") || WheelStatus.isOn("double_drops")) && e.getSource().getEntity() instanceof net.minecraft.world.entity.player.Player
 					&& !(e.getEntity() instanceof net.minecraft.world.entity.player.Player)) {
 				List<net.minecraft.world.entity.item.ItemEntity> extra = new ArrayList<>();
 				for (var drop : e.getDrops()) {
@@ -316,6 +316,7 @@ public final class RunModifiers {
 			};
 			out.add(line);
 		}
+		out.addAll(RunBuffs.hudLines()); // the wheel's run-long buffs, under the rules
 		return out;
 	}
 

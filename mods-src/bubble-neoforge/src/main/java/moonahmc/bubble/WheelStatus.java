@@ -82,6 +82,9 @@ public final class WheelStatus {
 		DEFS.put("hot_table", new Def("🔥 Hot Table: wins pay ×1.5", BossEvent.BossBarColor.RED));
 		DEFS.put("bad_beat", new Def("💀 Bad Beat: lose a bet, get a zombie", BossEvent.BossBarColor.PURPLE));
 		DEFS.put("house_round", new Def("🎰 House Round: nothing can hurt you, free bets", BossEvent.BossBarColor.YELLOW));
+		DEFS.put("magnet", new Def("🧲 Magnet: drops fly to you", BossEvent.BossBarColor.BLUE));
+		DEFS.put("double_drops", new Def("🎁 Double drops", BossEvent.BossBarColor.GREEN));
+		DEFS.put("power_surge", new Def("💥 Power surge: you hit harder", BossEvent.BossBarColor.RED));
 	}
 
 	private static final int MAX_LAVA_BLOCKS = 6000;
@@ -101,7 +104,10 @@ public final class WheelStatus {
 	 * Statuses Dispel Magic leaves you in: the two that only pay out, and Fragile mode (one switch for the whole server,
 	 * so it can't be taken off one player).
 	 */
-	private static final java.util.Set<String> NOT_DISPELLED = java.util.Set.of("double_matter", "midas", "fragile", "hot_table", "house_round");
+	private static final java.util.Set<String> NOT_DISPELLED = java.util.Set.of("double_matter", "midas", "fragile", "hot_table", "house_round",
+			"magnet", "double_drops", "power_surge");
+	/** A status's own number from its wheel action's "amount" (magnet: reach in blocks, power_surge: damage multiplier). */
+	private static final Map<String, Double> amounts = new HashMap<>();
 
 	private WheelStatus() {
 	}
@@ -113,6 +119,7 @@ public final class WheelStatus {
 			until.clear();
 			started.clear();
 			bars.clear();
+			amounts.clear();
 			giant.clear();
 			lava.clear();
 			dispelled.clear();
@@ -131,6 +138,13 @@ public final class WheelStatus {
 			}
 		});
 		bus.addListener((ServerTickEvent.Post e) -> tick(e.getServer()));
+		// Power surge: everything a player does to a mob hits harder (bows, magic and modded weapons too)
+		bus.addListener((net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent e) -> {
+			if (isOn("power_surge") && !e.getEntity().level().isClientSide && e.getSource().getEntity() instanceof ServerPlayer
+					&& !(e.getEntity() instanceof Player)) {
+				e.setAmount((float) (e.getAmount() * amount("power_surge", 2)));
+			}
+		});
 		bus.addListener((LivingDamageEvent.Post e) -> {
 			if (isOn("midas") && e.getSource().getEntity() instanceof Player p && !(e.getEntity() instanceof Player)
 					&& e.getEntity().level() instanceof ServerLevel level) {
@@ -164,6 +178,20 @@ public final class WheelStatus {
 			});
 		}
 		return out;
+	}
+
+	/** The number a status was started with, or `def` when its action had none. */
+	static double amount(String kind, double def) {
+		Double v = amounts.get(kind);
+		return v == null || v <= 0 ? def : v;
+	}
+
+	/** As start(kind, ticks), with the status's own number (0 = its usual one). */
+	static void start(String kind, int ticks, double amount) {
+		if (amount > 0 && DEFS.containsKey(kind)) {
+			amounts.put(kind, amount);
+		}
+		start(kind, ticks);
 	}
 
 	/** Turns `kind` on for everyone for `ticks` (a second one while it's on adds the time). */
@@ -416,6 +444,20 @@ public final class WheelStatus {
 				}
 			}
 			case "size" -> size(p, giant.computeIfAbsent(p.getUUID(), u -> r.nextBoolean()));
+			case "magnet" -> {
+				// dropped items and XP within reach fly to whoever is nearest
+				if (age % 4 == 0) {
+					double reach = Math.min(32, amount("magnet", 10));
+					for (Entity e : level.getEntities(p, p.getBoundingBox().inflate(reach),
+							x -> x instanceof ItemEntity || x instanceof net.minecraft.world.entity.ExperienceOrb)) {
+						Vec3 to = p.position().add(0, 0.6, 0).subtract(e.position());
+						if (to.lengthSqr() > 1.5 && level.getNearestPlayer(e, reach) == p) {
+							e.setDeltaMovement(to.normalize().scale(0.55));
+							e.hasImpulse = true;
+						}
+					}
+				}
+			}
 			default -> {
 			}
 		}

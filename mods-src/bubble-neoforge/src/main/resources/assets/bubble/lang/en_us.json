@@ -2,6 +2,8 @@
   "key.bubble.open": "Open Bubble settings",
   "key.bubble.shop": "Open the Shop",
   "key.bubble.quick_sell": "Quick-sell (hold + click; unset = Ctrl)",
+  "key.bubble.open_case": "Open a case (sneak: 5; again: stop the reel)",
+  "key.bubble.open_case_quiet": "Open a case quietly (no reel)",
   "category.bubble": "Bubble",
   "entity.bubble.rainbow_creeper": "Rainbow Creeper",
   "entity.bubble.nuke_creeper": "Nuke Creeper",

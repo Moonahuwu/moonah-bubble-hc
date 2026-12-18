@@ -294,6 +294,9 @@ public final class Wheel {
 		if (!givenEffects.isEmpty()) {
 			out.add("effects");
 		}
+		if (RunBuffs.any()) {
+			out.add("buffs");
+		}
 		return out;
 	}
 
@@ -308,6 +311,12 @@ public final class Wheel {
 			int n = RunModifiers.deactivate(all ? null : status);
 			if (n > 0) {
 				done.add(all ? n + " run modifier(s)" : status);
+			}
+		}
+		if (all || "buffs".equals(status)) {
+			int n = RunBuffs.clear();
+			if (n > 0) {
+				done.add(n + " run buff(s)");
 			}
 		}
 		for (String kind : new ArrayList<>(fxUntil.keySet())) {
@@ -425,6 +434,13 @@ public final class Wheel {
 			}
 			if (type.equals("ammo")) {
 				w.add("Only gives ammo to players carrying a gun.");
+			}
+			if (type.equals("buff")) {
+				int max = a.has("max") ? a.get("max").getAsInt() : 1;
+				w.add("A buff for the rest of the run" + (max > 1 ? ", one more level each time it lands (up to " + max + "), then Strange Matter instead." : "; lands again: Strange Matter instead."));
+			}
+			if (type.equals("shop_window")) {
+				w.add("Opens the shop for a while. With shop windows off it pays a little Strange Matter instead.");
 			}
 			if (type.equals("yeet")) {
 				w.add("Launches " + ("random".equals(a.has("who") ? a.get("who").getAsString() : "") ? "one random player" : "everyone")
@@ -724,7 +740,17 @@ public final class Wheel {
 					case "fx" -> fx(who, a, who == players);
 					case "skydrop" -> who.forEach(p -> skydrop(p, a));
 					case "matter" -> who.forEach(p -> Matter.earn(p, a.get("amount").getAsDouble()));
-					case "status" -> WheelStatus.start(a.get("kind").getAsString(), (a.has("seconds") ? a.get("seconds").getAsInt() : 60) * 20);
+					case "status" -> WheelStatus.start(a.get("kind").getAsString(), (a.has("seconds") ? a.get("seconds").getAsInt() : 60) * 20,
+							a.has("amount") ? a.get("amount").getAsDouble() : 0);
+					case "buff" -> RunBuffs.gain(a, slice.name());
+					case "xp" -> who.forEach(p -> p.giveExperienceLevels(a.has("levels") ? a.get("levels").getAsInt() : 10));
+					case "one_use" -> who.stream().filter(BubbleServer::counts).forEach(p -> oneUse(p, a.has("count") ? a.get("count").getAsInt() : 1));
+					case "repair" -> who.forEach(Wheel::repair);
+					case "enchant" -> who.stream().filter(BubbleServer::counts).forEach(p -> enchant(p, a.has("level") ? a.get("level").getAsInt() : 30));
+					case "smelt" -> who.forEach(p -> smelt(p, a));
+					case "pets" -> who.stream().filter(BubbleServer::counts).forEach(p -> pets(p, a));
+					case "matter_percent" -> who.forEach(p -> interest(p, a));
+					case "shop_window" -> shopWindow(who, a);
 					case "shuffle_hotbar" -> who.stream().filter(BubbleServer::counts).forEach(WheelStatus::shuffleHotbar);
 					case "swap_hotbars" -> WheelStatus.swapHotbars(who);
 					case "heal" -> who.forEach(WheelStatus::heal);
@@ -734,7 +760,7 @@ public final class Wheel {
 					case "ammo" -> who.forEach(p -> ammo(p, a));
 					case "gun", "apoth_loot" -> who.forEach(p -> givePlayer(p, a));
 					case "boss" -> Bosses.wheelBoss(players, a);
-					case "cases" -> who.stream().filter(BubbleServer::counts).forEach(p -> cases(p, a.has("count") ? a.get("count").getAsInt() : 5));
+					case "cases" -> who.stream().filter(BubbleServer::counts).forEach(p -> cases(p, a));
 					case "yeet" -> who.stream().filter(BubbleServer::counts)
 							.forEach(p -> Ragdolls.yeet(p, a.has("speed") ? a.get("speed").getAsDouble() : 30));
 					case "ragdoll" -> who.stream().filter(BubbleServer::counts)
@@ -753,16 +779,175 @@ public final class Wheel {
 		}
 	}
 
-	/** `count` random cases (each one picked on its own). */
-	private static void cases(ServerPlayer p, int count) {
+	/** `count` cases: the kind named in "case", or (left out, or a kind that's gone) each one a random kind. */
+	private static void cases(ServerPlayer p, JsonObject a) {
+		int count = a.has("count") ? a.get("count").getAsInt() : 5;
+		String only = a.has("case") ? a.get("case").getAsString() : "";
 		List<String> ids = new ArrayList<>(Gamble.ids());
 		if (ids.isEmpty()) {
 			return;
 		}
 		for (int i = 0; i < Math.max(1, Math.min(64, count)); i++) {
-			p.getInventory().placeItemBackInInventory(CaseItem.of(ids.get(p.getRandom().nextInt(ids.size())), 1));
+			String id = Gamble.exists(only) ? only : ids.get(p.getRandom().nextInt(ids.size()));
+			p.getInventory().placeItemBackInInventory(CaseItem.of(id, 1));
 		}
 		p.containerMenu.broadcastChanges();
+	}
+
+	private static void note(ServerPlayer p, String text) {
+		p.sendSystemMessage(Component.literal("  " + text).withStyle(ChatFormatting.GRAY));
+	}
+
+	/** One-use items (Knockdown, Dispel Magic, Fuck Moonah), in their usual mix (OneUseLoot). */
+	private static void oneUse(ServerPlayer p, int count) {
+		for (int i = 0; i < Math.max(1, Math.min(16, count)); i++) {
+			ItemStack stack = OneUseLoot.random(p.getRandom());
+			if (stack.isEmpty()) {
+				continue;
+			}
+			p.sendSystemMessage(Component.literal("  + ").withStyle(ChatFormatting.GRAY).append(stack.getHoverName()));
+			p.getInventory().placeItemBackInInventory(stack);
+		}
+		p.containerMenu.broadcastChanges();
+	}
+
+	/** Everything you carry and wear is as good as new. */
+	private static void repair(ServerPlayer p) {
+		var inv = p.getInventory();
+		int n = 0;
+		for (int i = 0; i < inv.getContainerSize(); i++) {
+			ItemStack stack = inv.getItem(i);
+			if (stack.isDamaged()) {
+				stack.setDamageValue(0);
+				n++;
+			}
+		}
+		p.containerMenu.broadcastChanges();
+		note(p, n == 0 ? "Nothing you carry needed repairing." : "+ Repaired " + n + (n == 1 ? " item" : " items"));
+	}
+
+	/**
+	 * Enchants something as an enchanting table at `level` would: what's in your hand, or else the first thing in your
+	 * hotbar, inventory or armour that can still be enchanted. With nothing like that you get an enchanted book.
+	 */
+	private static void enchant(ServerPlayer p, int level) {
+		var inv = p.getInventory();
+		ItemStack target = p.getMainHandItem().isEnchantable() ? p.getMainHandItem() : ItemStack.EMPTY;
+		for (int i = 0; target.isEmpty() && i < inv.getContainerSize(); i++) {
+			if (inv.getItem(i).isEnchantable()) {
+				target = inv.getItem(i);
+			}
+		}
+		var table = p.registryAccess().registryOrThrow(Registries.ENCHANTMENT).getTag(net.minecraft.tags.EnchantmentTags.IN_ENCHANTING_TABLE);
+		level = Math.max(1, Math.min(60, level));
+		if (target.isEmpty()) {
+			ItemStack book = net.minecraft.world.item.enchantment.EnchantmentHelper.enchantItem(p.getRandom(),
+					new ItemStack(net.minecraft.world.item.Items.BOOK), level, p.registryAccess(), table);
+			note(p, "+ An enchanted book (nothing you carry could be enchanted)");
+			p.getInventory().placeItemBackInInventory(book);
+		} else {
+			net.minecraft.world.item.enchantment.EnchantmentHelper.enchantItem(p.getRandom(), target, level, p.registryAccess(), table);
+			p.sendSystemMessage(Component.literal("  + Enchanted your ").withStyle(ChatFormatting.GRAY).append(target.getHoverName()));
+		}
+		p.playNotifySound(SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.PLAYERS, 1f, 1f);
+		p.containerMenu.broadcastChanges();
+	}
+
+	/** Raw ores and ore blocks in your inventory come out smelted. With none, you get "otherwise" iron ingots (8). */
+	private static void smelt(ServerPlayer p, JsonObject a) {
+		var inv = p.getInventory();
+		List<ItemStack> out = new ArrayList<>();
+		int n = 0;
+		for (int i = 0; i < inv.getContainerSize(); i++) {
+			ItemStack stack = inv.getItem(i);
+			if (stack.isEmpty() || !(stack.is(net.neoforged.neoforge.common.Tags.Items.RAW_MATERIALS) || stack.is(net.neoforged.neoforge.common.Tags.Items.ORES))) {
+				continue;
+			}
+			var recipe = p.server.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.SMELTING,
+					new net.minecraft.world.item.crafting.SingleRecipeInput(stack), p.level());
+			if (recipe.isEmpty()) {
+				continue;
+			}
+			ItemStack result = recipe.get().value().getResultItem(p.registryAccess());
+			if (result.isEmpty()) {
+				continue;
+			}
+			int total = result.getCount() * stack.getCount();
+			n += stack.getCount();
+			inv.setItem(i, ItemStack.EMPTY);
+			while (total > 0) {
+				int c = Math.min(total, result.getMaxStackSize());
+				out.add(result.copyWithCount(c));
+				total -= c;
+			}
+		}
+		if (n == 0) {
+			int sorry = a.has("otherwise") ? a.get("otherwise").getAsInt() : 8;
+			if (sorry > 0) {
+				out.add(new ItemStack(net.minecraft.world.item.Items.IRON_INGOT, Math.min(64, sorry)));
+			}
+			note(p, "Nothing to smelt" + (sorry > 0 ? ": + " + Math.min(64, sorry) + " Iron Ingots instead" : "."));
+		} else {
+			note(p, "+ Smelted " + n + (n == 1 ? " ore" : " ores"));
+			p.playNotifySound(SoundEvents.BLASTFURNACE_FIRE_CRACKLE, SoundSource.PLAYERS, 1f, 1f);
+		}
+		out.forEach(inv::placeItemBackInInventory);
+		p.containerMenu.broadcastChanges();
+	}
+
+	/** Pets of your own next to you: "entity" (wolves if left out), tamed to you when it's an animal that can be. */
+	private static void pets(ServerPlayer p, JsonObject a) {
+		ServerLevel level = p.serverLevel();
+		String id = a.has("entity") ? a.get("entity").getAsString() : "minecraft:wolf";
+		Optional<EntityType<?>> type = EntityType.byString(id);
+		if (type.isEmpty()) {
+			Bubble.LOG.warn("Wheel: no entity {}", id);
+			return;
+		}
+		int count = Math.max(1, Math.min(8, a.has("count") ? a.get("count").getAsInt() : 2));
+		for (int i = 0; i < count; i++) {
+			Entity e = type.get().create(level);
+			if (e == null) {
+				return;
+			}
+			double angle = p.getRandom().nextDouble() * Math.PI * 2;
+			e.moveTo(p.getX() + Math.cos(angle) * 1.2, p.getY(), p.getZ() + Math.sin(angle) * 1.2, p.getYRot(), 0);
+			if (e instanceof net.minecraft.world.entity.Mob mob) {
+				net.neoforged.neoforge.event.EventHooks.finalizeMobSpawn(mob, level, level.getCurrentDifficultyAt(mob.blockPosition()),
+						net.minecraft.world.entity.MobSpawnType.EVENT, null);
+			}
+			if (e instanceof net.minecraft.world.entity.TamableAnimal pet) {
+				pet.tame(p);
+			}
+			level.addFreshEntity(e);
+		}
+	}
+
+	/** Interest: "percent" of what you have in Strange Matter, never less than "min" or more than "max". */
+	private static void interest(ServerPlayer p, JsonObject a) {
+		double percent = a.has("percent") ? a.get("percent").getAsDouble() : 10;
+		double min = a.has("min") ? a.get("min").getAsDouble() : 50;
+		double max = a.has("max") ? a.get("max").getAsDouble() : 500;
+		double amount = Math.round(Math.max(min, Math.min(max, Matter.balance(p) * percent / 100)));
+		if (amount > 0) {
+			Matter.earn(p, amount);
+			note(p, "+ " + Matter.format(amount) + " Strange Matter");
+		}
+	}
+
+	/** The shop opens for "seconds". Where the shop is always open anyway, "otherwise" Strange Matter (75) each instead. */
+	private static void shopWindow(List<ServerPlayer> who, JsonObject a) {
+		if (BubbleServer.config.shopWindows) {
+			ShopWindows.openAll(a.has("seconds") ? a.get("seconds").getAsInt() : 120, "the wheel");
+			return;
+		}
+		double sorry = a.has("otherwise") ? a.get("otherwise").getAsDouble() : 75;
+		for (ServerPlayer p : who) {
+			if (sorry > 0) {
+				Matter.earn(p, sorry);
+				note(p, "The shop is always open here: + " + Matter.format(sorry) + " Strange Matter instead");
+			}
+		}
 	}
 
 	private static void effect(ServerPlayer p, JsonObject a) {
@@ -1315,7 +1500,66 @@ public final class Wheel {
 				    {"name": "House Money", "color": "#43A047", "actions": [{"type": "house_money"}]},
 				    {"name": "Jackpot Boost", "color": "#F9A825", "actions": [{"type": "jackpot_boost"}]},
 				    {"name": "Mandatory Ante", "color": "#B71C1C", "actions": [{"type": "ante"}]},
-				    {"name": "Chunk Snap", "color": "#3E2723", "actions": [{"type": "chunk_snap", "who": "random", "warning": 10, "distance": 2}]}
+				    {"name": "Chunk Snap", "color": "#3E2723", "actions": [{"type": "chunk_snap", "who": "random", "warning": 10, "distance": 2}]},
+				    {"name": "Second Wind", "color": "#F48FB1", "actions": [
+				      {"type": "effect", "effect": "minecraft:regeneration", "seconds": 45, "amplifier": 1},
+				      {"type": "effect", "effect": "minecraft:absorption", "seconds": 120, "amplifier": 1}]},
+				    {"name": "Iron Skin", "color": "#90A4AE", "actions": [{"type": "effect", "effect": "minecraft:resistance", "seconds": 180, "amplifier": 1}]},
+				    {"name": "Berserk", "color": "#D84315", "actions": [{"type": "effect", "effect": "minecraft:strength", "seconds": 120, "amplifier": 1}]},
+				    {"name": "Mining Frenzy", "color": "#FFD54F", "actions": [{"type": "effect", "effect": "minecraft:haste", "seconds": 300, "amplifier": 2}]},
+				    {"name": "Fireproof", "color": "#FF8F00", "actions": [{"type": "effect", "effect": "minecraft:fire_resistance", "seconds": 600}]},
+				    {"name": "Moon Boots", "color": "#B3E5FC", "actions": [
+				      {"type": "effect", "effect": "minecraft:jump_boost", "seconds": 180, "amplifier": 1},
+				      {"type": "effect", "effect": "minecraft:slow_falling", "seconds": 180}]},
+				    {"name": "Lucky Streak", "color": "#66BB6A", "actions": [{"type": "effect", "effect": "minecraft:luck", "seconds": 300, "amplifier": 1}]},
+				    {"name": "Deep Breath", "color": "#29B6F6", "actions": [
+				      {"type": "effect", "effect": "minecraft:water_breathing", "seconds": 600},
+				      {"type": "effect", "effect": "minecraft:dolphins_grace", "seconds": 300}]},
+				    {"name": "Untouchable", "color": "#FFF59D", "actions": [{"type": "effect", "effect": "minecraft:resistance", "seconds": 15, "amplifier": 4}]},
+				    {"name": "Big Heart", "color": "#E57373", "actions": [
+				      {"type": "effect", "effect": "minecraft:health_boost", "seconds": 300, "amplifier": 4}, {"type": "heal"}]},
+				    {"name": "Golden Feast", "color": "#FFCA28", "actions": [
+				      {"type": "give", "item": "minecraft:golden_carrot", "count": 32}, {"type": "give", "item": "minecraft:golden_apple", "count": 3}]},
+				    {"name": "Diamond Shower", "color": "#4DD0E1", "actions": [{"type": "give", "item": "minecraft:diamond", "count": 5}]},
+				    {"name": "Pearl Pouch", "color": "#00897B", "actions": [{"type": "give", "item": "minecraft:ender_pearl", "count": 8}]},
+				    {"name": "Guardian Angel", "color": "#FFE082", "actions": [{"type": "give", "item": "minecraft:totem_of_undying", "count": 1}]},
+				    {"name": "Chip Stack", "color": "#EC407A", "actions": [{"type": "give", "item": "bubble:table_chip", "count": 10}]},
+				    {"name": "Scratch Cards", "color": "#AB47BC", "actions": [{"type": "give", "item": "bubble:scratch_card", "count": 3}]},
+				    {"name": "Shop Key", "color": "#8D6E63", "actions": [{"type": "give", "item": "bubble:shop_key", "count": 1}]},
+				    {"name": "Paper Trail", "color": "#D7CCC8", "actions": [{"type": "one_use", "count": 2}]},
+				    {"name": "Arsenal", "color": "#EF5350", "actions": [{"type": "cases", "case": "weapons", "count": 2}]},
+				    {"name": "Bodyguards", "color": "#CFD8DC", "actions": [
+				      {"type": "summon", "entity": "minecraft:iron_golem", "count": 3, "radius": 6, "leave_after": 300}]},
+				    {"name": "Wolf Pack", "color": "#BCAAA4", "actions": [{"type": "pets", "entity": "minecraft:wolf", "count": 2}]},
+				    {"name": "Level Up", "color": "#9CCC65", "actions": [{"type": "xp", "levels": 15}]},
+				    {"name": "Field Repairs", "color": "#78909C", "actions": [{"type": "repair"}]},
+				    {"name": "Blessing", "color": "#7E57C2", "actions": [{"type": "enchant", "level": 30}]},
+				    {"name": "Smelter", "color": "#FF7043", "actions": [{"type": "smelt", "otherwise": 8}]},
+				    {"name": "Payday", "color": "#26A69A", "actions": [{"type": "matter_percent", "percent": 15, "min": 75, "max": 600}]},
+				    {"name": "Shop's Open", "color": "#42A5F5", "actions": [{"type": "shop_window", "seconds": 120, "otherwise": 75}]},
+				    {"name": "Magnet", "color": "#5C6BC0", "actions": [{"type": "status", "kind": "magnet", "seconds": 300, "amount": 10}]},
+				    {"name": "Double Drops", "color": "#2E7D32", "actions": [{"type": "status", "kind": "double_drops", "seconds": 300}]},
+				    {"name": "Power Surge", "color": "#FF1744", "actions": [{"type": "status", "kind": "power_surge", "seconds": 45, "amount": 2}]},
+				    {"name": "Thick Skin", "color": "#C62828", "actions": [{"type": "buff", "id": "thick_skin", "max": 5, "text": "+2 hearts",
+				      "attribute": "minecraft:generic.max_health", "amount": 4}]},
+				    {"name": "Fleet Foot", "color": "#00ACC1", "actions": [{"type": "buff", "id": "fleet_foot", "max": 3, "text": "+10% speed",
+				      "attribute": "minecraft:generic.movement_speed", "amount": 0.1, "op": "multiply_base"}]},
+				    {"name": "Long Arms", "color": "#8E24AA", "actions": [{"type": "buff", "id": "long_arms", "max": 3, "text": "+1 block of reach",
+				      "attributes": [{"attribute": "minecraft:player.block_interaction_range", "amount": 1},
+				        {"attribute": "minecraft:player.entity_interaction_range", "amount": 1}]}]},
+				    {"name": "Sharpened", "color": "#F4511E", "actions": [{"type": "buff", "id": "sharpened", "max": 5, "text": "+10% damage dealt", "damage": 0.1}]},
+				    {"name": "Plated", "color": "#607D8B", "actions": [{"type": "buff", "id": "plated", "max": 4, "text": "+3 armour, +1 toughness",
+				      "attributes": [{"attribute": "minecraft:generic.armor", "amount": 3}, {"attribute": "minecraft:generic.armor_toughness", "amount": 1}]}]},
+				    {"name": "Troll Blood", "color": "#558B2F", "actions": [{"type": "buff", "id": "troll_blood", "max": 3, "text": "half a heart back every 5 seconds", "regen": 1}]},
+				    {"name": "Lucky Charm", "color": "#43A047", "actions": [{"type": "buff", "id": "lucky_charm", "max": 5, "text": "+1 Luck (better cases and loot)",
+				      "attribute": "minecraft:generic.luck", "amount": 1}]},
+				    {"name": "Matter Magnet", "color": "#00BFA5", "actions": [{"type": "buff", "id": "matter_magnet", "max": 4, "text": "+15% Strange Matter earned", "matter": 0.15}]},
+				    {"name": "Featherfall", "color": "#81D4FA", "actions": [{"type": "buff", "id": "featherfall", "max": 2, "text": "half fall damage (none at level 2)",
+				      "attributes": [{"attribute": "minecraft:generic.fall_damage_multiplier", "amount": -0.5, "op": "multiply_total"},
+				        {"attribute": "minecraft:generic.safe_fall_distance", "amount": 3}]}]},
+				    {"name": "Quick Hands", "color": "#FDD835", "actions": [{"type": "buff", "id": "quick_hands", "max": 3, "text": "+10% attack speed, +20% mining speed",
+				      "attributes": [{"attribute": "minecraft:generic.attack_speed", "amount": 0.1, "op": "multiply_base"},
+				        {"attribute": "minecraft:player.block_break_speed", "amount": 0.2, "op": "multiply_base"}]}]}
 				  ]
 				}""").getAsJsonObject();
 	}

@@ -47,6 +47,8 @@ public final class BubbleClient {
 		shopKey = new KeyMapping("key.bubble.shop", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, "category.bubble");
 		goalsKey = new KeyMapping("key.bubble.objectives", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F4, "category.bubble");
 		videoKey = new KeyMapping("key.bubble.video", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F7, "category.bubble");
+		CaseOverlay.openKey = new KeyMapping("key.bubble.open_case", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_COMMA, "category.bubble");
+		CaseOverlay.quietKey = new KeyMapping("key.bubble.open_case_quiet", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_PERIOD, "category.bubble");
 		modBus.addListener((net.neoforged.neoforge.client.event.RegisterColorHandlersEvent.Item e) -> e.register(
 				(stack, tint) -> tint == 1 ? 0xFF000000 | moonahmc.bubble.CaseItem.color(stack) : -1, moonahmc.bubble.ModContent.CASE.get()));
 		// TUFFium items: the iron textures in a molten glow that pulses between orange and deep red
@@ -60,6 +62,8 @@ public final class BubbleClient {
 			e.register(shopKey);
 			e.register(goalsKey);
 			e.register(videoKey);
+			e.register(CaseOverlay.openKey);
+			e.register(CaseOverlay.quietKey);
 		});
 		// TUFFium armour's glowing cracks, on players (both skin shapes)
 		modBus.addListener((net.neoforged.neoforge.client.event.EntityRenderersEvent.AddLayers e) -> {
@@ -181,11 +185,10 @@ public final class BubbleClient {
 			}
 		}));
 		bus.addListener((net.neoforged.neoforge.client.event.RenderGuiEvent.Post e) -> ReadyScreen.renderHud(e.getGuiGraphics()));
-		ClientPlayNetworking.registerGlobalReceiver(moonahmc.bubble.Gamble.Roll.ID, (payload, context) -> context.client().execute(() -> {
-			var current = context.client().screen;
-			var back = current instanceof CaseScreen cs ? cs.parent() : current;
-			context.client().setScreen(new CaseScreen(payload, back));
-		}));
+		// Cases roll on the HUD (CaseOverlay), not in a screen: you keep moving while the reel turns
+		ClientPlayNetworking.registerGlobalReceiver(moonahmc.bubble.Gamble.Roll.ID, (payload, context) -> context.client().execute(() -> CaseOverlay.start(payload)));
+		bus.addListener((net.neoforged.neoforge.client.event.RenderGuiEvent.Post e) -> CaseOverlay.render(e.getGuiGraphics()));
+		bus.addListener((net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent.BossEventProgress e) -> CaseOverlay.bossBar(e.getY() + e.getIncrement()));
 		ClientPlayNetworking.registerGlobalReceiver(moonahmc.bubble.Wheel.Spin.ID, (payload, context) -> context.client().execute(() -> WheelOverlay.start(payload)));
 		ClientPlayNetworking.registerGlobalReceiver(moonahmc.bubble.Fx.Start.ID, (payload, context) -> context.client().execute(() -> ClientFx.start(payload)));
 		ClientPlayNetworking.registerGlobalReceiver(moonahmc.bubble.VideoShare.Start.ID, (payload, context) -> context.client().execute(() -> VideoOverlay.start(payload)));
@@ -361,6 +364,7 @@ public final class BubbleClient {
 			RibbonTrails.reset();
 			Minecraft.getInstance().execute(DownCam::stop);
 			WheelOverlay.stop();
+			CaseOverlay.stop();
 			ClientFx.stop();
 			Minecraft.getInstance().execute(VideoOverlay::stop);
 			Minecraft.getInstance().execute(KillcamReplay::stop);
@@ -372,6 +376,7 @@ public final class BubbleClient {
 			ClientState.tickField();
 			KillcamReplay.tick(client);
 			DownCam.tick(client);
+			CaseOverlay.tick(client);
 			while (openKey.consumeClick()) {
 				if (client.player == null) {
 					continue;

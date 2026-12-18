@@ -93,12 +93,23 @@ final class GoalsHud {
 		return (Math.max(alpha, 5) << 24) | (argb & 0xFFFFFF);
 	}
 
+	/** Is the list on screen right now (pinned, or popped up and not faded out yet)? */
+	private static boolean showing(Minecraft mc) {
+		Goals.State s = ClientState.goals;
+		return alpha() > 0.03f && s != null && mc.player != null && !mc.options.hideGui && !mc.getDebugOverlay().showDebugScreen()
+				&& !(s.mode().isEmpty() && s.modifiers().isEmpty());
+	}
+
+	/** Where the list starts across the screen while it's showing; the screen's width when it isn't (the case reel keeps left of it). */
+	static int left(int screenWidth) {
+		return showing(Minecraft.getInstance()) ? screenWidth - 6 - W - 6 : screenWidth;
+	}
+
 	static void render(GuiGraphics ctx) {
 		Minecraft mc = Minecraft.getInstance();
 		Goals.State s = ClientState.goals;
 		float a = alpha();
-		if (a <= 0.03f || s == null || mc.player == null || mc.options.hideGui || mc.getDebugOverlay().showDebugScreen()
-				|| (s.mode().isEmpty() && s.modifiers().isEmpty())) {
+		if (!showing(mc)) {
 			return;
 		}
 		Font font = mc.font;

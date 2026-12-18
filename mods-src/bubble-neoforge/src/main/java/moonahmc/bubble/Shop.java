@@ -342,6 +342,38 @@ public final class Shop {
 				}
 			}
 		}
+		// 1.55.0: cases are bought as items and opened later, so their tiles no longer say "Click to open"
+		if (defaultsSeen.add("~case_items_v1")) {
+			int changed = 0;
+			for (JsonElement e : secs) {
+				JsonObject so = e.getAsJsonObject();
+				if (!so.has("items")) {
+					continue;
+				}
+				for (JsonElement ie : so.getAsJsonArray("items")) {
+					JsonObject io = ie.getAsJsonObject();
+					String action = io.has("action") ? io.get("action").getAsString() : "";
+					if (!action.startsWith("case:") && !action.equals("attachment_case") || !io.has("item") || !io.get("item").isJsonObject()) {
+						continue;
+					}
+					JsonObject item = io.getAsJsonObject("item");
+					if (!item.has("components") || !item.getAsJsonObject("components").has("minecraft:lore")
+							|| !item.getAsJsonObject("components").get("minecraft:lore").isJsonArray()) {
+						continue;
+					}
+					JsonArray lore = item.getAsJsonObject("components").getAsJsonArray("minecraft:lore");
+					for (int i = 0; i < lore.size(); i++) {
+						if (lore.get(i).isJsonPrimitive() && lore.get(i).getAsString().contains("Click to open")) {
+							lore.set(i, new com.google.gson.JsonPrimitive(lore.get(i).getAsString().replace("Click to open", CASE_HINT)));
+							changed++;
+						}
+					}
+				}
+			}
+			if (changed > 0) {
+				Bubble.LOG.info("Shop: {} case offers now say they're bought as an item", changed);
+			}
+		}
 		return secs;
 	}
 
@@ -711,6 +743,9 @@ public final class Shop {
 		return io;
 	}
 
+	/** The last line of a case's shop tile: a case is bought as an item now (it used to say "Click to open"). */
+	private static final String CASE_HINT = "Click to buy one (shift: 5), then open it from your inventory";
+
 	private static JsonObject caseOffer(String id, String icon, String name, String color, String what, int price) {
 		JsonObject components = new JsonObject();
 		components.addProperty("minecraft:custom_name", "{\"text\":\"" + name + "\",\"color\":\"" + color + "\",\"italic\":false}");
@@ -721,7 +756,7 @@ public final class Shop {
 		for (String[] o : odds) {
 			lore.add("{\"text\":\"  " + o[0] + "\",\"color\":\"" + o[1] + "\",\"italic\":false}");
 		}
-		lore.add("{\"text\":\"Click to open\",\"color\":\"dark_gray\",\"italic\":true}");
+		lore.add("{\"text\":\"" + CASE_HINT + "\",\"color\":\"dark_gray\",\"italic\":true}");
 		components.add("minecraft:lore", lore);
 		JsonObject item = new JsonObject();
 		item.addProperty("id", icon);
@@ -940,14 +975,38 @@ public final class Shop {
 		p.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.6f, 1.1f);
 	}
 
-	/** Offers that do something instead of giving an item. Only charges for the ones that worked. */
-	private static void runAction(ServerPlayer p, Entry e, int price, int times, ShopPayloads.Buy b) {
-		if (e.action.startsWith("case:")) {
-			Gamble.open(p, e.action.substring(5), price, b.section(), b.index(), times);
+	/**
+	 * A case offer (1.55.0): you buy the case as an item and open it when you like, by right-click or with the "Open a
+	 * case" key, instead of the reel starting here in the shop.
+	 */
+	private static void buyCases(ServerPlayer p, String id, int price, int times) {
+		if (!Gamble.sold(id)) {
+			p.displayClientMessage(Component.literal(id.equals(Gamble.ATTACHMENT) ? "Guns aren't installed on this server." : "That case doesn't exist (any more).")
+					.withStyle(ChatFormatting.RED), true);
 			return;
 		}
-		if (e.action.equals("attachment_case")) {
-			Gamble.openAttachmentCase(p, price, b.section(), b.index(), times);
+		long cost = (long) price * times;
+		if (!Matter.add(p, -cost)) {
+			p.displayClientMessage(Component.literal("Not enough Strange Matter (" + Matter.format(Matter.balance(p)) + " / " + cost + ")")
+					.withStyle(ChatFormatting.RED), true);
+			p.playNotifySound(SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.6f, 1.2f);
+			return;
+		}
+		Eidolons.recordGamble(p, cost);
+		ItemStack stack = CaseItem.of(id, times);
+		Component name = stack.getHoverName();
+		p.getInventory().placeItemBackInInventory(stack);
+		p.containerMenu.broadcastChanges();
+		p.displayClientMessage(Component.literal("Bought " + times + "× ").withStyle(ChatFormatting.GRAY).append(name)
+				.append(Component.literal(" for " + cost).withStyle(ChatFormatting.AQUA))
+				.append(Component.literal(": right-click it to open").withStyle(ChatFormatting.GRAY)), true);
+		p.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.6f, 1.1f);
+	}
+
+	/** Offers that do something instead of giving an item. Only charges for the ones that worked. */
+	private static void runAction(ServerPlayer p, Entry e, int price, int times, ShopPayloads.Buy b) {
+		if (e.action.startsWith("case:") || e.action.equals("attachment_case")) {
+			buyCases(p, e.action.equals("attachment_case") ? Gamble.ATTACHMENT : e.action.substring(5), price, times);
 			return;
 		}
 		if (e.action.startsWith("ammo_crate")) {

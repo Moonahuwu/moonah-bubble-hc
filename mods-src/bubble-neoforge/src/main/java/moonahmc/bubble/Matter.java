@@ -133,7 +133,11 @@ public final class Matter {
 
 	/** Matter earned from playing (goals, kills, the wheel), doubled while the wheel's "Double Matter" is on. Not for selling. */
 	public static void earn(ServerPlayer p, double amount) {
-		add(p, amount > 0 && WheelStatus.doubleMatter() ? amount * 2 : amount);
+		if (amount > 0) {
+			// the wheel's Double Strange Matter, and its run-long Matter Magnet buff
+			amount *= (WheelStatus.doubleMatter() ? 2 : 1) * (1 + RunBuffs.matterBonus());
+		}
+		add(p, amount);
 	}
 
 	public static void sendBalance(ServerPlayer p) {

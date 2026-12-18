@@ -87,6 +87,8 @@ public final class ShopScreen extends ScaledScreen {
 	private BubbleScreen.FlatButton sortButton;
 	/** ×1, ×5, ×16, ×64 (index = ClientSettings.shopAmount). */
 	private final List<BubbleScreen.FlatButton> amountButtons = new ArrayList<>();
+	/** Gamble side, where the amount buttons would be: does opening a case show the reel, or is it quiet? */
+	private BubbleScreen.FlatButton reelButton;
 	/** The "Favourites" row at the top of the Shop tab list is the one picked. */
 	private static boolean favTab;
 	/** The last tab and Shop/Gamble choice have been put back from bubble-client.json (once per game). */
@@ -271,6 +273,15 @@ public final class ShopScreen extends ScaledScreen {
 			amountButtons.add(0, b);
 			hx -= 2;
 		}
+		reelButton = addRenderableWidget(new BubbleScreen.FlatButton(hx, top + 38, AMOUNTS.length * 26 - 2, 16, Component.literal(reelLabel()), () -> {
+			ClientSettings.caseReel = !ClientSettings.caseReel;
+			ClientSettings.save();
+			reelButton.setMessage(Component.literal(reelLabel()));
+			updateVisibility();
+		}));
+		reelButton.color = 0xFFF2C14E;
+		reelButton.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
+				"Cases you buy land in your inventory. Opening one rolls a see-through reel on your screen while you keep playing, or (quiet) just hands you the prize.")));
 		sortButton = addRenderableWidget(new BubbleScreen.FlatButton(hx - 4 - 70, top + 38, 70, 16, Component.literal(SORTS[ClientSettings.shopSort]), () -> {
 			ClientSettings.shopSort = (ClientSettings.shopSort + 1) % SORTS.length;
 			ClientSettings.save();
@@ -332,6 +343,10 @@ public final class ShopScreen extends ScaledScreen {
 		}
 	}
 
+	private static String reelLabel() {
+		return ClientSettings.caseReel ? "Reel: on screen" : "Reel: quiet";
+	}
+
 	private static BubbleScreen.FlatButton ghost(BubbleScreen.FlatButton b) {
 		b.ghost = true;
 		return b;
@@ -385,6 +400,8 @@ public final class ShopScreen extends ScaledScreen {
 			b.ghost = ClientSettings.shopAmount != i;
 			b.selected = ClientSettings.shopAmount == i;
 		}
+		reelButton.visible = !editing && gambleMode && grid;
+		reelButton.ghost = !ClientSettings.caseReel;
 		urlField.visible = videoTab;
 		playVideoButton.visible = videoTab;
 		if (videoTab) {
@@ -1242,8 +1259,9 @@ public final class ShopScreen extends ScaledScreen {
 			if (editing) {
 				lines.add(Component.literal("Click to edit").withStyle(ChatFormatting.GRAY));
 			} else if (gambleMode) {
-				lines.add(Component.literal("Click: open 1  ·  Shift-click: open 5").withStyle(ChatFormatting.GRAY));
-				lines.add(Component.literal("Luck raises the odds.").withStyle(ChatFormatting.DARK_GRAY));
+				// cases are bought as items (1.55.0) and opened from the inventory, with the reel over the game
+				lines.add(Component.literal("Click: buy 1  ·  Shift-click: buy 5").withStyle(ChatFormatting.GRAY));
+				lines.add(Component.literal("Luck raises a case's odds when you open it.").withStyle(ChatFormatting.DARK_GRAY));
 			} else {
 				int n = buyAmount();
 				long total = (long) o.price() * n;
