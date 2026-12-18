@@ -65,8 +65,8 @@ public final class BubbleScreen extends ScaledScreen {
 	private static final int MAX = 500;
 	private static final int GAP = 8;
 	private static final int CARD_H = 56;
-	/** The "just for you" card: wall distance, the down replay, and how cases open. */
-	private static final int MINE_H = 84;
+	/** The "just for you" card: wall distance, the down replay, how cases open and where the reel rolls. */
+	private static final int MINE_H = 104;
 
 	static final int BG = 0xF2121418;
 	static final int CARD = 0xFF1A1E25;
@@ -265,6 +265,10 @@ public final class BubbleScreen extends ScaledScreen {
 			ClientSettings.caseReel = v == 1;
 			ClientSettings.save();
 		}));
+		addRenderableWidget(new Choice(left + W - 28 - 84, wallY() + 83, 84, 16, ClientSettings.REEL_POSITION, () -> ClientSettings.reelMiddle ? 1 : 0, v -> {
+			ClientSettings.reelMiddle = v == 1;
+			ClientSettings.save();
+		}));
 		// Revive: everyone sees how it works; ops get an Edit button (Admin > Rules has all of it)
 		reviveShown = ReviveClient.settings != null;
 		if (reviveShown && ReviveClient.settings.canEdit()) {
@@ -373,6 +377,9 @@ public final class BubbleScreen extends ScaledScreen {
 		ctx.drawString(font, Component.literal("Case reel"), left + 28, wallY() + 67, TEXT, false);
 		ctx.drawString(font, Component.literal("(quiet: the prize just arrives)"),
 				left + 28 + font.width("Case reel") + 6, wallY() + 67, MUTED, false);
+		ctx.drawString(font, Component.literal("Reel position"), left + 28, wallY() + 87, TEXT, false);
+		ctx.drawString(font, Component.literal("(top keeps your aim clear)"),
+				left + 28 + font.width("Reel position") + 6, wallY() + 87, MUTED, false);
 		ctx.drawString(font, Component.literal("Replay when someone goes down"), left + 28, wallY() + 47, TEXT, false);
 		ctx.drawString(font, Component.literal("(click to skip)"),
 				left + 28 + font.width("Replay when someone goes down") + 6, wallY() + 47, MUTED, false);

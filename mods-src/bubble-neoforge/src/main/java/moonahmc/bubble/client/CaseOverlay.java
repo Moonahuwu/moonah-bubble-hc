@@ -20,9 +20,10 @@ import static moonahmc.bubble.client.BubbleScreen.roundRect;
 /**
  * Case opening, on the HUD: a see-through strip at the top of the screen (under any boss bars), so you keep walking,
  * fighting and looking around while it rolls (it is not a screen: nothing is paused and the mouse stays yours). It
- * is up there because the middle is for aiming and the bottom belongs to chat and the hotbar. One case is one reel,
- * up to five are small reels side by side that stop one after another. The server already decided what you won;
- * this only shows it.
+ * is up there by default because the middle is for aiming and the bottom belongs to chat and the hotbar; each player
+ * can move it to the middle instead (Reel position, saved in config/bubble-client.json as caseReelPosition). One case
+ * is one reel, up to five are small reels side by side that stop one after another. The server already decided what
+ * you won; this only shows it.
  *
  * Two keys (Options > Controls > Bubble): "Open a case" opens one you carry (hold sneak for up to 5), and pressing it
  * again while the reel rolls stops it right away; "Open a case quietly" opens one with no reel at all. The reel can
@@ -262,8 +263,14 @@ final class CaseOverlay {
 		int gap = 6;
 		int totalW = one ? Math.min(238, sw - 40) : Math.min(sw - 24, 78 * n + gap * (n - 1));
 		int x0 = (sw - totalW) / 2;
-		// The goals list (top right) pops up when a goal moves, often mid-roll: glide clear of it instead of drawing under it
-		int hud = GoalsHud.left(sw);
+		int headH = 12;
+		int reelsH = cardH + 6;
+		// Middle: the reels across the middle of the screen (the crosshair sits on the marker), still under any boss bars
+		boolean middle = ClientSettings.reelMiddle;
+		int midTop = Math.max(bars + 8, sh / 2 - cardH / 2 - 3 - headH);
+		// The goals list (top right) pops up when a goal moves, often mid-roll: glide clear of it instead of drawing under
+		// it (in the middle only when the list reaches down that far)
+		int hud = middle && midTop - 5 >= GoalsHud.bottom() ? sw : GoalsHud.left(sw);
 		float target = x0 + totalW + 8 > hud ? 1f : 0f;
 		squeeze = squeeze < 0 ? target : squeeze + (target - squeeze) * Math.min(1f, (now - squeezeAt) / 120f);
 		squeezeAt = now;
@@ -276,8 +283,6 @@ final class CaseOverlay {
 		}
 		int reelW = one ? totalW : (totalW - gap * (n - 1)) / n;
 		totalW = one ? totalW : reelW * n + gap * (n - 1);
-		int headH = 12;
-		int reelsH = cardH + 6;
 		boolean finished = doneAt >= 0;
 		// Several cases: the prizes as one wrapped line of names (three rows at most, when there's little room)
 		java.util.List<net.minecraft.util.FormattedCharSequence> wonLines = java.util.List.of();
@@ -296,8 +301,8 @@ final class CaseOverlay {
 			wonLines = wonLines.subList(0, Math.min(3, wonLines.size()));
 		}
 		int footH = one ? 24 : 2 + 10 * Math.max(1, wonLines.size());
-		// Top centre, under whatever boss bars are showing (but never so low that it would run off the screen)
-		int top = Math.max(12, Math.min(bars + 8, sh - 60 - headH - reelsH - footH));
+		// Top centre, under whatever boss bars are showing (or the middle); never so low that it would run off the screen
+		int top = Math.max(12, Math.min(middle ? midTop : bars + 8, sh - 60 - headH - reelsH - footH));
 
 		int panelH = headH + reelsH + (finished ? footH : 0) + 8;
 		roundRect(ctx, x0 - 6, top - 5, totalW + 12, panelH, 6, fade(0x700B0D10, alpha));

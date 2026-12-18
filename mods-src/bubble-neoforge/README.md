@@ -266,10 +266,16 @@ way through the run).
     around the whole time, and nothing is paused. One case is one reel; up to five are small reels side by side that
     stop one after another. Pressing **Open a case** again while it rolls stops it right away. The prize arrives when
     the reel stops (or right away if you log out), and stays on show for about 3 seconds.
+  - **Reel position (1.55.1).** Each player picks where the reel rolls: **Top** (the default, as above) or **Middle**
+    (across the middle of the screen, so the crosshair sits on the marker; still under any boss bars, and it only
+    moves aside for the goals list if the list reaches down that far). Set it with **Reel position** in the Bubble
+    menu's "Just for you" card, the *Reel* button in the Gamble tab (it cycles Top, Middle, Quiet), or
+    `"caseReelPosition": "top"` / `"middle"` in `config/bubble-client.json`. The file is written with the setting in
+    it the first time the game starts with 1.55.1, and is now spread over several lines so it's easy to edit.
   - **Quiet opening (1.55.0).** *Open a case quietly* shows no reel at all: the prize just arrives, with the usual
     "You unboxed ..." chat line. To open every case that way, set **Case reel** to *Quiet* (Bubble menu, in the "Just
     for you" card, or the *Reel* button at the top of the Gamble tab). Saved for you in `config/bubble-client.json`
-    (`caseReel`).
+    (`caseReel`: `false` for quiet).
   - A shop file from before 1.55.0 has its case tiles' "Click to open" line changed once to say how buying works
     (migration `~case_items_v1`); nothing else in the file is touched.
   - **Mod Case** (80): items from every mod. **Progression Case** (150): pearls, eyes of ender, blaze rods, netherite,

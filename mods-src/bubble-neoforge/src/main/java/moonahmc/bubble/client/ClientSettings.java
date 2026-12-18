@@ -30,6 +30,9 @@ final class ClientSettings {
 	/** Opening a case: true = the reel rolls on your HUD, false = quiet (no reel, the prize just arrives). */
 	static boolean caseReel = true;
 	static final String[] CASE_REEL = {"Quiet", "On screen"};
+	/** Where the reel rolls: false = at the top (under any boss bars, the default), true = across the middle of the screen. */
+	static boolean reelMiddle;
+	static final String[] REEL_POSITION = {"Top", "Middle"};
 
 	private ClientSettings() {
 	}
@@ -43,9 +46,12 @@ final class ClientSettings {
 	}
 
 	static void load() {
+		boolean write = true;
 		try {
 			if (Files.exists(file())) {
 				JsonObject o = JsonParser.parseString(Files.readString(file())).getAsJsonObject();
+				// a file from before a setting existed gets it written in (with its default), so it can be found and edited
+				write = !o.has("caseReelPosition");
 				if (o.has("wallDistance")) {
 					wallDistance = Math.max(MIN_WALL, Math.min(ALWAYS, o.get("wallDistance").getAsInt()));
 				}
@@ -57,6 +63,7 @@ final class ClientSettings {
 				shopTab = o.has("shopTab") ? o.get("shopTab").getAsString() : "";
 				shopGamble = o.has("shopGamble") && o.get("shopGamble").getAsBoolean();
 				caseReel = !o.has("caseReel") || o.get("caseReel").getAsBoolean();
+				reelMiddle = o.has("caseReelPosition") && "middle".equalsIgnoreCase(o.get("caseReelPosition").getAsString().trim());
 				if (o.has("downCamMode")) {
 					downCam = Math.max(0, Math.min(2, o.get("downCamMode").getAsInt()));
 				} else {
@@ -65,6 +72,10 @@ final class ClientSettings {
 			}
 		} catch (Exception e) {
 			Bubble.LOG.warn("Could not read config/bubble-client.json, using defaults", e);
+			write = false; // keep the broken file as it is, so nothing in it is lost
+		}
+		if (write) {
+			save();
 		}
 	}
 
@@ -81,8 +92,9 @@ final class ClientSettings {
 			o.addProperty("shopGamble", shopGamble);
 			o.addProperty("downCamMode", downCam);
 			o.addProperty("caseReel", caseReel);
+			o.addProperty("caseReelPosition", reelMiddle ? "middle" : "top");
 			Files.createDirectories(file().getParent());
-			Files.writeString(file(), o.toString());
+			Files.writeString(file(), new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(o));
 		} catch (Exception e) {
 			Bubble.LOG.warn("Could not save config/bubble-client.json", e);
 		}

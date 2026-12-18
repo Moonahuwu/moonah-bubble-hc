@@ -105,6 +105,28 @@ final class GoalsHud {
 		return showing(Minecraft.getInstance()) ? screenWidth - 6 - W - 6 : screenWidth;
 	}
 
+	/** How far down the list reaches while it's showing, 0 when it isn't (a reel in the middle only moves aside if they'd meet). */
+	static int bottom() {
+		Minecraft mc = Minecraft.getInstance();
+		return showing(mc) ? top(mc) + height(ClientState.goals) : 0;
+	}
+
+	/** The list starts under the status effect icons when there are any. */
+	private static int top(Minecraft mc) {
+		int y = 6;
+		if (!mc.player.getActiveEffects().isEmpty()) {
+			boolean harmful = mc.player.getActiveEffects().stream().anyMatch(e -> !e.getEffect().value().isBeneficial());
+			boolean good = mc.player.getActiveEffects().stream().anyMatch(e -> e.getEffect().value().isBeneficial());
+			y += (good ? 26 : 0) + (harmful ? 26 : 0);
+		}
+		return y;
+	}
+
+	private static int height(Goals.State s) {
+		int lines = 3 + s.objectives().size() + (s.subgoals().isEmpty() ? 0 : 1 + s.subgoals().size()) + (s.modifiers().isEmpty() ? 0 : 1 + s.modifiers().size());
+		return 10 + lines * 11 + 6;
+	}
+
 	static void render(GuiGraphics ctx) {
 		Minecraft mc = Minecraft.getInstance();
 		Goals.State s = ClientState.goals;
@@ -115,18 +137,12 @@ final class GoalsHud {
 		Font font = mc.font;
 		int right = ctx.guiWidth() - 6;
 		int x = right - W;
-		int y = 6;
-		if (!mc.player.getActiveEffects().isEmpty()) {
-			boolean harmful = mc.player.getActiveEffects().stream().anyMatch(e -> !e.getEffect().value().isBeneficial());
-			boolean good = mc.player.getActiveEffects().stream().anyMatch(e -> e.getEffect().value().isBeneficial());
-			y += (good ? 26 : 0) + (harmful ? 26 : 0);
-		}
+		int y = top(mc);
 		// slide in from the right as it fades in/out
 		int slide = Math.round((1f - a) * 40);
 		ctx.pose().pushPose();
 		ctx.pose().translate(slide, 0, 0);
-		int lines = 3 + s.objectives().size() + (s.subgoals().isEmpty() ? 0 : 1 + s.subgoals().size()) + (s.modifiers().isEmpty() ? 0 : 1 + s.modifiers().size());
-		int height = 10 + lines * 11 + 6;
+		int height = height(s);
 		ctx.fillGradient(x - 6, y - 4, right + 2, y + height, fade(0x66000000, a), fade(0x22000000, a));
 
 		if (!s.mode().isEmpty()) {

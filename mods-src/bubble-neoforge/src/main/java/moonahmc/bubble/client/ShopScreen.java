@@ -274,14 +274,22 @@ public final class ShopScreen extends ScaledScreen {
 			hx -= 2;
 		}
 		reelButton = addRenderableWidget(new BubbleScreen.FlatButton(hx, top + 38, AMOUNTS.length * 26 - 2, 16, Component.literal(reelLabel()), () -> {
-			ClientSettings.caseReel = !ClientSettings.caseReel;
+			// top -> middle -> quiet -> top
+			if (!ClientSettings.caseReel) {
+				ClientSettings.caseReel = true;
+				ClientSettings.reelMiddle = false;
+			} else if (!ClientSettings.reelMiddle) {
+				ClientSettings.reelMiddle = true;
+			} else {
+				ClientSettings.caseReel = false;
+			}
 			ClientSettings.save();
 			reelButton.setMessage(Component.literal(reelLabel()));
 			updateVisibility();
 		}));
 		reelButton.color = 0xFFF2C14E;
 		reelButton.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
-				"Cases you buy land in your inventory. Opening one rolls a see-through reel on your screen while you keep playing, or (quiet) just hands you the prize.")));
+				"Cases you buy land in your inventory. Opening one rolls a see-through reel at the top or in the middle of your screen while you keep playing, or (quiet) just hands you the prize. Click to switch.")));
 		sortButton = addRenderableWidget(new BubbleScreen.FlatButton(hx - 4 - 70, top + 38, 70, 16, Component.literal(SORTS[ClientSettings.shopSort]), () -> {
 			ClientSettings.shopSort = (ClientSettings.shopSort + 1) % SORTS.length;
 			ClientSettings.save();
@@ -344,7 +352,7 @@ public final class ShopScreen extends ScaledScreen {
 	}
 
 	private static String reelLabel() {
-		return ClientSettings.caseReel ? "Reel: on screen" : "Reel: quiet";
+		return !ClientSettings.caseReel ? "Reel: quiet" : ClientSettings.reelMiddle ? "Reel: middle" : "Reel: top";
 	}
 
 	private static BubbleScreen.FlatButton ghost(BubbleScreen.FlatButton b) {
