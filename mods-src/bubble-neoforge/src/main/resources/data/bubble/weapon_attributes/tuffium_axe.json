@@ -14,7 +14,8 @@
           "color_rgba": 2954107506,
           "glows": true
         }
-      }
+      },
+      "conditional": {}
     },
     "attacks": [
       {
