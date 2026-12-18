@@ -171,8 +171,8 @@ final class Ragdolls {
 
 	/** Revive: `p` just went down from `source`. */
 	static void down(ServerPlayer p, DamageSource source) {
-		if (!available() || !BubbleServer.config.ragdollDowns) {
-			return;
+		if (!available() || !BubbleServer.config.ragdollDowns || Vr.is(p)) {
+			return; // VR players crawl instead: being thrown about as a ragdoll is no fun in a headset
 		}
 		// thrown a little away from whatever did it, on top of how they were moving (m/s)
 		Vec3 push = Vec3.ZERO;
@@ -203,7 +203,7 @@ final class Ragdolls {
 
 	/** The wheel: `p` goes limp and gets thrown about for `ticks`, then gets up (not if they're down already). */
 	static void toss(ServerPlayer p, int ticks) {
-		if (!available() || Revive.isDown(p.getUUID()) || p.isSpectator()) {
+		if (!available() || Revive.isDown(p.getUUID()) || p.isSpectator() || Vr.is(p)) {
 			return;
 		}
 		var r = p.getRandom();
@@ -218,7 +218,7 @@ final class Ragdolls {
 
 	/** The wheel's Yeet: launched up and away at `speed` m/s as a ragdoll, back up 6 seconds later. */
 	static void yeet(ServerPlayer p, double speed) {
-		if (!available() || Revive.isDown(p.getUUID()) || p.isSpectator()) {
+		if (!available() || Revive.isDown(p.getUUID()) || p.isSpectator() || Vr.is(p)) {
 			return;
 		}
 		double a = p.getRandom().nextDouble() * Math.PI * 2;
@@ -236,7 +236,7 @@ final class Ragdolls {
 	 * if it couldn't be done (no Sable Ragdolls, or they're down already), so the caller can just launch them.
 	 */
 	static boolean fling(ServerPlayer p, double angle, double blocks) {
-		if (!available() || Revive.isDown(p.getUUID()) || p.isSpectator()) {
+		if (!available() || Revive.isDown(p.getUUID()) || p.isSpectator() || Vr.is(p)) {
 			return false;
 		}
 		// thrown at 45 degrees: with this much speed each way it comes down about `blocks` away

@@ -24,6 +24,7 @@ public final class Bubble {
 		BubbleServer.init();
 		Pregame.init(); // "Next run" settings, creeper spawning
 		Wheel.init(); // start-of-run wheel
+		ChunkSnap.init(); // the mid-run wheel's Chunk Snap
 		WheelStatus.init(); // the mid-run wheel's timed statuses
 		RandomEvents.init(); // hordes, watchers, supply drops every so often
 		WheelAdmin.init(); // Admin tab: wheel slices and events
@@ -34,6 +35,12 @@ public final class Bubble {
 		CurrencyAdmin.init(); // ops: give/take/set Strange Matter and Eidolons
 		Gamble.init(); // case opening (shop Gamble tab)
 		Quantum.init(); // quantum chests: loot that only exists while someone is looking at it
+		MoltenSurge.init(); // TUFFium Sword right-click
+		Crits.init(); // jump crits with Better Combat
+		Pacing.init(); // locators, sharing found fortresses/strongholds
+		Tuffium.init(); // TUFFium gear's Molten Core set bonus
+		DevItems.init(); // ops' Prism Blade and Chunk Eater
+		Waifus.init(); // Waifucraft: pets come along, stage locks, level-10 milestones
 		Casino.init(); // around the table: chips, house money, scratch cards, slot machines, The Dealer, House Round
 		Table.init(); // the live table on the Gamble side: Plinko, Roulette, Blackjack, Crash, switching every few minutes
 		Lobby.init(); // ready-up lobby at the start of a run

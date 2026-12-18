@@ -207,8 +207,10 @@ final class ScratchScreen extends ScaledScreen {
 			ctx.pose().scale(k, k, 1);
 			drawSymbol(ctx, symbols[i]);
 			ctx.pose().popPose();
-			// the silver cover
+			// the silver cover, lifted above the item (renderItem draws at z 150+, so a flat fill would sit under it)
 			int sq = CELL / GRID;
+			ctx.pose().pushPose();
+			ctx.pose().translate(0, 0, 400);
 			for (int gy = 0; gy < GRID; gy++) {
 				for (int gx = 0; gx < GRID; gx++) {
 					if (covered[i][gy * GRID + gx]) {
@@ -218,6 +220,7 @@ final class ScratchScreen extends ScaledScreen {
 					}
 				}
 			}
+			ctx.pose().popPose();
 			if (!revealed[i]) {
 				int covered = 0;
 				for (boolean c : this.covered[i]) {

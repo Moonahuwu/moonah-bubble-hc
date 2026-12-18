@@ -218,6 +218,65 @@ public final class Payloads {
 		}
 	}
 
+	/** Server to client: you mined TUFFium; where the nearest other TUFFium ore is (found false: none nearby). */
+	public record TuffiumPing(boolean found, int x, int y, int z) implements CustomPacketPayload {
+		public static final Type<TuffiumPing> ID = id("tuffium_ping");
+		public static final StreamCodec<RegistryFriendlyByteBuf, TuffiumPing> CODEC = StreamCodec.ofMember((s, buf) -> {
+			buf.writeBoolean(s.found);
+			buf.writeInt(s.x);
+			buf.writeInt(s.y);
+			buf.writeInt(s.z);
+		}, buf -> new TuffiumPing(buf.readBoolean(), buf.readInt(), buf.readInt(), buf.readInt()));
+
+		@Override
+		public Type<? extends CustomPacketPayload> type() {
+			return ID;
+		}
+	}
+
+	/**
+	 * Server to client: point at a fortress (kind 0, Nether) or stronghold (kind 1, Overworld). found false: your locator
+	 * found none. who: the teammate who found it ("" = your own locator).
+	 */
+	public record LocatorPing(int kind, boolean found, int x, int z, String who) implements CustomPacketPayload {
+		public static final Type<LocatorPing> ID = id("locator_ping");
+		public static final StreamCodec<RegistryFriendlyByteBuf, LocatorPing> CODEC = StreamCodec.ofMember((s, buf) -> {
+			buf.writeVarInt(s.kind);
+			buf.writeBoolean(s.found);
+			buf.writeInt(s.x);
+			buf.writeInt(s.z);
+			buf.writeUtf(s.who, 64);
+		}, buf -> new LocatorPing(buf.readVarInt(), buf.readBoolean(), buf.readInt(), buf.readInt(), buf.readUtf(64)));
+
+		@Override
+		public Type<? extends CustomPacketPayload> type() {
+			return ID;
+		}
+	}
+
+	/** Client to server: a Better Combat swing started; crit = it counts as a jump crit by vanilla's rules. */
+	public record SwingStart(boolean crit) implements CustomPacketPayload {
+		public static final Type<SwingStart> ID = id("swing_start");
+		public static final StreamCodec<RegistryFriendlyByteBuf, SwingStart> CODEC = StreamCodec.ofMember(
+				(s, buf) -> buf.writeBoolean(s.crit), buf -> new SwingStart(buf.readBoolean()));
+
+		@Override
+		public Type<? extends CustomPacketPayload> type() {
+			return ID;
+		}
+	}
+
+	/** Client to server: you swung the Prism Blade with Better Combat (which doesn't tell the server about swings). */
+	public record PrismSwing() implements CustomPacketPayload {
+		public static final Type<PrismSwing> ID = id("prism_swing");
+		public static final StreamCodec<RegistryFriendlyByteBuf, PrismSwing> CODEC = StreamCodec.unit(new PrismSwing());
+
+		@Override
+		public Type<? extends CustomPacketPayload> type() {
+			return ID;
+		}
+	}
+
 	/** Server to client: the post-game ended without a restart (Another life), so close the summary. */
 	public record PostGameEnd() implements CustomPacketPayload {
 		public static final Type<PostGameEnd> ID = id("post_game_end");
@@ -559,8 +618,12 @@ public final class Payloads {
 		s2c.register(PostStatus.ID, PostStatus.CODEC);
 		s2c.register(PostGameEnd.ID, PostGameEnd.CODEC);
 		s2c.register(ExtraLives.ID, ExtraLives.CODEC);
+		s2c.register(TuffiumPing.ID, TuffiumPing.CODEC);
+		s2c.register(LocatorPing.ID, LocatorPing.CODEC);
 		c2s.register(Update.ID, Update.CODEC);
 		c2s.register(Vote.ID, Vote.CODEC);
+		c2s.register(PrismSwing.ID, PrismSwing.CODEC);
+		c2s.register(SwingStart.ID, SwingStart.CODEC);
 		c2s.register(SaveSeed.ID, SaveSeed.CODEC);
 		ShopPayloads.register(s2c, c2s);
 		ShopWindows.register(s2c, c2s);

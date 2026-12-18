@@ -575,7 +575,9 @@ public final class Matter {
 				{"twilightforest:lich_boss_spawner", 0.0}, {"twilightforest:hydra_boss_spawner", 0.0},
 				{"twilightforest:ur_ghast_boss_spawner", 0.0}, {"twilightforest:alpha_yeti_boss_spawner", 0.0},
 				{"twilightforest:minoshroom_boss_spawner", 0.0}};
-		for (Object[][] modTable : new Object[][][]{apotheosis, twilight}) {
+		// TUFFium (1.50.0): rare and netherite-only, so worth about twice a netherite scrap
+		Object[][] bubble = {{"bubble:raw_tuffium", 100.0}, {"bubble:tuffium_ingot", 110.0}, {"bubble:tuffium_ore", 120.0}};
+		for (Object[][] modTable : new Object[][][]{apotheosis, twilight, bubble}) {
 			for (Object[] row : modTable) {
 				m.put((String) row[0], (Double) row[1]);
 			}

@@ -285,6 +285,45 @@ public final class Shop {
 				Bubble.LOG.info("Shop: added the table items (scratch cards, Loaded Dice...) to the Gamble tab");
 			}
 		}
+		// 1.47.0: Waifucraft: the Waifu Case in Gamble, and a Waifus chip in Fun (only once the mod is there)
+		if (net.neoforged.fml.ModList.get().isLoaded("waifucraft") && defaultsSeen.add("+waifucraft_v1")) {
+			JsonObject wc = withOdds(caseOffer("waifu", "waifucraft:totem_waifu", "Waifu Case", "light_purple",
+					"Waifu Totems, Rings, Bouquets, Love Potions...", 200), new String[] {"55%", "28%", "12%", "4%", "1%"});
+			JsonArray wl = wc.getAsJsonObject("item").getAsJsonObject("components").getAsJsonArray("minecraft:lore");
+			wl.asList().add(wl.size() - 1, new com.google.gson.JsonPrimitive("{\"text\":\"Pity: an Epic or better if you go too long without one\",\"color\":\"light_purple\",\"italic\":false}"));
+			addCaseOffer(secs, "case:waifu", wc);
+			Object[][] offers = {{"waifucraft:book_of_love", 25}, {"waifucraft:waifu_potion", 80}, {"waifucraft:laser_pointer", 60},
+					{"waifucraft:golden_bouquet", 400}, {"waifucraft:diamond_ring", 900}};
+			for (JsonElement e : secs) {
+				JsonObject so = e.getAsJsonObject();
+				if (!"Fun".equals(so.get("name").getAsString()) || !so.has("items")) {
+					continue;
+				}
+				for (Object[] o : offers) {
+					JsonObject item = new JsonObject();
+					item.addProperty("id", (String) o[0]);
+					item.addProperty("count", 1);
+					JsonObject io = new JsonObject();
+					io.add("item", item);
+					io.addProperty("price", (Integer) o[1]);
+					io.addProperty("group", "Waifus");
+					so.getAsJsonArray("items").add(io);
+				}
+				Bubble.LOG.info("Shop: added the Waifus chip (Book of Love, Waifu Potion, Laser Pointer, Golden Bouquet, Diamond Ring) to Fun");
+			}
+		}
+		// 1.53.0: pacing: Fortress/Stronghold Locators in Essentials, aircraft in Mods
+		if (defaultsSeen.add("+pacing_v1")) {
+			int n = addOffer(secs, "Essentials", "bubble:fortress_locator", 50, null)
+					+ addOffer(secs, "Essentials", "bubble:stronghold_locator", 75, null);
+			if (net.neoforged.fml.ModList.get().isLoaded("immersive_aircraft")) {
+				n += addOffer(secs, "Mods", "immersive_aircraft:quadrocopter", 250, "Immersive Aircraft")
+						+ addOffer(secs, "Mods", "immersive_aircraft:biplane", 500, "Immersive Aircraft")
+						+ addOffer(secs, "Mods", "immersive_aircraft:gyrodyne", 750, "Immersive Aircraft")
+						+ addOffer(secs, "Mods", "immersive_aircraft:airship", 1200, "Immersive Aircraft");
+			}
+			Bubble.LOG.info("Shop: added {} pacing offers (locators, aircraft)", n);
+		}
 		// 1.29.0: the Boss Case (Cataclysm boss gear)
 		if (defaultsSeen.add("+Gamble:case:boss")) {
 			addCaseOffer(secs, "case:boss", bossCase());
@@ -304,6 +343,35 @@ public final class Shop {
 			}
 		}
 		return secs;
+	}
+
+	/** Adds one plain item offer to a tab (unless the tab already sells that item). Returns 1 if it was added. */
+	private static int addOffer(JsonArray secs, String tab, String id, int price, String group) {
+		for (JsonElement e : secs) {
+			JsonObject so = e.getAsJsonObject();
+			if (!tab.equals(so.get("name").getAsString()) || !so.has("items")) {
+				continue;
+			}
+			for (JsonElement ie : so.getAsJsonArray("items")) {
+				JsonObject io = ie.getAsJsonObject();
+				if (io.has("item") && io.get("item").isJsonObject() && io.getAsJsonObject("item").has("id")
+						&& id.equals(io.getAsJsonObject("item").get("id").getAsString())) {
+					return 0;
+				}
+			}
+			JsonObject item = new JsonObject();
+			item.addProperty("id", id);
+			item.addProperty("count", 1);
+			JsonObject io = new JsonObject();
+			io.add("item", item);
+			io.addProperty("price", price);
+			if (group != null) {
+				io.addProperty("group", group);
+			}
+			so.getAsJsonArray("items").add(io);
+			return 1;
+		}
+		return 0;
 	}
 
 	/** Things that skip the run's progression; not sold (1.32.0). */
@@ -721,6 +789,12 @@ public final class Shop {
 						net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA, shown,
 								t -> t.putString("bubble_case_style", style));
 					}
+					int lock = Waifus.stageFor(e);
+					if (Waifus.locked(lock)) { // Waifucraft stage locks: a line at the bottom of the tooltip
+						var lore = shown.getOrDefault(net.minecraft.core.component.DataComponents.LORE, net.minecraft.world.item.component.ItemLore.EMPTY);
+						shown.set(net.minecraft.core.component.DataComponents.LORE, lore.withLineAdded(Component.literal(Waifus.lockLine(lock))
+								.withStyle(s -> s.withColor(ChatFormatting.RED).withItalic(false))));
+					}
 					offers.add(new ShopPayloads.Offer(shown, effectivePrice(e), Matter.value(e.stack), e.group != null ? e.group : sec.name));
 				}
 			}
@@ -837,6 +911,12 @@ public final class Shop {
 		}
 		if (sec.video) {
 			return; // paid for through the Video tab's link box (VideoShare)
+		}
+		int lock = Waifus.stageFor(e);
+		if (Waifus.locked(lock)) {
+			p.displayClientMessage(Component.literal(Waifus.lockLine(lock)).withStyle(ChatFormatting.RED), true);
+			p.playNotifySound(SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.6f, 1.2f);
+			return;
 		}
 		int times = Math.max(1, Math.min(64, b.times()));
 		int price = effectivePrice(e);

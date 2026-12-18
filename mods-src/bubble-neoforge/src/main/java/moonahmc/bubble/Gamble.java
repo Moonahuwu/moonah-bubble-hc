@@ -29,6 +29,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -199,6 +200,7 @@ public final class Gamble {
 			case "progression" -> 0xC04CFF;
 			case "weapons" -> 0xFF5555;
 			case "twilight" -> 0x3FBF5A;
+			case "waifu" -> 0xFF8FC8;
 			default -> 0xE4AE39;
 		};
 	}
@@ -288,6 +290,9 @@ public final class Gamble {
 			int winTier = 0;
 			for (int i = 0; i < REEL; i++) {
 				int tier = rollTier(c, rand, i == WINNER ? luck : 0); // luck only counts for the prize, not the filler
+				if (i == WINNER) {
+					tier = pity(p, c, tier);
+				}
 				List<Drop> pool = c.tiers.get(tier);
 				Drop d = pool.get(rand.nextInt(pool.size()));
 				if (i == WINNER) {
@@ -320,6 +325,25 @@ public final class Gamble {
 				pending.set(i, new Pending(x.player, x.drop, x.tier, x.caseName, 0));
 			}
 		}
+	}
+
+	/** Opens since the last Epic or better, per player and case (the Waifu Case's pity; resets with the server). */
+	private static final Map<String, Integer> PITY = new HashMap<>();
+
+	/** The Waifu Case: after `waifuPity` opens without one, the prize is at least Epic. */
+	private static int pity(ServerPlayer p, Case c, int tier) {
+		int every = "waifu".equals(c.id) ? (int) Casino.num("waifuPity") : 0;
+		if (every <= 0) {
+			return tier;
+		}
+		String key = p.getStringUUID() + ":" + c.id;
+		int n = PITY.getOrDefault(key, 0) + 1;
+		if (tier < 3 && n >= every && !c.tiers.get(3).isEmpty()) {
+			tier = 3;
+			p.displayClientMessage(Component.literal("Pity: an Epic or better this time").withStyle(ChatFormatting.LIGHT_PURPLE), false);
+		}
+		PITY.put(key, tier >= 3 ? 0 : n);
+		return tier;
 	}
 
 	private static int rollTier(Case c, RandomSource rand, float luck) {
@@ -1270,6 +1294,26 @@ public final class Gamble {
 			changed = true;
 		}
 		// 1.41.0: the TUFF Witch and Aura Man pay like bosses (everyone who helped)
+		// 1.51.0: Ender Dragon Fight Remastered makes the dragon a real boss fight, so it pays everyone who helped
+		if (net.neoforged.fml.ModList.get().isLoaded("mr_edf_remastered") && !done.contains(new com.google.gson.JsonPrimitive("edf_dragon_v1"))) {
+			done.add("edf_dragon_v1");
+			if (root.has("mobDrops") && root.get("mobDrops").isJsonObject()) {
+				JsonObject md = root.getAsJsonObject("mobDrops");
+				if (!md.has("mobs")) {
+					md.add("mobs", new JsonObject());
+				}
+				JsonObject mobs = md.getAsJsonObject("mobs");
+				if (!mobs.has("minecraft:ender_dragon")) {
+					JsonObject dragon = new JsonObject();
+					dragon.addProperty("matter", 600);
+					dragon.addProperty("eidolons", 6);
+					dragon.addProperty("boss", true);
+					mobs.add("minecraft:ender_dragon", dragon);
+				}
+			}
+			Bubble.LOG.info("Cases: the Ender Dragon (EDF Remastered) now pays everyone who helped, like the other bosses");
+			changed = true;
+		}
 		if (!done.contains(new com.google.gson.JsonPrimitive("own_bosses_v1"))) {
 			done.add("own_bosses_v1");
 			if (root.has("mobDrops") && root.get("mobDrops").isJsonObject()) {
@@ -1541,6 +1585,55 @@ public final class Gamble {
 			      "legendary": [
 			        {"item": "cataclysm:the_incinerator"}, {"item": "cataclysm:gauntlet_of_maelstrom"}, {"item": "cataclysm:gauntlet_of_bulwark"},
 			        {"item": "cataclysm:soul_render"}, {"item": "cataclysm:ignitium_elytra_chestplate"}, {"item": "cataclysm:laser_gatling"}
+			      ]
+			    },
+			    "waifu": {
+			      "name": "Waifu Case",
+			      "color": "light_purple",
+			      "odds": [55, 28, 12, 4, 1],
+			      "common": [
+			        {"item": "waifucraft:waifu_potion", "count": 2}, {"item": "waifucraft:book_of_love"}, {"item": "waifucraft:dango", "count": 4},
+			        {"item": "waifucraft:rice_balls", "count": 4}, {"item": "waifucraft:octopus_sausages", "count": 4}, {"item": "waifucraft:quiche", "count": 2},
+			        {"item": "waifucraft:cotton_candy", "count": 4}, {"item": "waifucraft:mini_mushroom", "count": 2}, {"item": "waifucraft:super_mushroom", "count": 2},
+			        {"item": "waifucraft:cat_waifu_spawn_egg"}, {"item": "waifucraft:fox_waifu_spawn_egg"}, {"item": "waifucraft:wolf_waifu_spawn_egg"},
+			        {"item": "waifucraft:rabbit_waifu_spawn_egg"}, {"item": "waifucraft:bee_waifu_spawn_egg"}, {"item": "waifucraft:sheep_waifu_spawn_egg"},
+			        {"item": "waifucraft:frog_waifu_spawn_egg"}, {"item": "waifucraft:axolotl_waifu_spawn_egg"}
+			      ],
+			      "uncommon": [
+			        {"item": "waifucraft:laser_pointer"}, {"item": "waifucraft:microphone"}, {"item": "waifucraft:ocarina"}, {"item": "waifucraft:mega_mushroom"},
+			        {"item": "waifucraft:witch_hat_helmet"}, {"item": "waifucraft:straw_hat_helmet"}, {"item": "waifucraft:captain_hat_helmet"},
+			        {"item": "waifucraft:megumin_hat_helmet"}, {"item": "waifucraft:wooden_katana"}, {"item": "waifucraft:shuriken", "count": 16},
+			        {"item": "waifucraft:nyan_tart", "count": 2}, {"item": "waifucraft:cocoacat_cupcake", "count": 2},
+			        {"item": "waifucraft:enderman_waifu_spawn_egg"}, {"item": "waifucraft:blaze_waifu_spawn_egg"}, {"item": "waifucraft:creeper_waifu_spawn_egg"},
+			        {"item": "waifucraft:skeleton_waifu_spawn_egg"}, {"item": "waifucraft:ghast_waifu_spawn_egg"}
+			      ],
+			      "rare": [
+			        {"item": "waifucraft:golden_bouquet"}, {"item": "waifucraft:totem_internet"}, {"item": "waifucraft:totem_teto"},
+			        {"item": "waifucraft:totem_mystia"}, {"item": "waifucraft:totem_sayori"}, {"item": "waifucraft:totem_natsuki"},
+			        {"item": "waifucraft:totem_yuri"}, {"item": "waifucraft:totem_monika"}, {"item": "waifucraft:totem_glados"},
+			        {"item": "waifucraft:totem_hex_maniac"}, {"item": "waifucraft:totem_vault_girl"}, {"item": "waifucraft:totem_earth_chan"},
+			        {"item": "waifucraft:totem_komi"}, {"item": "waifucraft:totem_alex"}, {"item": "waifucraft:totem_suu"},
+			        {"item": "waifucraft:totem_velvet"}, {"item": "waifucraft:totem_kaguya"}, {"item": "waifucraft:gravity_boots_boots"},
+			        {"item": "waifucraft:flame_shirt_chestplate"}, {"item": "bubble:wheel_spin"}
+			      ],
+			      "epic": [
+			        {"item": "waifucraft:diamond_ring"}, {"item": "waifucraft:one_up_mushroom"}, {"item": "waifucraft:golden_bouquet", "count": 2},
+			        {"item": "waifucraft:totem_rem"}, {"item": "waifucraft:totem_ram"}, {"item": "waifucraft:totem_megumin"},
+			        {"item": "waifucraft:totem_aqua"}, {"item": "waifucraft:totem_darkness"}, {"item": "waifucraft:totem_nezuko"},
+			        {"item": "waifucraft:totem_asuna"}, {"item": "waifucraft:totem_taiga"}, {"item": "waifucraft:totem_tohru"},
+			        {"item": "waifucraft:totem_lucoa"}, {"item": "waifucraft:totem_marin"}, {"item": "waifucraft:totem_nami"},
+			        {"item": "waifucraft:totem_power"}, {"item": "waifucraft:totem_toga"}, {"item": "waifucraft:totem_ochaco"},
+			        {"item": "waifucraft:totem_mirko"}, {"item": "waifucraft:totem_yuno"}, {"item": "waifucraft:totem_hinata"},
+			        {"item": "waifucraft:totem_nagatoro"}, {"item": "waifucraft:totem_asuka"}, {"item": "waifucraft:totem_rei"},
+			        {"item": "waifucraft:totem_peach"}, {"item": "waifucraft:totem_bowsette"}, {"item": "waifucraft:totem_zelda"},
+			        {"item": "waifucraft:totem_cynthia"}, {"item": "waifucraft:totem_rias"}, {"item": "waifucraft:totem_albedo"},
+			        {"item": "waifucraft:totem_pomni"}, {"item": "waifucraft:totem_saber"}, {"item": "waifucraft:shedinja_chestplate_chestplate"},
+			        {"item": "waifucraft:bow_of_light"}
+			      ],
+			      "legendary": [
+			        {"item": "waifucraft:totem_makima"}, {"item": "waifucraft:totem_frieren"}, {"item": "waifucraft:totem_zero_two"},
+			        {"item": "waifucraft:totem_miku"}, {"item": "waifucraft:totem_reze"}, {"item": "waifucraft:excalibur"},
+			        {"item": "waifucraft:blood_scythe"}, {"item": "waifucraft:staff_megumin"}, {"item": "waifucraft:ocarina_of_time"}
 			      ]
 			    }
 			  }

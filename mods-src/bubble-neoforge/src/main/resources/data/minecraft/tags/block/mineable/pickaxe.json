@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "bubble:slot_machine"
+    "bubble:slot_machine",
+    "bubble:tuffium_ore"
   ]
 }

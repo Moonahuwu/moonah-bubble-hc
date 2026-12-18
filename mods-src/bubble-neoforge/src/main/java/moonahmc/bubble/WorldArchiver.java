@@ -79,6 +79,7 @@ public final class WorldArchiver {
 			}
 			// Pre-game settings (lucky blocks, structures) for the new world
 			Pregame.applyStaged(game, world.resolve("datapacks"));
+			Pacing.writeWorldgen(world.resolve("datapacks"), BubbleConfig.load(game.resolve("config/bubble.json")).closerStructures);
 			Matcher seed = Pattern.compile("\"seed\"\\s*:\\s*\"([^\"]*)\"").matcher(text);
 			String next = seed.find() ? seed.group(1) : "";
 			setProperty(propsFile, "level-seed", next); // empty seed = a new random world

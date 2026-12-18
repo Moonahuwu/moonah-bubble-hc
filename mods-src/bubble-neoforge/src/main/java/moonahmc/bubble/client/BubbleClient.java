@@ -33,6 +33,13 @@ public final class BubbleClient {
 	private static KeyMapping goalsKey;
 	private static KeyMapping videoKey;
 
+	/** Orange to deep red and back, every 2.4 seconds. */
+	private static int tuffiumGlow() {
+		double t = (Math.sin(System.currentTimeMillis() / 2400.0 * Math.PI * 2) + 1) / 2;
+		int r = (int) (255 - t * 75), g = (int) (138 - t * 118), b = (int) (40 - t * 14);
+		return 0xFF000000 | r << 16 | g << 8 | b;
+	}
+
 	public BubbleClient(IEventBus modBus) {
 		ClientSettings.load();
 		openKey = new KeyMapping("key.bubble.open", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, "category.bubble");
@@ -42,12 +49,31 @@ public final class BubbleClient {
 		videoKey = new KeyMapping("key.bubble.video", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F7, "category.bubble");
 		modBus.addListener((net.neoforged.neoforge.client.event.RegisterColorHandlersEvent.Item e) -> e.register(
 				(stack, tint) -> tint == 1 ? 0xFF000000 | moonahmc.bubble.CaseItem.color(stack) : -1, moonahmc.bubble.ModContent.CASE.get()));
+		// TUFFium items: the iron textures in a molten glow that pulses between orange and deep red
+		modBus.addListener((net.neoforged.neoforge.client.event.RegisterColorHandlersEvent.Item e) -> e.register(
+				(stack, tint) -> tint == 0 ? tuffiumGlow() : -1,
+				moonahmc.bubble.ModContent.tuffiumTinted().stream().map(h -> (net.minecraft.world.level.ItemLike) h.get())
+						.toArray(net.minecraft.world.level.ItemLike[]::new)));
 		modBus.addListener((RegisterKeyMappingsEvent e) -> {
 			e.register(openKey);
 			e.register(InventoryOverlay.quickSellKey);
 			e.register(shopKey);
 			e.register(goalsKey);
 			e.register(videoKey);
+		});
+		// TUFFium armour's glowing cracks, on players (both skin shapes)
+		modBus.addListener((net.neoforged.neoforge.client.event.EntityRenderersEvent.AddLayers e) -> {
+			for (var skin : e.getSkins()) {
+				if (e.getSkin(skin) instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer r) {
+					boolean slim = skin == net.minecraft.client.resources.PlayerSkin.Model.SLIM;
+					var models = e.getEntityModels();
+					r.addLayer(new TuffiumGlowLayer<>(r,
+							new net.minecraft.client.model.HumanoidArmorModel<>(models.bakeLayer(slim
+									? net.minecraft.client.model.geom.ModelLayers.PLAYER_SLIM_INNER_ARMOR : net.minecraft.client.model.geom.ModelLayers.PLAYER_INNER_ARMOR)),
+							new net.minecraft.client.model.HumanoidArmorModel<>(models.bakeLayer(slim
+									? net.minecraft.client.model.geom.ModelLayers.PLAYER_SLIM_OUTER_ARMOR : net.minecraft.client.model.geom.ModelLayers.PLAYER_OUTER_ARMOR))));
+				}
+			}
 		});
 		modBus.addListener((net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers e) -> {
 			e.registerEntityRenderer(moonahmc.bubble.ModContent.RAINBOW_CREEPER.get(), CreeperRenderers.Rainbow::new);
@@ -64,6 +90,7 @@ public final class BubbleClient {
 			e.registerEntityRenderer(moonahmc.bubble.ModContent.GIANT_POTION.get(), ctx ->
 					new net.minecraft.client.renderer.entity.ThrownItemRenderer<moonahmc.bubble.GiantPotion>(ctx, moonahmc.bubble.GiantPotion.SCALE, true));
 			e.registerEntityRenderer(moonahmc.bubble.ModContent.KNOCKDOWN_ANVIL.get(), KnockdownAnvilRenderer::new);
+			e.registerEntityRenderer(moonahmc.bubble.ModContent.PRISM_BEAM.get(), PrismBeamRenderer::new);
 			e.registerEntityRenderer(moonahmc.bubble.ModContent.GATLING_ARROW.get(), ctx -> new net.minecraft.client.renderer.entity.ArrowRenderer<moonahmc.bubble.GatlingArrow>(ctx) {
 				@Override
 				public net.minecraft.resources.ResourceLocation getTextureLocation(moonahmc.bubble.GatlingArrow arrow) {
@@ -95,6 +122,12 @@ public final class BubbleClient {
 			ClientState.goals = payload;
 		}));
 		bus.addListener((net.neoforged.neoforge.client.event.RenderGuiEvent.Post e) -> GoalsHud.render(e.getGuiGraphics()));
+		bus.addListener((net.neoforged.neoforge.client.event.RenderGuiEvent.Post e) -> TuffiumHud.render(e.getGuiGraphics()));
+		bus.addListener((net.neoforged.neoforge.client.event.RenderGuiEvent.Post e) -> LocatorHud.render(e.getGuiGraphics()));
+		ClientPlayNetworking.registerGlobalReceiver(moonahmc.bubble.Payloads.LocatorPing.ID,
+				(payload, context) -> context.client().execute(() -> LocatorHud.ping(payload)));
+		ClientPlayNetworking.registerGlobalReceiver(moonahmc.bubble.Payloads.TuffiumPing.ID,
+				(payload, context) -> context.client().execute(() -> TuffiumHud.ping(payload)));
 		bus.addListener((net.neoforged.neoforge.client.event.RenderGuiEvent.Post e) -> MatterPopups.renderHud(e.getGuiGraphics()));
 		ClientPlayNetworking.registerGlobalReceiver(moonahmc.bubble.Eidolons.State.ID, (payload, context) -> context.client().execute(() -> {
 			ClientState.eidolons = payload;
@@ -309,6 +342,12 @@ public final class BubbleClient {
 			}
 		}));
 		bus.addListener((ClientTickEvent.Post e) -> RibbonTrails.tick());
+		if (net.neoforged.fml.ModList.get().isLoaded("bettercombat")) {
+			CombatCompat.init(); // VR players fight with Vivecraft; the Prism Blade's beam on Better Combat swings
+		}
+		if (net.neoforged.fml.ModList.get().isLoaded("lodestone")) {
+			bus.addListener((ClientTickEvent.Post e) -> MoltenFx.tick()); // Molten Core's glowing embers
+		}
 		ClientPlayNetworking.registerGlobalReceiver(moonahmc.bubble.Notice.ID, (payload, context) -> context.client().execute(
 				() -> NoticeToast.show(payload.title(), payload.body(), payload.ok())));
 		SellTooltip.register(); // "Sells for ..." on your own items' tooltips

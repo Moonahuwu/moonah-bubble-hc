@@ -335,6 +335,29 @@ way through the run).
     winning the jackpot (5), three blackjack wins in a row (3), a 20x cash-out in Crash (3), each at most 3 times a run.
   - This run's house money, losses and milestones live in bubble-casino-run.json in the world folder, so a new world
     starts clean.
+- **Waifucraft (1.47.0).** Bubble ties the Waifucraft mod into the run (it does nothing without it). Settings: **Admin >
+  Casino > Waifus**.
+  - **Pets come along.** When Bubble moves you (Pull, Wrap, following through a portal, Swap!, Another life), or a
+    portal or command does, the tamed pets that were following you within 32 blocks come too, across dimensions as
+    well: waifus and vanilla pets. A pet that's sitting, wandering, leashed, riding something or away on a job stays.
+    It's noticed as a jump of more than 48 blocks or a dimension change, so every kind of teleport counts.
+  - **Stage locks.** Golden Bouquets (+3 levels) work after 1 stage is cleared and Diamond Rings (level 10: her job and
+    her Ocarina song) after 2, wherever they came from: a waifu just won't take one before then. Shop offers for them
+    show the lock at the bottom of the tooltip and can't be bought yet. The Waifu Case can be locked the same way (off
+    by default).
+  - **Waifu Case** (Gamble tab, 200): love potions, snacks and mob-waifu eggs; hats and gear; the less famous Totems and
+    Bouquets; the famous Totems, Rings and the 1-Up Mushroom; Makima, Frieren, Zero Two, Miku, Reze, Excalibur, the
+    Blood Scythe, Megumin's Staff and the Ocarina of Time. Odds 55 / 28 / 12 / 4 / 1%. **Pity:** after 20 opens
+    without an Epic or better, the next is one (per player; resets when the server restarts). A Totem summons her
+    where you use it; tame her with what she likes (the Book of Love lists it).
+  - **Waifus chip in Fun:** Book of Love 25, Waifu Potion 80, Laser Pointer 60, Golden Bouquet 400, Diamond Ring 900.
+  - **Milestones:** a waifu reaching level 10 is announced to everyone, pays 3 Eidolons (once per waifu per run),
+    unlocks the **Senpai** title (also 40 Eidolons in the shop) and counts toward **Most devoted** in the hall of fame.
+    Finishing the run with a tamed waifu alive pays 2 Eidolons. Everyone hears when someone's waifu dies.
+  - Waifucraft keeps each waifu's level on the player, so a new world starts everyone's waifus at 0. Who reached level
+    10 this world is in `bubble-waifus.json` in the world folder.
+  - Worth turning off on the server: `/gamerule waifucraftSchematics false` stops players building Waifucraft's
+    structures anywhere from schematics.
 - **Motion:** Bubble screens ease open; shop tiles lift on hover, the selected tab's highlight slides, the grid slides
   in on a tab change and your balance counts up/down.
 - **Edit mode (ops):** the Edit button in the shop. Click an item to change its price and amount, move it, or remove it.
@@ -577,6 +600,100 @@ ones are announced, how often they come (between X and Y minutes), when the next
 on/off switch, a weight, **Force** (now, announced to everyone) and **Silent** (now, nobody is told). Everything is
 saved to `config/bubble-wheel.json` / `config/bubble-events.json` straight away and other ops see the change.
 
+**Dev items (1.48.0)**, in the creative Combat tab or `/give @s bubble:prism_blade` / `bubble:chunk_eater`. They only
+work for ops and players in creative; for anyone else the blade does nothing and the pickaxe mines like a bare hand.
+
+- **Prism Blade:** an animated rainbow sword with a rainbow name. 676767 damage. Every swing, even at the air, fires a
+  beam (a big spinning copy of the blade with a rainbow trail) that flies about 80 blocks, goes through every mob in
+  its way and stops at walls. Blade and beam hits ignore armour, Resistance and bosses' damage caps, and the kill is
+  yours, so drops and boss rewards are paid. They never hit players, armour stands or anyone's tamed pets.
+- **Chunk Eater:** an animated rainbow pickaxe that breaks anything instantly. Breaking a block clears its whole chunk
+  from that block down to the bottom of the world (right-click to switch to the whole chunk, top to bottom), a few
+  layers a tick, with no drops. Bedrock and other unbreakable blocks stay; nothing falls in and water doesn't rush
+  about. Crouch to break just the one block. If you're standing in the chunk you get Slow Falling. Each use is logged.
+
+## TUFFium (1.49.0, 1.50.0)
+
+A rare ore deep underground (stone and deepslate, y -64 to 0, about one block a chunk). It's the old iron ore (stone
+with tan spots, `tuffium_ore_base.png`) with the spots replaced by molten ones that shift from orange to deep red in a
+wave across the block and stay lit in the dark (the block gives off light and embers too). Only a **netherite
+pickaxe** or better can mine it (`neoforge:needs_netherite_tool`). It drops Raw TUFFium (Fortune works; Silk Touch
+gives the ore), smelted or blasted into TUFFium Ingots.
+
+**Next ore (1.50.0):** mining one shows a panel at the top of the screen pointing at the nearest other TUFFium ore
+(within 3 chunks each way, any height): an arrow that turns as you do, how far, and how far up or down. It goes after
+15 seconds, when you reach it, or when that ore is gone; "No more TUFFium nearby" if there isn't one.
+
+| Item | Stats | Sells for |
+|---|---|---|
+| Raw TUFFium / Ingot / Ore | | 100 / 110 / 120 |
+| TUFFium Sword | 24 damage, 1.6 speed, sets what it hits on fire | ~240 |
+| TUFFium Axe | 28 damage, 1.0 speed, sets what it hits on fire | ~360 |
+| TUFFium Pickaxe | 14 damage, mines at speed 14, 4062 durability | ~360 |
+| Armour (6 / 12 / 10 / 6) | 34 armour, 5 toughness each piece, 20% knockback resistance each | ~2640 the set |
+
+Crafted like iron gear, and fire-proof. Item icons are the iron ones in a pulsing molten tint. Worn, the armour is
+dark tuff-metal plates with molten cracks, a glowing visor and a core on the chest
+(`textures/models/armor/tuffium_layer_*.png`); the molten parts are drawn again at full brightness
+(`*_glow.png`, client/TuffiumGlowLayer, on players): a dim ember with some pieces on, and with the whole set a bright
+pulse from orange to deep red running down from the helmet. **Molten Core** (all four pieces): no fire or lava
+damage, +4 hearts, no knockback, and anything that hits you in melee is set on fire and takes 4 damage back.
+
+**Molten Surge (1.53.0), the sword's right-click:** a molten take on Cataclysm's Ceraunus wave. Hold right-click to
+charge (embers at your feet, lava sparks and a blaze growl at full charge after 1 second), let go (at least 0.4s) and
+a fan of erupting magma, netherrack and glowing TUFFium blocks rolls out in front of you (100 degrees, 8 to 15 blocks
+with charge; sneak to make it a ring all round you, 6 to 9 blocks). It hits monsters and anything that's after a
+player (not villagers, animals, pets or players) for 10 to 20, sets them on fire and throws them up. The blocks are
+block displays that burst up and sink back, never real blocks. Two **Molten Golems** (friendly iron golems, burning
+but fireproof, red name) climb out beside you and fight for 30 seconds: they go after what you hit and what hits you,
+set what they punch on fire, follow you if they wander off, and drop no iron. A new cast replaces your old pair.
+20-second cooldown (MoltenSurge).
+
+## Better Combat, VR, EDF Remastered, Lodestone (1.51.0)
+
+All optional; each part only runs when its mod is installed.
+
+- **Better Combat movesets** (`data/bubble/weapon_attributes/`, 1.52.0): TUFFium has its own animations
+  (`assets/bubble/player_animations/`) and molten orange trails with a deep red edge. Sword (two-handed): Rising
+  Cleave (low crouch into an upward diagonal), Whirlwind (two full spins, hits all round), Meteor Slam (arched
+  windup into a lunging ground slam, 1.5x). Axe (heavy): Cleave (diagonal overhead chop) and Reap (low full-body
+  sweep). The pickaxe keeps Better Combat's pickaxe swing with the molten trail; the Prism Blade swings as a katana. Better Combat doesn't
+  tell the server about swings, so with it the client says when a Prism Blade swing starts and the beam still fires
+  (client/CombatCompat, `prism_swing`).
+- **Jump crits with Better Combat (1.53.0):** Better Combat's hit lands after the swing's wind-up, usually once
+  you've landed, so vanilla's "falling" check failed and crits all but vanished. At the start of each swing the client
+  now checks vanilla's crit rules (falling, not on a ladder, in water, blind, riding or sprinting) and tells the server
+  (`swing_start`); that swing's hits crit for 1.5x, or your Apothic Crit Damage if it's higher, with the usual crit
+  sound and sparks (Crits).
+- **VR players (Vivecraft):** while VR is on, Better Combat is switched off on that player's client, so they fight
+  by swinging their arms the Vivecraft way; it's back on the moment they leave VR. Desktop players keep Better Combat.
+  This is what the VR Combat mod does, which is Fabric only.
+- **No ragdolls in VR (1.53.0):** players in VR (asked through Vivecraft's server API) are never turned into a
+  Sable ragdoll: going down they crawl instead, and the wheel's toss and Yeet and the Fuck Moonah fling skip them (Fuck
+  Moonah falls back to its plain launch).
+- **Ender Dragon Fight Remastered:** the dragon becomes a Bubble boss: 600 Strange Matter and 6 Eidolons to everyone
+  who helped (added once to the cases file, migration `edf_dragon_v1`; change it in `mobDrops`).
+- **Lodestone:** Molten Core (full TUFFium) gets glowing embers drifting up off the armour, a faint heat haze round the
+  legs and the odd spark (client/MoltenFx), seen by everyone nearby.
+
+## Pacing: fortresses and strongholds (1.53.0)
+
+Finding the Nether Fortress and the Stronghold took too long. The objectives are the same (you still go there, fight
+blazes, throw eyes and fill the portal); only the searching is shorter:
+
+- **Closer structures in new worlds:** when a run's new world is made, it gets a `bubble_pacing` data pack: fortresses
+  and bastions share a 19-chunk grid (vanilla 27) with even odds (vanilla 2 : 3), about 2.5x the fortresses, and the
+  stronghold rings are at half the distance (the first ring about 640 to 1400 blocks out instead of 1280 to 2800).
+  A world that's already being played is never changed (its eyes would point at strongholds that were never built).
+  Off with `closerStructures` in config/bubble.json (takes effect at the next new world).
+- **Fortress Locator (50) and Stronghold Locator (75)** in Essentials: one use, in the Nether and the Overworld
+  respectively; a panel in the top-left corner points to the nearest one (arrow, flat distance) until you're there,
+  leave that dimension, or 15 minutes pass. If none is found you keep the locator.
+- **Shared finds:** the first time each player reaches a fortress or the stronghold (the vanilla advancements),
+  everyone sees who found it and its coordinates, and teammates in that dimension who haven't been to one get the
+  pointer to it.
+- **Aircraft in the shop** (Mods, Immersive Aircraft): Quadrocopter 250, Biplane 500, Gyrodyne 750, Airship 1200.
+
 ## Random events
 
 **The director (1.39.0, on by default):** events come when the run is quiet, not on a timer. Bubble keeps a "heat"
@@ -710,6 +827,10 @@ Challenges (each timed one shows a countdown bar at the top of the screen and sw
 - **Floor is lava:** for 30 seconds every block you stand on turns to magma (sneak!). The blocks go back afterwards.
 - **Butterfingers:** for 60 seconds you drop what you're holding every so often.
 - **TNT rain:** lit TNT drops around everyone for 20 seconds.
+- **Chunk Snap (1.54.0):** a whole chunk next to one random player is deleted, top to bottom (bedrock stays). Everyone
+  gets a 10 second warning and players nearby see the chunk outlined in red. It's never a chunk a player is standing
+  in, or one with chests or other storage, beds or someone's spawn point (if every chunk around them is like that,
+  nothing happens). Anyone caught in the hole, or who walks into it in the next 2 minutes, gets Slow Falling.
 - **Lightning storm:** lightning strikes around everyone for 30 seconds.
 
 Buffs:
@@ -731,7 +852,8 @@ has a name, colour, optional weight and a list of actions: `give` (add `"charged
 `give_random` from a tag, `give_one_of` a list, `summon` (optional `count`, `radius`, `leave_after` seconds), `drop`,
 `command`, `modifier`, `effect`, `fx` (`upside_down` / `ice`), `skydrop`, `matter`, `status` (a timed one: `meteor_rain`,
 `tnt_rain`, `lightning`, `random_gravity`, `floor_is_lava`, `butterfingers`, `midas`, `flight`, `double_matter`, `size`),
-`shuffle_hotbar`, `swap_hotbars`, `heal`, `teleport`, `ambush`, `loot`, `extra_life` (optional `count`). Actions can have `"who": "all" | "spinner" | "random"`. Add as many as you
+`shuffle_hotbar`, `swap_hotbars`, `heal`, `teleport`, `ambush`, `loot`, `extra_life` (optional `count`), `chunk_snap`
+(optional `warning` seconds and `distance` in chunks, default 10 and 2). Actions can have `"who": "all" | "spinner" | "random"`. Add as many as you
 like, then `/bubble wheel reload`. Ops can spin with `/bubble wheel` (start-of-run) or `/bubble wheel midrun`. The
 start-of-run wheel can be switched off for the next world in the *Next run* tab.
 

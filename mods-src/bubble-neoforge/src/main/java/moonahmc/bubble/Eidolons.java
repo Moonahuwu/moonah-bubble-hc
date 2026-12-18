@@ -98,6 +98,7 @@ public final class Eidolons {
 			new Cosmetic("title_survivor", "title", "Nuke Survivor", 20, 0x7CE07C),
 			new Cosmetic("title_veteran", "title", "Bubble Veteran", 25, 0x55E0E8),
 			new Cosmetic("title_legend", "title", "Legend", 100, 0xFF7CFF),
+			new Cosmetic("title_senpai", "title", "Senpai", 40, 0xFF8FC8), // free with a waifu at level 10 (Waifus)
 			// Name colours (NameStyles): your name in chat, the tab list and above your head
 			new Cosmetic("name_gold", "name", "Gold", 15, 0xFFAA00),
 			new Cosmetic("name_aqua", "name", "Aqua", 15, 0x55FFFF),
@@ -134,6 +135,8 @@ public final class Eidolons {
 		int bestUnboxTier = -1;
 		String bestUnbox = "";
 		int bosses;
+		/** Waifus brought to level 10 (Waifucraft). */
+		int waifus;
 	}
 
 	static final class Profile {
@@ -668,6 +671,21 @@ public final class Eidolons {
 		save();
 	}
 
+	/** A waifu reached level 10 (Waifus): the hall of fame, the Senpai title the first time, and Eidolons. */
+	static void waifuTen(ServerPlayer p, long amount, String waifu) {
+		Profile pr = profile(p);
+		pr.stats.waifus++;
+		if (pr.owned.add("title_senpai")) {
+			p.sendSystemMessage(Component.literal("✦ Unlocked the Senpai title (Eidolons > Titles)").withStyle(ChatFormatting.LIGHT_PURPLE));
+		}
+		if (amount > 0) {
+			give(p, amount, "for " + waifu + " reaching level 10");
+		} else {
+			sendState(p);
+		}
+		save();
+	}
+
 	/** Eidolons for something that happened mid-run (Casino milestones). */
 	static void award(ServerPlayer p, long amount, String why) {
 		if (amount > 0) {
@@ -719,6 +737,7 @@ public final class Eidolons {
 		best(out, "Most runs ended (shame!)", s -> s.ended, "");
 		best(out, "Biggest gambler", s -> s.gambled, " Strange Matter");
 		best(out, "Most bosses killed", s -> s.bosses, "");
+		best(out, "Most devoted", s -> s.waifus, " waifus to level 10");
 		Profile lucky = null;
 		for (Profile pr : data.players.values()) {
 			if (pr.stats.bestUnboxTier >= 0 && (lucky == null || pr.stats.bestUnboxTier > lucky.stats.bestUnboxTier)) {
