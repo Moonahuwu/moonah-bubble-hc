@@ -434,6 +434,11 @@ public final class Wheel {
 				w.add("Everyone goes limp and gets thrown about for " + (a.has("seconds") ? a.get("seconds").getAsInt() : 10)
 						+ " seconds; hard landings hurt. Needs Sable Ragdolls (left off the wheel without it).");
 			}
+			if (type.equals("chunk_snap")) {
+				w.add("Deletes a whole chunk (top to bottom, bedrock stays) next to " + ("all".equals(a.has("who") ? a.get("who").getAsString() : "random")
+						? "every player" : "one random player") + " after a " + (a.has("warning") ? a.get("warning").getAsInt() : 10)
+						+ " second warning. Never one a player is standing in, or one with chests, storage, beds or a spawn point. Anyone caught in it gets slow falling.");
+			}
 			if (type.equals("boss")) {
 				w.add("A boss turns up near one random player after a " + (a.has("warning") ? a.get("warning").getAsInt() : 10)
 						+ " second warning. Early in a run this can end it.");
@@ -738,6 +743,8 @@ public final class Wheel {
 					case "house_money" -> Casino.freeAll(a.has("amount") ? a.get("amount").getAsDouble() : Casino.num("houseMoney"), "House Money");
 					case "jackpot_boost" -> Table.boostJackpot(a.has("amount") ? a.get("amount").getAsDouble() : Casino.num("jackpotBoost"));
 					case "ante" -> Table.ante();
+					case "chunk_snap" -> who.stream().filter(BubbleServer::counts).forEach(p -> ChunkSnap.start(p,
+							a.has("warning") ? a.get("warning").getAsInt() : 10, a.has("distance") ? a.get("distance").getAsInt() : 2));
 					default -> Bubble.LOG.warn("Wheel: unknown action type '{}' in slice '{}'", type, slice.name());
 				}
 			} catch (Exception ex) {
@@ -1307,7 +1314,8 @@ public final class Wheel {
 				    {"name": "Bad Beat", "color": "#4E342E", "actions": [{"type": "status", "kind": "bad_beat", "seconds": 180}]},
 				    {"name": "House Money", "color": "#43A047", "actions": [{"type": "house_money"}]},
 				    {"name": "Jackpot Boost", "color": "#F9A825", "actions": [{"type": "jackpot_boost"}]},
-				    {"name": "Mandatory Ante", "color": "#B71C1C", "actions": [{"type": "ante"}]}
+				    {"name": "Mandatory Ante", "color": "#B71C1C", "actions": [{"type": "ante"}]},
+				    {"name": "Chunk Snap", "color": "#3E2723", "actions": [{"type": "chunk_snap", "who": "random", "warning": 10, "distance": 2}]}
 				  ]
 				}""").getAsJsonObject();
 	}

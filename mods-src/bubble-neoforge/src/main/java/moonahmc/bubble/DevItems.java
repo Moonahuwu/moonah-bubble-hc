@@ -172,6 +172,11 @@ public final class DevItems {
 		});
 	}
 
+	/** Clears a whole chunk, top to bottom (bedrock stays), a few layers a tick. Used by the wheel's Chunk Snap too. */
+	static void clearChunk(ServerLevel level, ChunkPos chunk) {
+		clears.add(new Clear(level, chunk, level.getMaxBuildHeight() - 1, level.getMinBuildHeight()));
+	}
+
 	/** A chunk being cleared, from the top down, a few layers a tick. */
 	private static final class Clear {
 		final ServerLevel level;

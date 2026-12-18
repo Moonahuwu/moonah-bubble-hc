@@ -827,6 +827,10 @@ Challenges (each timed one shows a countdown bar at the top of the screen and sw
 - **Floor is lava:** for 30 seconds every block you stand on turns to magma (sneak!). The blocks go back afterwards.
 - **Butterfingers:** for 60 seconds you drop what you're holding every so often.
 - **TNT rain:** lit TNT drops around everyone for 20 seconds.
+- **Chunk Snap (1.54.0):** a whole chunk next to one random player is deleted, top to bottom (bedrock stays). Everyone
+  gets a 10 second warning and players nearby see the chunk outlined in red. It's never a chunk a player is standing
+  in, or one with chests or other storage, beds or someone's spawn point (if every chunk around them is like that,
+  nothing happens). Anyone caught in the hole, or who walks into it in the next 2 minutes, gets Slow Falling.
 - **Lightning storm:** lightning strikes around everyone for 30 seconds.
 
 Buffs:
@@ -848,7 +852,8 @@ has a name, colour, optional weight and a list of actions: `give` (add `"charged
 `give_random` from a tag, `give_one_of` a list, `summon` (optional `count`, `radius`, `leave_after` seconds), `drop`,
 `command`, `modifier`, `effect`, `fx` (`upside_down` / `ice`), `skydrop`, `matter`, `status` (a timed one: `meteor_rain`,
 `tnt_rain`, `lightning`, `random_gravity`, `floor_is_lava`, `butterfingers`, `midas`, `flight`, `double_matter`, `size`),
-`shuffle_hotbar`, `swap_hotbars`, `heal`, `teleport`, `ambush`, `loot`, `extra_life` (optional `count`). Actions can have `"who": "all" | "spinner" | "random"`. Add as many as you
+`shuffle_hotbar`, `swap_hotbars`, `heal`, `teleport`, `ambush`, `loot`, `extra_life` (optional `count`), `chunk_snap`
+(optional `warning` seconds and `distance` in chunks, default 10 and 2). Actions can have `"who": "all" | "spinner" | "random"`. Add as many as you
 like, then `/bubble wheel reload`. Ops can spin with `/bubble wheel` (start-of-run) or `/bubble wheel midrun`. The
 start-of-run wheel can be switched off for the next world in the *Next run* tab.
 

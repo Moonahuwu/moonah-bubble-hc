@@ -24,6 +24,7 @@ public final class Bubble {
 		BubbleServer.init();
 		Pregame.init(); // "Next run" settings, creeper spawning
 		Wheel.init(); // start-of-run wheel
+		ChunkSnap.init(); // the mid-run wheel's Chunk Snap
 		WheelStatus.init(); // the mid-run wheel's timed statuses
 		RandomEvents.init(); // hordes, watchers, supply drops every so often
 		WheelAdmin.init(); // Admin tab: wheel slices and events
