@@ -63,6 +63,10 @@ public final class Nova {
 			tickCharge();
 			return;
 		}
+		if (!Metacelestial.config.novaEnabled) {
+			meter = 0; // switched off: only the wheel's Bust (or the command) starts one
+			return;
+		}
 		if (f.staggered() || f.targets().isEmpty()) {
 			return;
 		}

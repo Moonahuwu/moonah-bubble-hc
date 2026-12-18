@@ -1,6 +1,7 @@
 package moonahmc.metacelestial.boss;
 
 import moonahmc.metacelestial.Content;
+import moonahmc.metacelestial.Metacelestial;
 import moonahmc.metacelestial.Net;
 import moonahmc.metacelestial.Palette;
 import net.minecraft.nbt.CompoundTag;
@@ -20,6 +21,9 @@ import net.minecraft.world.phys.Vec3;
  * the water under it. Hit one and it pops into a ring of Void skulls.
  */
 public final class MetaIllusion extends Entity {
+	/** How big it is: the real one's bossScale, so that a copy is no different. */
+	private static final net.minecraft.network.syncher.EntityDataAccessor<Float> SIZE = SynchedEntityData.defineId(MetaIllusion.class,
+			net.minecraft.network.syncher.EntityDataSerializers.FLOAT);
 	int fightId;
 
 	public MetaIllusion(EntityType<? extends MetaIllusion> type, Level level) {
@@ -31,6 +35,8 @@ public final class MetaIllusion extends Entity {
 	static MetaIllusion spawn(Fight f, Vec3 at, float yaw) {
 		MetaIllusion i = new MetaIllusion(Content.ILLUSION.get(), f.level);
 		i.fightId = f.state.fightId;
+		i.entityData.set(SIZE, (float) Metacelestial.config.bossScale);
+		i.refreshDimensions();
 		i.setPos(at.x, at.y, at.z);
 		i.setYRot(yaw);
 		f.level.addFreshEntity(i);
@@ -39,6 +45,24 @@ public final class MetaIllusion extends Entity {
 
 	@Override
 	protected void defineSynchedData(SynchedEntityData.Builder builder) {
+		builder.define(SIZE, 1f);
+	}
+
+	public float size() {
+		return entityData.get(SIZE);
+	}
+
+	@Override
+	public void onSyncedDataUpdated(net.minecraft.network.syncher.EntityDataAccessor<?> key) {
+		super.onSyncedDataUpdated(key);
+		if (SIZE.equals(key)) {
+			refreshDimensions();
+		}
+	}
+
+	@Override
+	public net.minecraft.world.entity.EntityDimensions getDimensions(net.minecraft.world.entity.Pose pose) {
+		return super.getDimensions(pose).scale(size());
 	}
 
 	@Override
@@ -49,6 +73,12 @@ public final class MetaIllusion extends Entity {
 			if (f == null || f.state.fightId != fightId) {
 				discard();
 				return;
+			}
+			// as big as the real one, also when that's changed while it's here
+			float size = (float) Metacelestial.config.bossScale;
+			if (size() != size) {
+				entityData.set(SIZE, size);
+				refreshDimensions();
 			}
 			// it watches whoever the real one watches
 			ServerPlayer t = f.target();
@@ -73,8 +103,9 @@ public final class MetaIllusion extends Entity {
 		Net.burst(level, Net.SHATTER, c, 5, Palette.BONE);
 		level.playSound(null, blockPosition(), SoundEvents.GLASS_BREAK, SoundSource.HOSTILE, 5f, 0.8f);
 		level.playSound(null, blockPosition(), SoundEvents.ILLUSIONER_MIRROR_MOVE, SoundSource.HOSTILE, 5f, 0.8f);
-		if (f != null) {
-			Attacks.skullRing(f, c, 6, MetaSkull.VOID, 0.4, 120);
+		if (f != null && Metacelestial.config.phase6.mirrorPopSkulls > 0) {
+			moonahmc.metacelestial.MetaConfig.Phase6 p6 = Metacelestial.config.phase6;
+			Attacks.skullRing(f, c, p6.mirrorPopSkulls, MetaSkull.VOID, p6.mirrorPopSpeed / 20, moonahmc.metacelestial.MetaConfig.ticks(p6.mirrorPopLifeSeconds));
 		}
 		discard();
 		return true;

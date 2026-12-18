@@ -56,13 +56,14 @@ public final class Fields {
 			Fight f = Fight.get();
 			Vec3 v = shot.getDeltaMovement();
 			double speed = v.length();
-			if (f == null || f.boss == null || speed < 0.05) {
+			double cone = moonahmc.metacelestial.Metacelestial.config.fieldAimAssistDegrees, pull = moonahmc.metacelestial.Metacelestial.config.fieldAimAssistPull;
+			if (f == null || f.boss == null || speed < 0.05 || cone <= 0 || pull <= 0) {
 				return;
 			}
 			Vec3 to = f.boss.center().subtract(shot.position()).normalize();
 			Vec3 dir = v.scale(1 / speed);
-			if (dir.dot(to) > Math.cos(Math.toRadians(25))) {
-				shot.setDeltaMovement(dir.lerp(to, 0.4).normalize().scale(speed));
+			if (dir.dot(to) > Math.cos(Math.toRadians(cone))) {
+				shot.setDeltaMovement(dir.lerp(to, pull).normalize().scale(speed));
 			}
 		});
 	}

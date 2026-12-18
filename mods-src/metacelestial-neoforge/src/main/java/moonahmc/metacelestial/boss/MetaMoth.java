@@ -14,6 +14,11 @@ public final class MetaMoth extends Vex {
 		xpReward = 1;
 	}
 
+	/** The experience it leaves (moths.xp). */
+	void xp(int points) {
+		xpReward = points;
+	}
+
 	@Override
 	public void tick() {
 		super.tick();

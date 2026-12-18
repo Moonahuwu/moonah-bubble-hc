@@ -46,8 +46,9 @@ final class P4Tidefall extends Phase {
 			FallenCherub c = new FallenCherub(Content.CHERUB.get(), f.level);
 			Fight.attribute(c, net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH, cfg().cherubs.health);
 			c.setHealth(c.getMaxHealth());
-			double a = f.random.nextDouble() * Math.PI * 2;
-			Vec3 at = f.boss.center().add(Math.cos(a) * 10, 6 + f.random.nextDouble() * 4, Math.sin(a) * 10);
+			c.xp(cfg().cherubs.xp);
+			double a = f.random.nextDouble() * Math.PI * 2, out = cfg().cherubs.spawnDistance;
+			Vec3 at = f.boss.center().add(Math.cos(a) * out, 6 + f.random.nextDouble() * 4, Math.sin(a) * out);
 			c.setPos(at.x, at.y, at.z);
 			f.level.addFreshEntity(c);
 		}

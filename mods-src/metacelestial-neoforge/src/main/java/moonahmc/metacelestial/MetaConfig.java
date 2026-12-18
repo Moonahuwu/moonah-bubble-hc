@@ -2,6 +2,7 @@ package moonahmc.metacelestial;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -10,14 +11,16 @@ import com.google.gson.JsonPrimitive;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Every tuning number of the fight, stored in config/metacelestial.json (made with these defaults on first start, and
- * read again by /metacelestial reload). The boss's own numbers and the old settings are at the top; under them there is
- * one block for every attack, and one for every phase (what it does, how often, and with how many of what).
+ * Everything about the fight that can be set, stored in config/metacelestial.json (made with these defaults on first
+ * start, read again by /metacelestial reload, and changed one setting at a time by /metacelestial config set). The
+ * boss's own numbers and the old settings are at the top; under them there is one block for every attack, one for what
+ * it leaves, and one for every phase (whether the fight has it, what it does, how often, and with how many of what).
  * <p>
  * Times are in seconds, distances in blocks, speeds in blocks a second, "Pct" values are percent. A "DamagePct" is a
  * percent of the maximum health of the player who is hit: armour doesn't count against it, so the number is what a
@@ -25,10 +28,14 @@ import java.util.Map;
  * bite are ordinary hits that armour takes its share of.)
  * <p>
  * A key that is missing from the file gets its default, at any depth; a key this version doesn't know is dropped when
- * the file is written back.
+ * the file is written back. A file that can't be read at all is kept as metacelestial.json.bad and a new one is made.
+ * <p>
+ * A server sends its settings to everyone who joins, so what a player's game draws (the Orrery's rings, the Veil, how
+ * big a skull is) is what the server plays with, whatever is in that player's own file.
  */
 public final class MetaConfig {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+	private static final Gson COMPACT = new Gson();
 	/** Goes up when a default changes, so that a file written by an older version takes the new default (see migrate). */
 	public static final int VERSION = 2;
 	/** What a phase's "moves" list may name. */
@@ -51,6 +58,35 @@ public final class MetaConfig {
 	public double damageScale = 1.0;
 	/** The least a hit does, whatever your maximum health (half hearts). */
 	public double damageFloor = 4;
+	/**
+	 * How big it is: 1 is the size it was made (a Wither and a half). Its body, what you can hit of it, and the Mirror's
+	 * copies; the rings and shields drawn round it keep their size.
+	 */
+	public double bossScale = 1.0;
+	/** Every hit on it is multiplied by this (0.5: it takes half of everything). */
+	public double bossDamageTakenMult = 1.0;
+	/** The most one hit can take, as a percent of its whole health. 0: no limit. */
+	public double bossHitCapPct = 0;
+	/** How high over the sea it floats. */
+	public double bossHoverHeight = 9;
+	/** It keeps this far from the player it's watching, moves this fast (blocks a second), and never goes higher over the sea than this. */
+	public double bossFollowDistance = 16;
+	public double bossFollowSpeed = 6;
+	public double bossFollowHeightMax = 40;
+	/** It turns to another player every so often, between these. */
+	public double bossFocusMinSeconds = 8;
+	public double bossFocusMaxSeconds = 14;
+	/** Stunned, it sags to this high over the sea. */
+	public double bossStaggerHeight = 3.5;
+	/** Coming down out of the sky at the start: how long it takes, and from how far up the line to the black hole. */
+	public double bossEntranceSeconds = 10;
+	public double bossEntranceDistance = 118;
+	/** How long it takes to die. */
+	public double bossDeathSeconds = 8;
+	/** The first to arrive lands in the middle of the arena, and the boss comes down this far south of there. */
+	public double fightStartDistance = 40;
+	/** Whoever comes in later lands this far north of the boss. */
+	public double arrivalDistance = 64;
 
 	// ---- where the phases begin (percent of the boss's health)
 	/** Phases 2 and 3 both hold the boss here until their mechanic is done. */
@@ -73,6 +109,17 @@ public final class MetaConfig {
 	public int nucleoagglomerateSeconds = 40;
 	public double anomalyRadius = 5;
 	public int anomalySeconds = 10;
+	/** A drifting bone particle is pulled to a player this near, this fast (blocks a second), and can't be picked up for this long after it appears. */
+	public double boneParticlePullRadius = 3;
+	public double boneParticlePullSpeed = 2.4;
+	public double boneParticlePickupSeconds = 0.4;
+	/** A Nucleoagglomerate with no Veil to turn inside out crumbles after this long. */
+	public double nucleoagglomerateStarveSeconds = 10;
+	/** How soon you can throw another Anomaly. */
+	public double anomalyCooldownSeconds = 0.5;
+	/** Inside a field, a shot aimed within this many degrees of the boss is bent toward it (0: never), this hard (0 to 1). */
+	public double fieldAimAssistDegrees = 25;
+	public double fieldAimAssistPull = 0.4;
 
 	// ---- the Horizon Veil (phase 7)
 	public double veilRadius = 8;
@@ -89,8 +136,16 @@ public final class MetaConfig {
 	public int geyserCount = 6;
 	public double geyserLaunchHeight = 40;
 	public int geyserCooldownSeconds = 8;
+	/** How wide one is, and how high over the water its updraft still catches you. */
+	public double geyserRadius = 2.5;
+	public double geyserColumnHeight = 9;
+	/** They stand between this far and this far from the middle of the fight (in phase 5 they ring the Halo's orbit instead). */
+	public double geyserDistanceMin = 40;
+	public double geyserDistanceMax = 120;
 
 	// ---- the Nova
+	/** false: the meter never fills, so there's no Nova (the wheel's Bust still fires its small one). */
+	public boolean novaEnabled = true;
 	public int novaMeterSeconds = 90;
 	public int novaChargeSeconds = 6;
 	public double novaRadius = 200;
@@ -135,13 +190,30 @@ public final class MetaConfig {
 	public int collapsePunishSeconds = 15;
 
 	// ---- Dying Stars (the wither skeletons)
+	public boolean dyingStarsEnabled = true;
 	public int dyingStarsEverySeconds = 40;
 	/** The first pack comes this long into the fight. */
 	public double dyingStarsFirstSeconds = 20;
-	/** How many come at once: this, and one more for each player. */
+	/** How many come at once: this, and dyingStarsPerPlayer more for each player. */
 	public int dyingStarsBase = 2;
-	/** Never more than this alive, and two more for each player. */
+	public int dyingStarsPerPlayer = 1;
+	/** Never more than this alive, and dyingStarsCapPerPlayer more for each player. */
 	public int dyingStarsCap = 4;
+	public int dyingStarsCapPerPlayer = 2;
+	/** They appear between this far and this far from the player they're sent at, after this long a warning on the water. */
+	public double dyingStarSpawnMinDistance = 13;
+	public double dyingStarSpawnMaxDistance = 20;
+	public double dyingStarWarnSeconds = 1;
+	/** How near one has to be to swing, and how long between its swings. */
+	public double dyingStarReach = 2.1;
+	public double dyingStarSwingSeconds = 0.9;
+	/** One that lost you under the water stays lost this long, between these. */
+	public double dyingStarLostMinSeconds = 2.5;
+	public double dyingStarLostMaxSeconds = 4.5;
+	/** How far it can see. */
+	public double dyingStarSightRange = 160;
+	/** The experience one leaves. */
+	public int dyingStarXp = 2;
 	/** Half hearts a hit of theirs does, before your armour: 8 is about one heart through full diamond. */
 	public double dyingStarDamage = 8;
 	/** However many are on you, you take one hit in this long. */
@@ -173,12 +245,35 @@ public final class MetaConfig {
 	// ---- fallen stars
 	public boolean reviveEnabled = true;
 	public int reviveWindowSeconds = 20;
+	/** What you get up with (percent of your maximum health), and how long nothing hurts you afterwards. */
+	public double reviveHealthPct = 40;
+	public double reviveShieldSeconds = 2;
+	/** How many times each player can be brought back in one phase. */
+	public int revivesPerPhase = 1;
+	/** Fighting alone: how many times in the whole fight you get up by yourself, and how long that takes. */
+	public int revivesSolo = 1;
+	public double reviveSoloSeconds = 5;
+	/** How near a teammate has to come to a star. */
+	public double reviveTouchRange = 1.6;
+	/** The wheel's Grace makes stars last this many times as long. */
+	public double reviveGraceMult = 2;
 
-	// ---- the portal
+	// ---- the ritual and the portals
+	/** false: a Wither summoned next to the egg does nothing, so only /metacelestial starts a fight. */
+	public boolean ritualEnabled = true;
+	/** How far from the Wither the egg can be. */
+	public int ritualEggReach = 5;
 	/** Nobody goes in for this long: the overworld singularity closes and gives the egg back. */
 	public int portalIdleSeconds = 300;
+	/** After going through a singularity you can't go through one again for this long. */
+	public double portalCooldownSeconds = 5;
+	/** The way home closes when the arena has been empty this long. */
+	public int exitPortalEmptySeconds = 60;
 	/** Everyone dead or gone for this long: the fight is lost. */
 	public int wipeSeconds = 30;
+
+	// ---- what it leaves
+	public Rewards rewards = new Rewards();
 
 	// ---- the attacks: one block each
 	public Skulls skulls = new Skulls();
@@ -233,6 +328,73 @@ public final class MetaConfig {
 			base = in(base, 0, most);
 			perPlayer = in(perPlayer, 0, most);
 			max = in(max, 0, most);
+		}
+	}
+
+	/** What the boss leaves when it dies, hanging over the bedrock ring round the way home. */
+	public static final class Rewards {
+		/** The Metacelestial Dragon Egg comes back, so it can be done again. */
+		public boolean returnEgg = true;
+		/** For each player who fought: this many Metacelestial Hearts, and this much experience. */
+		public int heartsPerFighter = 1;
+		public int xpPerFighter = 600;
+		/** Anything else, as many as you like: {"item": "minecraft:nether_star", "count": 1, "perFighter": true} */
+		public List<Drop> items = new ArrayList<>();
+
+		void clamp() {
+			heartsPerFighter = in(heartsPerFighter, 0, 16);
+			xpPerFighter = in(xpPerFighter, 0, 10_000_000);
+			List<Drop> known = new ArrayList<>();
+			if (items != null) {
+				for (Drop d : items) {
+					if (d != null && d.item != null && net.minecraft.resources.ResourceLocation.tryParse(d.item.trim()) != null && !d.item.isBlank()) {
+						d.item = d.item.trim();
+						d.count = in(d.count, 1, 6400);
+						known.add(d);
+					} else {
+						Metacelestial.LOG.warn("config/metacelestial.json: rewards.items has an entry with no usable \"item\" (it wants an id like minecraft:nether_star), left out");
+					}
+				}
+			}
+			items = known;
+		}
+	}
+
+	/** One more thing the boss leaves. */
+	public static final class Drop {
+		/** An item's id. */
+		public String item = "";
+		public int count = 1;
+		/** true: that many for each player who fought. false: that many in all. */
+		public boolean perFighter = false;
+
+		public Drop() {
+		}
+	}
+
+	/** How likely the wheel is to start on each of its results: a bigger number, more often. */
+	public static final class Chances {
+		public double jackpot = 1, bust = 1, grace = 1, rotTide = 1, lowHeaven = 1, mirror = 1;
+
+		public Chances() {
+		}
+
+		/** In the wheel's own order. */
+		public double[] list() {
+			return new double[] {jackpot, bust, grace, rotTide, lowHeaven, mirror};
+		}
+
+		void clamp() {
+			jackpot = in(jackpot, 0, 1000, 1);
+			bust = in(bust, 0, 1000, 1);
+			grace = in(grace, 0, 1000, 1);
+			rotTide = in(rotTide, 0, 1000, 1);
+			lowHeaven = in(lowHeaven, 0, 1000, 1);
+			mirror = in(mirror, 0, 1000, 1);
+			if (jackpot + bust + grace + rotTide + lowHeaven + mirror <= 0) {
+				// a wheel with nothing on it: back to an even one
+				jackpot = bust = grace = rotTide = lowHeaven = mirror = 1;
+			}
 		}
 	}
 
@@ -328,10 +490,20 @@ public final class MetaConfig {
 		/** What a skull takes: the pale kind you can shoot, and the black kind you can't. */
 		public double ossifiedDamagePct = 22;
 		public double voidDamagePct = 28;
+		/** How big a skull is (to hit, and to be hit by), and a comet. */
+		public double size = 0.9;
+		public double cometSize = 2.6;
+		/** A skull hits you when it's this near you; and your crosshair can be this far off an Ossified one and still hit it. */
+		public double hitMargin = 0.15;
+		public double aimMargin = 0.35;
 
 		void clamp() {
 			ossifiedDamagePct = pct(ossifiedDamagePct, 22);
 			voidDamagePct = pct(voidDamagePct, 28);
+			size = in(size, 0.3, 4, 0.9);
+			cometSize = in(cometSize, 0.5, 12, 2.6);
+			hitMargin = in(hitMargin, 0, 3, 0.15);
+			aimMargin = in(aimMargin, 0, 3, 0.35);
 		}
 	}
 
@@ -645,8 +817,18 @@ public final class MetaConfig {
 		public double fireMinSeconds = 2.75;
 		public double fireMaxSeconds = 4.2;
 		public double fireRange = 40;
+		/** It circles the player it's after this far out and this high over them, and comes in this far from the boss. */
+		public double orbitRadius = 11;
+		public double orbitHeight = 5;
+		public double spawnDistance = 10;
+		/** The experience one leaves. */
+		public int xp = 3;
 
 		void clamp() {
+			xp = in(xp, 0, 10000);
+			orbitRadius = in(orbitRadius, 2, 64, 11);
+			orbitHeight = in(orbitHeight, 1, 40, 5);
+			spawnDistance = in(spawnDistance, 2, 64, 10);
 			health = in(health, 1, 100_000, 16);
 			boltDamagePct = pct(boltDamagePct, 20);
 			boltSpeed = in(boltSpeed, 1, 60, 7.6);
@@ -665,8 +847,11 @@ public final class MetaConfig {
 		public Count count = new Count(2, 1, 16);
 		/** This often the ones that were killed come back. */
 		public double refillSeconds = 25;
+		/** The experience one leaves. */
+		public int xp = 1;
 
 		void clamp() {
+			xp = in(xp, 0, 10000);
 			health = in(health, 1, 100_000, 8);
 			damage = in(damage, 0, 1000, 5);
 			if (count == null) {
@@ -679,6 +864,11 @@ public final class MetaConfig {
 
 	/** Phase 1, "Halo Descent": the tutorial. */
 	public static final class Phase1 {
+		/**
+		 * false: the fight has no such phase. It goes straight on to the next one that's on, with the health it has, so that
+		 * phase lasts longer. (Every phase but the seventh has this switch.)
+		 */
+		public boolean enabled = true;
 		public Rotation attacks = defaults();
 
 		static Rotation defaults() {
@@ -693,9 +883,23 @@ public final class MetaConfig {
 
 	/** Phase 2, "The Orrery". */
 	public static final class Phase2 {
+		public boolean enabled = true;
 		/** Solving it: how long the boss is staggered, and how much more damage it takes meanwhile. */
 		public double solvedStaggerSeconds = 10;
 		public double solvedDamageMult = 1.5;
+		/** The clock's four rings, from the inside out, and how far over the sea its middle is. */
+		public double[] ringRadii = {9, 14, 19, 24};
+		public double height = 27;
+		/** How many nodes there are to seat: never more than 8 (two a ring), never fewer than one. */
+		public Count nodes = new Count(3, 1, 8);
+		/** Pointing this near a node (blocks, on the clock's face) takes it; it's let go this far away. */
+		public double grabDistance = 3.2;
+		public double keepDistance = 5.5;
+		/** A node this near a socket (blocks along the ring) sits in it; while you point this near a socket, the node you hold stays in it. */
+		public double seatDistance = 1.4;
+		public double snapDistance = 2.4;
+		/** All of them have to sit at once for this long. */
+		public double holdSeconds = 0.4;
 		public Rotation attacks = defaults();
 
 		static Rotation defaults() {
@@ -705,16 +909,50 @@ public final class MetaConfig {
 		void clamp() {
 			solvedStaggerSeconds = in(solvedStaggerSeconds, 0.5, 600, 10);
 			solvedDamageMult = in(solvedDamageMult, 1, 100, 1.5);
+			// four rings, each at least two blocks outside the one before
+			boolean rings = ringRadii != null && ringRadii.length == 4;
+			for (int i = 0; rings && i < 4; i++) {
+				rings = !Double.isNaN(ringRadii[i]) && ringRadii[i] >= (i == 0 ? 3 : ringRadii[i - 1] + 2) && ringRadii[i] <= 80;
+			}
+			if (!rings) {
+				if (ringRadii != null) {
+					Metacelestial.LOG.warn("config/metacelestial.json: phase2.ringRadii wants four numbers from 3 to 80, each at least 2 more than the one before; using 9, 14, 19, 24");
+				}
+				ringRadii = new double[] {9, 14, 19, 24};
+			}
+			// the whole clock stays over the water
+			height = in(height, ringRadii[3] + 2, 160, 27);
+			if (nodes == null) {
+				nodes = new Count(3, 1, 8);
+			}
+			nodes.clamp(8);
+			nodes.max = Math.max(1, nodes.max);
+			grabDistance = in(grabDistance, 0.5, 20, 3.2);
+			keepDistance = in(keepDistance, grabDistance, 40, 5.5);
+			seatDistance = in(seatDistance, 0.2, 10, 1.4);
+			snapDistance = in(snapDistance, seatDistance, 20, 2.4);
+			holdSeconds = in(holdSeconds, 0.05, 10, 0.4);
 			attacks = rotation(attacks, defaults());
 		}
 	}
 
 	/** Phase 3, "The Watching Eye". */
 	public static final class Phase3 {
-		/** How far from the boss's middle the Eye floats. */
+		public boolean enabled = true;
+		/** How far from the boss's middle the Eye floats, and how big it is to hit. */
 		public double eyeDistance = 11;
-		/** What its gaze takes from the player who let their time run out. */
+		public double eyeSize = 5;
+		/** What its gaze takes from the player who let their time run out, and how long before it lands a chime warns them. */
 		public double gazeDamagePct = 25;
+		public double gazeWarnSeconds = 2;
+		/** After a hit it's shut this long while it moves. */
+		public double blinkSeconds = 0.6;
+		/** Where it goes: within this wide an arc on the watched player's side of the boss, and this high (degrees up from level), between these. */
+		public double spreadDegrees = 150;
+		public double riseMinDegrees = 10;
+		public double riseMaxDegrees = 55;
+		/** While the Eye is open the boss holds this far above its usual height. */
+		public double hoverAbove = 3;
 		public Rotation whileEyeOpen = open();
 		public Rotation afterEye = after();
 
@@ -728,7 +966,14 @@ public final class MetaConfig {
 
 		void clamp() {
 			eyeDistance = in(eyeDistance, 7, 40, 11);
+			eyeSize = in(eyeSize, 0.5, 16, 5);
 			gazeDamagePct = pct(gazeDamagePct, 25);
+			gazeWarnSeconds = in(gazeWarnSeconds, 0, 60, 2);
+			blinkSeconds = in(blinkSeconds, 0.05, 10, 0.6);
+			spreadDegrees = in(spreadDegrees, 0, 360, 150);
+			riseMinDegrees = in(riseMinDegrees, -30, 89, 10);
+			riseMaxDegrees = in(riseMaxDegrees, riseMinDegrees, 89, 55);
+			hoverAbove = in(hoverAbove, 0, 40, 3);
 			whileEyeOpen = rotation(whileEyeOpen, open());
 			afterEye = rotation(afterEye, after());
 		}
@@ -736,6 +981,7 @@ public final class MetaConfig {
 
 	/** Phase 4, "Tidefall". */
 	public static final class Phase4 {
+		public boolean enabled = true;
 		/** Fallen Cherubim: the first come this long in, then this often, this many at once, never more alive than cherubCap. */
 		public double cherubFirstSeconds = 6;
 		public double cherubEverySeconds = 20;
@@ -762,8 +1008,29 @@ public final class MetaConfig {
 
 	/** Phase 5, "Sundered Halo". */
 	public static final class Phase5 {
+		public boolean enabled = true;
 		/** The Halo's health, as a percent of bossBaseHealth, for each player. */
 		public double haloHealthPct = 25;
+		/** You have to be this near the Halo to anchor it. */
+		public double tagRange = 16;
+		/** How high over the sea it flies, and how far up and down from that it swings. */
+		public double haloHeight = 30;
+		public double haloHeightSwing = 10;
+		/** Anchored, it creeps at this percent of its speed. On its way out to its orbit it does flyOutSpeed (blocks a second). */
+		public double anchoredSpeedPct = 4;
+		public double flyOutSpeed = 28;
+		/** It flares and bursts ahead every so often (between these) for burstSeconds, and for releaseBurstSeconds when an anchor lets go. */
+		public double flareMinSeconds = 8;
+		public double flareMaxSeconds = 14;
+		public double burstSeconds = 1;
+		public double releaseBurstSeconds = 2;
+		/** It doubles back every so often, between these. */
+		public double turnMinSeconds = 7;
+		public double turnMaxSeconds = 17;
+		/** Alone, the body holds its attacks while you have the Halo anchored. */
+		public boolean soloBodyWaits = true;
+		/** How much more damage the body takes while the Halo breaking has it stunned. */
+		public double brokenDamageMult = 1;
 		/** Leave the Halo unhurt this long and the body answers with a Collapse wave. */
 		public double haloPatienceSeconds = 90;
 		/** The Halo breaking stuns the boss this long. */
@@ -784,6 +1051,8 @@ public final class MetaConfig {
 		public double tetherDamagePct = 4;
 		public double tetherRange = 40;
 		public double tetherBreakDistance = 48;
+		/** How big the tether's knot is to hit. */
+		public double tetherKnotSize = 1.8;
 		public Rotation whileHaloOut = out();
 		public Rotation afterHalo = after();
 
@@ -798,6 +1067,19 @@ public final class MetaConfig {
 
 		void clamp() {
 			haloHealthPct = in(haloHealthPct, 0.1, 1000, 25);
+			tagRange = in(tagRange, 3, 400, 16);
+			haloHeightSwing = in(haloHeightSwing, 0, 60, 10);
+			haloHeight = in(haloHeight, haloHeightSwing + 6, 200, 30);
+			anchoredSpeedPct = in(anchoredSpeedPct, 0, 100, 4);
+			flyOutSpeed = in(flyOutSpeed, 2, 120, 28);
+			flareMinSeconds = in(flareMinSeconds, 2, 3600, 8);
+			flareMaxSeconds = in(flareMaxSeconds, flareMinSeconds, 3600, 14);
+			burstSeconds = in(burstSeconds, 0, 60, 1);
+			releaseBurstSeconds = in(releaseBurstSeconds, 0, 60, 2);
+			turnMinSeconds = in(turnMinSeconds, 1, 3600, 7);
+			turnMaxSeconds = in(turnMaxSeconds, turnMinSeconds, 3600, 17);
+			brokenDamageMult = in(brokenDamageMult, 1, 100, 1);
+			tetherKnotSize = in(tetherKnotSize, 0.5, 8, 1.8);
 			haloPatienceSeconds = in(haloPatienceSeconds, 10, 3600, 90);
 			brokenStaggerSeconds = in(brokenStaggerSeconds, 0.5, 600, 3);
 			bodyRange = in(bodyRange, 8, 400, 60);
@@ -823,6 +1105,14 @@ public final class MetaConfig {
 
 	/** Phase 6, "Wheel of Heaven" (how often it spins is phase6SpinInterval). */
 	public static final class Phase6 {
+		public boolean enabled = true;
+		/** What the wheel starts a spin on. A result at 0 is off the wheel: it never starts there and can't be nudged there. */
+		public Chances chances = new Chances();
+		/** After this many Busts in a row a spin can't start on Bust. 0: no such mercy. */
+		public int bustPityAfter = 2;
+		/** How far over the boss's middle the pointer hangs, and how big it is to hit. */
+		public double pointerHeight = 10.5;
+		public double pointerSize = 2.2;
 		public double firstSpinSeconds = 5;
 		public double spinSeconds = 4;
 		/** How long what the wheel lands on lasts (a Bust lasts bustSeconds: it's over when the Mini-Nova is). */
@@ -831,6 +1121,9 @@ public final class MetaConfig {
 		/** One player can move the pointer once in this long. */
 		public double nudgeSeconds = 0.4;
 		public double jackpotDamageMult = 2;
+		/** Jackpot: an experience orb this often, and a bone particle this often (0: none). */
+		public double jackpotXpSeconds = 0.4;
+		public double jackpotBoneSeconds = 7;
 		/** Rot Tide: what a second in the water takes, and the bubbles where it doesn't reach. */
 		public double rotTideDamagePct = 5;
 		public Count rotTideBubbles = new Count(4, 1, 24);
@@ -839,8 +1132,12 @@ public final class MetaConfig {
 		public double lowHeavenGravityPct = 35;
 		/** Grace: the level of Regeneration everyone gets. */
 		public int graceRegenLevel = 2;
-		/** Mirror: how far apart the three are. */
+		/** Mirror: how far from the middle each of them is, how many copies there are, and the ring of Void skulls a copy bursts into when it's hit. */
 		public double mirrorDistance = 14;
+		public int mirrorCopies = 2;
+		public int mirrorPopSkulls = 6;
+		public double mirrorPopSpeed = 8;
+		public double mirrorPopLifeSeconds = 6;
 		public Rotation attacks = defaults();
 
 		static Rotation defaults() {
@@ -848,6 +1145,19 @@ public final class MetaConfig {
 		}
 
 		void clamp() {
+			if (chances == null) {
+				chances = new Chances();
+			}
+			chances.clamp();
+			bustPityAfter = in(bustPityAfter, 0, 100);
+			pointerHeight = in(pointerHeight, 2, 60, 10.5);
+			pointerSize = in(pointerSize, 0.5, 12, 2.2);
+			jackpotXpSeconds = in(jackpotXpSeconds, 0, 600, 0.4);
+			jackpotBoneSeconds = in(jackpotBoneSeconds, 0, 600, 7);
+			mirrorCopies = in(mirrorCopies, 1, 11);
+			mirrorPopSkulls = in(mirrorPopSkulls, 0, 64);
+			mirrorPopSpeed = in(mirrorPopSpeed, 1, 60, 8);
+			mirrorPopLifeSeconds = in(mirrorPopLifeSeconds, 1, 60, 6);
 			firstSpinSeconds = in(firstSpinSeconds, 0, 3600, 5);
 			spinSeconds = in(spinSeconds, 1, 60, 4);
 			outcomeSeconds = in(outcomeSeconds, 1, 600, 15);
@@ -872,6 +1182,11 @@ public final class MetaConfig {
 		/** Last Light: how long it can't be hurt, and how much more damage it takes when its guard is down afterwards. */
 		public double lastLightSeconds = 15;
 		public double guardDownDamageMult = 3;
+		/** With its guard down it sinks to this high over the sea. */
+		public double guardDownHeight = 4;
+		/** Becoming the Singularity: how long it takes, and how far up toward the black hole it flies meanwhile. */
+		public double transitionSeconds = 6;
+		public double transitionRise = 55;
 		public Rotation attacks = defaults();
 		/** What it throws during Last Light: every move of the list once, spread over the time. (Its three timing numbers aren't used.) */
 		public Rotation lastLight = last();
@@ -889,6 +1204,9 @@ public final class MetaConfig {
 		void clamp() {
 			lastLightSeconds = in(lastLightSeconds, 1, 600, 15);
 			guardDownDamageMult = in(guardDownDamageMult, 1, 100, 3);
+			guardDownHeight = in(guardDownHeight, 1, 60, 4);
+			transitionSeconds = in(transitionSeconds, 1, 120, 6);
+			transitionRise = in(transitionRise, 0, 150, 55);
 			attacks = rotation(attacks, defaults());
 			lastLight = rotation(lastLight, last());
 		}
@@ -902,29 +1220,130 @@ public final class MetaConfig {
 	}
 
 	public static MetaConfig load(Path path) {
-		MetaConfig config = new MetaConfig();
+		MetaConfig config = null;
 		if (Files.exists(path)) {
 			try {
 				JsonElement read = JsonParser.parseString(Files.readString(path));
 				if (read != null && read.isJsonObject()) {
-					// the file's values go over a whole set of defaults, so a key it doesn't have (at any depth) has its default
-					JsonObject all = GSON.toJsonTree(config).getAsJsonObject();
-					JsonObject file = read.getAsJsonObject();
-					migrate(file);
-					merge(all, file);
-					MetaConfig merged = GSON.fromJson(all, MetaConfig.class);
-					if (merged != null) {
-						config = merged;
-					}
+					config = from(read.getAsJsonObject());
 				}
 			} catch (Exception e) {
-				Metacelestial.LOG.warn("config/metacelestial.json could not be read, using defaults: {}", e.toString());
-				config = new MetaConfig();
+				// don't write a new file over somebody's work because of one slip in it
+				Path bad = path.resolveSibling(path.getFileName() + ".bad");
+				try {
+					Files.copy(path, bad, StandardCopyOption.REPLACE_EXISTING);
+					Metacelestial.LOG.warn("config/metacelestial.json could not be read ({}). It was kept as {} and a new one made with the defaults", e.toString(),
+							bad.getFileName());
+				} catch (IOException io) {
+					Metacelestial.LOG.warn("config/metacelestial.json could not be read, using defaults: {}", e.toString());
+				}
 			}
 		}
-		config.clamp();
+		if (config == null) {
+			config = new MetaConfig();
+			config.clamp();
+		}
 		config.save(path);
 		return config;
+	}
+
+	/** Settings out of a file's (or a server's) JSON: its values over a whole set of defaults, each kept inside its limits. */
+	private static MetaConfig from(JsonObject file) {
+		// the file's values go over a whole set of defaults, so a key it doesn't have (at any depth) has its default
+		JsonObject all = GSON.toJsonTree(new MetaConfig()).getAsJsonObject();
+		migrate(file);
+		merge(all, file, "");
+		MetaConfig merged = GSON.fromJson(all, MetaConfig.class);
+		if (merged == null) {
+			merged = new MetaConfig();
+		}
+		merged.clamp();
+		return merged;
+	}
+
+	/** All of it as one line of JSON: what a server sends the players who join it. */
+	public String json() {
+		return COMPACT.toJson(this);
+	}
+
+	/** What json() made, read back. Null if it can't be. */
+	public static MetaConfig parse(String json) {
+		try {
+			JsonElement read = JsonParser.parseString(json);
+			return read != null && read.isJsonObject() ? from(read.getAsJsonObject()) : null;
+		} catch (Exception e) {
+			Metacelestial.LOG.warn("The server's settings could not be read: {}", e.toString());
+			return null;
+		}
+	}
+
+	/** The name of every setting, the ones inside a block with dots ("phase6.chances.bust"). */
+	public List<String> keys() {
+		List<String> out = new ArrayList<>();
+		keys(GSON.toJsonTree(this).getAsJsonObject(), "", out);
+		return out;
+	}
+
+	private static void keys(JsonObject o, String prefix, List<String> out) {
+		for (Map.Entry<String, JsonElement> e : o.entrySet()) {
+			if (e.getValue().isJsonObject()) {
+				keys(e.getValue().getAsJsonObject(), prefix + e.getKey() + ".", out);
+			} else if (!e.getKey().equals("configVersion")) {
+				out.add(prefix + e.getKey());
+			}
+		}
+	}
+
+	/** One setting (or a whole block) as JSON text; null if there's nothing of that name. */
+	public String get(String key) {
+		JsonElement at = GSON.toJsonTree(this);
+		for (String part : key.split("\\.")) {
+			if (at == null || !at.isJsonObject()) {
+				return null;
+			}
+			at = at.getAsJsonObject().get(part);
+		}
+		return at == null ? null : COMPACT.toJson(at);
+	}
+
+	/**
+	 * These settings with one of them changed (kept inside its limits, like a value in the file). `value` is JSON: a
+	 * number, true or false, or a list in square brackets. Throws IllegalArgumentException, with what to tell the person,
+	 * when there's no setting of that name or the value is the wrong kind.
+	 */
+	public MetaConfig with(String key, String value) {
+		JsonObject all = GSON.toJsonTree(this).getAsJsonObject();
+		String[] parts = key.split("\\.");
+		JsonObject parent = all;
+		for (int i = 0; i < parts.length - 1; i++) {
+			JsonElement next = parent.get(parts[i]);
+			if (next == null || !next.isJsonObject()) {
+				throw new IllegalArgumentException("There's no setting called " + key);
+			}
+			parent = next.getAsJsonObject();
+		}
+		String last = parts[parts.length - 1];
+		JsonElement have = parent.get(last);
+		if (have == null || key.equals("configVersion")) {
+			throw new IllegalArgumentException("There's no setting called " + key);
+		}
+		if (have.isJsonObject()) {
+			throw new IllegalArgumentException(key + " is a block of settings: set one of them, like " + key + "." + have.getAsJsonObject().keySet().iterator().next());
+		}
+		JsonElement want;
+		try {
+			want = JsonParser.parseString(value.trim());
+		} catch (Exception e) {
+			throw new IllegalArgumentException("That isn't a value I can read: " + value);
+		}
+		String kind = have.isJsonArray() ? "a list in square brackets, like " + COMPACT.toJson(have)
+				: have.getAsJsonPrimitive().isBoolean() ? "true or false" : have.getAsJsonPrimitive().isNumber() ? "a number" : "text in quotes";
+		if (have.isJsonArray() != want.isJsonArray() || (have.isJsonPrimitive() && (!want.isJsonPrimitive() || !sameKind(have, want)))) {
+			throw new IllegalArgumentException(key + " wants " + kind);
+		}
+		parent.add(last, want);
+		// by the same road as a file: over the defaults, wrong kinds left out, every number inside its limits
+		return from(all);
 	}
 
 	/**
@@ -952,24 +1371,96 @@ public final class MetaConfig {
 		return e != null && e.isJsonPrimitive() && e.getAsJsonPrimitive().isNumber();
 	}
 
-	/** Put `from`'s values into `into`, for the keys `into` has and where the kind of value is the same. */
-	private static void merge(JsonObject into, JsonObject from) {
+	/** Put `from`'s values into `into`, for the keys `into` has and where the kind of value is the same. `path` is where we are, for the log. */
+	private static void merge(JsonObject into, JsonObject from, String path) {
 		for (Map.Entry<String, JsonElement> e : from.entrySet()) {
 			JsonElement have = into.get(e.getKey()), want = e.getValue();
 			if (have == null || want == null || want.isJsonNull()) {
 				continue;
 			}
+			String name = path + e.getKey();
 			if (have.isJsonObject() && want.isJsonObject()) {
-				merge(have.getAsJsonObject(), want.getAsJsonObject());
+				merge(have.getAsJsonObject(), want.getAsJsonObject(), name + ".");
 			} else if (have.isJsonArray() && want.isJsonArray()) {
+				into.add(e.getKey(), list(have.getAsJsonArray(), want.getAsJsonArray(), name));
+			} else if (have.isJsonPrimitive() && want.isJsonPrimitive() && sameKind(have, want)) {
 				into.add(e.getKey(), want);
-			} else if (have.isJsonPrimitive() && want.isJsonPrimitive()) {
-				JsonPrimitive a = have.getAsJsonPrimitive(), b = want.getAsJsonPrimitive();
-				if (a.isNumber() == b.isNumber() && a.isBoolean() == b.isBoolean()) {
-					into.add(e.getKey(), want);
-				}
 			}
 		}
+	}
+
+	/** Are these two pieces of JSON text the same value? (9000 and 9000.0 are.) */
+	public static boolean same(String a, String b) {
+		try {
+			return same(JsonParser.parseString(a), JsonParser.parseString(b));
+		} catch (Exception e) {
+			return false;
+		}
+	}
+
+	private static boolean same(JsonElement a, JsonElement b) {
+		if (a.isJsonArray() && b.isJsonArray()) {
+			JsonArray x = a.getAsJsonArray(), y = b.getAsJsonArray();
+			if (x.size() != y.size()) {
+				return false;
+			}
+			for (int i = 0; i < x.size(); i++) {
+				if (!same(x.get(i), y.get(i))) {
+					return false;
+				}
+			}
+			return true;
+		}
+		if (a.isJsonPrimitive() && b.isJsonPrimitive() && a.getAsJsonPrimitive().isNumber() && b.getAsJsonPrimitive().isNumber()) {
+			return Math.abs(a.getAsDouble() - b.getAsDouble()) < 1e-9;
+		}
+		if (a.isJsonObject() && b.isJsonObject()) {
+			JsonObject x = a.getAsJsonObject(), y = b.getAsJsonObject();
+			// what was asked may leave keys out: they have their defaults
+			for (Map.Entry<String, JsonElement> e : y.entrySet()) {
+				if (!x.has(e.getKey()) || !same(x.get(e.getKey()), e.getValue())) {
+					return false;
+				}
+			}
+			return true;
+		}
+		return a.equals(b);
+	}
+
+	/** Two plain values of the same kind: both numbers, both true-or-false, or both text. */
+	private static boolean sameKind(JsonElement have, JsonElement want) {
+		if (!have.isJsonPrimitive() || !want.isJsonPrimitive()) {
+			return false;
+		}
+		JsonPrimitive a = have.getAsJsonPrimitive(), b = want.getAsJsonPrimitive();
+		return a.isNumber() == b.isNumber() && a.isBoolean() == b.isBoolean();
+	}
+
+	/**
+	 * A list out of the file, with whatever doesn't belong in it left out: the entries have to be the kind the default
+	 * list's are (rewards.items, which is empty by default, takes blocks, each over a whole default one).
+	 */
+	private static JsonArray list(JsonArray have, JsonArray want, String name) {
+		JsonArray out = new JsonArray();
+		JsonElement like = have.isEmpty() ? null : have.get(0);
+		for (JsonElement e : want) {
+			if (e == null || e.isJsonNull()) {
+				continue;
+			}
+			if (like == null) {
+				if (e.isJsonObject()) {
+					JsonObject one = GSON.toJsonTree(new Drop()).getAsJsonObject();
+					merge(one, e.getAsJsonObject(), name + "[].");
+					out.add(one);
+					continue;
+				}
+			} else if (sameKind(like, e)) {
+				out.add(e);
+				continue;
+			}
+			Metacelestial.LOG.warn("config/metacelestial.json: {} has an entry of the wrong kind ({}), left out", name, e);
+		}
+		return out;
 	}
 
 	private static double in(double v, double min, double max, double fallback) {
@@ -1002,6 +1493,21 @@ public final class MetaConfig {
 		bossLeashSeconds = in(bossLeashSeconds, 2, 600);
 		damageScale = in(damageScale, 0, 100, 1);
 		damageFloor = in(damageFloor, 0, 1000, 4);
+		bossScale = in(bossScale, 0.25, 4, 1);
+		bossDamageTakenMult = in(bossDamageTakenMult, 0, 100, 1);
+		bossHitCapPct = in(bossHitCapPct, 0, 100, 0);
+		bossHoverHeight = in(bossHoverHeight, 3, 60, 9);
+		bossFollowDistance = in(bossFollowDistance, 4, 100, 16);
+		bossFollowSpeed = in(bossFollowSpeed, 0.5, 60, 6);
+		bossFollowHeightMax = in(bossFollowHeightMax, bossHoverHeight, 150, 40);
+		bossFocusMinSeconds = in(bossFocusMinSeconds, 1, 3600, 8);
+		bossFocusMaxSeconds = in(bossFocusMaxSeconds, bossFocusMinSeconds, 3600, 14);
+		bossStaggerHeight = in(bossStaggerHeight, 1, 60, 3.5);
+		bossEntranceSeconds = in(bossEntranceSeconds, 1, 120, 10);
+		bossEntranceDistance = in(bossEntranceDistance, 10, 300, 118);
+		bossDeathSeconds = in(bossDeathSeconds, 3, 120, 8);
+		fightStartDistance = in(fightStartDistance, 8, 200, 40);
+		arrivalDistance = in(arrivalDistance, 8, 200, 64);
 		// each phase begins at or under the one before it
 		phase2HealthPct = in(phase2HealthPct, 6, 99, 85);
 		phase4HealthPct = in(phase4HealthPct, 5, phase2HealthPct, 65);
@@ -1017,6 +1523,13 @@ public final class MetaConfig {
 		nucleoagglomerateSeconds = in(nucleoagglomerateSeconds, 1, 600);
 		anomalyRadius = in(anomalyRadius, 1, 64, 5);
 		anomalySeconds = in(anomalySeconds, 1, 600);
+		boneParticlePullRadius = in(boneParticlePullRadius, 0, 32, 3);
+		boneParticlePullSpeed = in(boneParticlePullSpeed, 0, 20, 2.4);
+		boneParticlePickupSeconds = in(boneParticlePickupSeconds, 0, 30, 0.4);
+		nucleoagglomerateStarveSeconds = in(nucleoagglomerateStarveSeconds, 1, 600, 10);
+		anomalyCooldownSeconds = in(anomalyCooldownSeconds, 0, 600, 0.5);
+		fieldAimAssistDegrees = in(fieldAimAssistDegrees, 0, 180, 25);
+		fieldAimAssistPull = in(fieldAimAssistPull, 0, 1, 0.4);
 		veilRadius = in(veilRadius, 2, 64, 8);
 		veilRangedDistance = in(veilRangedDistance, 0, 64, 5);
 		veilOverloadPct = in(veilOverloadPct, 1, 100, 25);
@@ -1026,6 +1539,10 @@ public final class MetaConfig {
 		geyserCount = in(geyserCount, 0, 16);
 		geyserLaunchHeight = in(geyserLaunchHeight, 5, 120, 40);
 		geyserCooldownSeconds = in(geyserCooldownSeconds, 0, 120);
+		geyserRadius = in(geyserRadius, 1, 16, 2.5);
+		geyserColumnHeight = in(geyserColumnHeight, 2, 64, 9);
+		geyserDistanceMin = in(geyserDistanceMin, 4, 400, 40);
+		geyserDistanceMax = in(geyserDistanceMax, geyserDistanceMin, 400, 120);
 		novaMeterSeconds = in(novaMeterSeconds, 10, 3600);
 		novaChargeSeconds = in(novaChargeSeconds, 2, 30);
 		novaRadius = in(novaRadius, 16, 1000, 200);
@@ -1056,7 +1573,18 @@ public final class MetaConfig {
 		dyingStarsEverySeconds = in(dyingStarsEverySeconds, 5, 3600);
 		dyingStarsFirstSeconds = in(dyingStarsFirstSeconds, 1, 3600, 20);
 		dyingStarsBase = in(dyingStarsBase, 0, 32);
+		dyingStarsPerPlayer = in(dyingStarsPerPlayer, 0, 16);
 		dyingStarsCap = in(dyingStarsCap, 0, 64);
+		dyingStarsCapPerPlayer = in(dyingStarsCapPerPlayer, 0, 32);
+		dyingStarSpawnMinDistance = in(dyingStarSpawnMinDistance, 2, 100, 13);
+		dyingStarSpawnMaxDistance = in(dyingStarSpawnMaxDistance, dyingStarSpawnMinDistance, 100, 20);
+		dyingStarWarnSeconds = in(dyingStarWarnSeconds, 0.05, 30, 1);
+		dyingStarReach = in(dyingStarReach, 1, 8, 2.1);
+		dyingStarSwingSeconds = in(dyingStarSwingSeconds, 0.1, 30, 0.9);
+		dyingStarLostMinSeconds = in(dyingStarLostMinSeconds, 0, 600, 2.5);
+		dyingStarLostMaxSeconds = in(dyingStarLostMaxSeconds, dyingStarLostMinSeconds, 600, 4.5);
+		dyingStarSightRange = in(dyingStarSightRange, 8, 400, 160);
+		dyingStarXp = in(dyingStarXp, 0, 10000);
 		dyingStarDamage = in(dyingStarDamage, 0, 1000, 8);
 		dyingStarHitSeconds = in(dyingStarHitSeconds, 0.25, 60, 1);
 		dyingStarHealth = in(dyingStarHealth, 1, 100_000, 20);
@@ -1075,8 +1603,22 @@ public final class MetaConfig {
 		phase5AnchorSoloSeconds = in(phase5AnchorSoloSeconds, 1, 120);
 		phase6SpinInterval = in(phase6SpinInterval, 8, 600);
 		reviveWindowSeconds = in(reviveWindowSeconds, 3, 600);
+		reviveHealthPct = in(reviveHealthPct, 1, 100, 40);
+		reviveShieldSeconds = in(reviveShieldSeconds, 0, 60, 2);
+		revivesPerPhase = in(revivesPerPhase, 0, 1000);
+		revivesSolo = in(revivesSolo, 0, 1000);
+		reviveSoloSeconds = in(reviveSoloSeconds, 0.5, 600, 5);
+		reviveTouchRange = in(reviveTouchRange, 0.5, 16, 1.6);
+		reviveGraceMult = in(reviveGraceMult, 1, 20, 2);
+		ritualEggReach = in(ritualEggReach, 1, 16);
 		portalIdleSeconds = in(portalIdleSeconds, 10, 36000);
+		portalCooldownSeconds = in(portalCooldownSeconds, 1, 600, 5);
+		exitPortalEmptySeconds = in(exitPortalEmptySeconds, 5, 36000);
 		wipeSeconds = in(wipeSeconds, 5, 3600);
+		if (rewards == null) {
+			rewards = new Rewards();
+		}
+		rewards.clamp();
 
 		MetaConfig d = null;
 		if (skulls == null || volley == null || latticeWall == null || accretionSpiral == null || fieldHunter == null || haloSlash == null
@@ -1133,6 +1675,28 @@ public final class MetaConfig {
 		phase5.clamp();
 		phase6.clamp();
 		phase7.clamp();
+	}
+
+	/** Does the fight have phase `number`? (The seventh always.) */
+	public boolean phaseOn(int number) {
+		return switch (number) {
+			case 1 -> phase1.enabled;
+			case 2 -> phase2.enabled;
+			case 3 -> phase3.enabled;
+			case 4 -> phase4.enabled;
+			case 5 -> phase5.enabled;
+			case 6 -> phase6.enabled;
+			default -> true;
+		};
+	}
+
+	/** The first phase the fight has, from `number` on. */
+	public int phaseFrom(int number) {
+		int n = Math.max(1, number);
+		while (n < 7 && !phaseOn(n)) {
+			n++;
+		}
+		return Math.min(7, n);
 	}
 
 	/** Where phase `number` (1 to 7) begins, as a share of the boss's health. */

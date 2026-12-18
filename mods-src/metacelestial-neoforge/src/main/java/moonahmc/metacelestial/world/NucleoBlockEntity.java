@@ -27,8 +27,11 @@ import net.minecraft.world.phys.Vec3;
 
 /** The Calcified Nucleoagglomerate's clock: how long its Inversion Field has been up, and when it crumbles. */
 public final class NucleoBlockEntity extends BlockEntity {
-	/** Ticks with nothing to invert before it starves. */
-	public static final int STARVE_TICKS = 200;
+	/** Ticks with nothing to invert before it starves (nucleoagglomerateStarveSeconds). */
+	public int starveTicks() {
+		return moonahmc.metacelestial.MetaConfig.ticks(Metacelestial.cfg(level).nucleoagglomerateStarveSeconds);
+	}
+
 	/** Ticks it has been placed (the client keeps its own count going between updates). */
 	public int age;
 	/** True once a phase 7 Veil has been there to invert: from then on it lasts its full time. */
@@ -39,7 +42,7 @@ public final class NucleoBlockEntity extends BlockEntity {
 	}
 
 	public double radius() {
-		return Metacelestial.config.nucleoagglomerateRadius;
+		return Metacelestial.cfg(level).nucleoagglomerateRadius;
 	}
 
 	static void serverTick(Level level, BlockPos pos, BlockState state, NucleoBlockEntity be) {
@@ -54,7 +57,7 @@ public final class NucleoBlockEntity extends BlockEntity {
 			be.sync();
 		}
 		int life = Metacelestial.config.nucleoagglomerateSeconds * 20;
-		if (!be.fed && be.age >= STARVE_TICKS) {
+		if (!be.fed && be.age >= be.starveTicks()) {
 			// nothing to invert: a little regeneration for whoever is inside, and it's gone
 			for (ServerPlayer p : sl.players()) {
 				if (p.position().distanceTo(center) <= be.radius()) {

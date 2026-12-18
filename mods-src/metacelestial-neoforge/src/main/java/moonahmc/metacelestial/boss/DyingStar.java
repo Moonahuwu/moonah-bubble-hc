@@ -51,6 +51,7 @@ public final class DyingStar extends Monster {
 		Fight.attribute(s, net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH, Metacelestial.config.dyingStarHealth);
 		Fight.attribute(s, net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED, Metacelestial.config.dyingStarSpeed);
 		s.setHealth(s.getMaxHealth());
+		s.xpReward = Metacelestial.config.dyingStarXp;
 		s.setPos(at.x, Arena.SURFACE, at.z);
 		s.setYRot(f.random.nextFloat() * 360);
 		f.level.addFreshEntity(s);
@@ -86,7 +87,9 @@ public final class DyingStar extends Monster {
 		if (prey != null && !chasable(prey)) {
 			// they dived (or died, or left): it has no idea where they went
 			if (prey.isAlive() && Attacks.dived(prey, 1.0)) {
-				lost = 50 + random.nextInt(40);
+				int min = moonahmc.metacelestial.MetaConfig.ticks(Metacelestial.config.dyingStarLostMinSeconds);
+				int max = moonahmc.metacelestial.MetaConfig.ticks(Metacelestial.config.dyingStarLostMaxSeconds);
+				lost = min + random.nextInt(Math.max(1, max - min + 1));
 			}
 			prey = null;
 		}
@@ -108,8 +111,8 @@ public final class DyingStar extends Monster {
 		if (flat > 1.3) {
 			getMoveControl().setWantedPosition(prey.getX(), Arena.SURFACE, prey.getZ(), 1.0);
 		}
-		if (flat < 2.1 && dy > -2.5 && dy < 3.2 && hitIn <= 0) {
-			hitIn = 18;
+		if (flat < Metacelestial.config.dyingStarReach && dy > -2.5 && dy < 3.2 && hitIn <= 0) {
+			hitIn = moonahmc.metacelestial.MetaConfig.ticks(Metacelestial.config.dyingStarSwingSeconds);
 			swing(InteractionHand.MAIN_HAND);
 			long now = level.getGameTime();
 			Long last = LAST_HIT.get(prey.getUUID());
@@ -126,7 +129,8 @@ public final class DyingStar extends Monster {
 	}
 
 	private boolean chasable(ServerPlayer p) {
-		return p.isAlive() && !p.isSpectator() && p.level() == level() && !Attacks.dived(p, 1.0) && p.distanceToSqr(this) < 160 * 160;
+		double far = Metacelestial.config.dyingStarSightRange;
+		return p.isAlive() && !p.isSpectator() && p.level() == level() && !Attacks.dived(p, 1.0) && p.distanceToSqr(this) < far * far;
 	}
 
 	/** The nearest player it could chase; one who can be hurt before one who can't. */

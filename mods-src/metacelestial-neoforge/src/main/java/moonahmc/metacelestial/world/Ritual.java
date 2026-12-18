@@ -37,8 +37,11 @@ import java.util.List;
  * </ol>
  */
 public final class Ritual {
-	/** How far from the Wither the egg can be. */
-	public static final int REACH = 5;
+	/** How far from the Wither the egg can be (ritualEggReach). */
+	private static int reach() {
+		return moonahmc.metacelestial.Metacelestial.config.ritualEggReach;
+	}
+
 	private static final List<WitherBoss> watching = new ArrayList<>();
 
 	private Ritual() {
@@ -68,6 +71,10 @@ public final class Ritual {
 		bus.addListener((ServerStoppedEvent e) -> watching.clear());
 		bus.addListener((ServerTickEvent.Post e) -> {
 			if (watching.isEmpty() || e.getServer().getTickCount() % 10 != 0) {
+				return;
+			}
+			if (!moonahmc.metacelestial.Metacelestial.config.ritualEnabled) {
+				watching.clear(); // switched off: a Wither by the egg is only a Wither
 				return;
 			}
 			for (Iterator<WitherBoss> it = watching.iterator(); it.hasNext(); ) {
@@ -103,10 +110,11 @@ public final class Ritual {
 		BlockPos c = w.blockPosition().above();
 		BlockPos best = null;
 		double bestD = Double.MAX_VALUE;
-		for (BlockPos p : BlockPos.betweenClosed(c.offset(-REACH, -REACH, -REACH), c.offset(REACH, REACH, REACH))) {
+		int reach = reach();
+		for (BlockPos p : BlockPos.betweenClosed(c.offset(-reach, -reach, -reach), c.offset(reach, reach, reach))) {
 			if (w.level().getBlockState(p).is(Content.EGG.get())) {
 				double d = p.distSqr(c);
-				if (d <= REACH * REACH + 0.5 && d < bestD) {
+				if (d <= reach * reach + 0.5 && d < bestD) {
 					bestD = d;
 					best = p.immutable();
 				}

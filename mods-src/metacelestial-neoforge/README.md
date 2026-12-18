@@ -9,12 +9,42 @@ own config, nothing of Bubble's in it and nothing of it in Bubble. It does not n
 can be tried alone in singleplayer, and it runs next to Bubble when both are there (see *What was tested*). Built for
 NeoForge 21.1.267.
 
-**Status: 0.2.5, second playable build.** It runs from the summoning to the way out. 0.2.0 reworked phases 2 and 3,
+**Status: 0.2.6, second playable build.** It runs from the summoning to the way out. 0.2.0 reworked phases 2 and 3,
 added a debuff and a pack of adds, and changed most of what the fight looks like (see *New in 0.2.0*); 0.2.1 to
 0.2.3 change the black hole, 0.2.2 adds bent light, 0.2.3 gives the debuff hearts of its own, 0.2.4 gives the
-skulls and the Dying Stars the game's own looks back, and 0.2.5 gives the boss more health, makes its weaker hits
-harder and puts every number of the fight in the config. It has been checked by scripted runs in a development client
+skulls and the Dying Stars the game's own looks back, 0.2.5 gives the boss more health, makes its weaker hits
+harder and puts every number of the attacks in the config, and 0.2.6 puts the rest of the fight there too (which
+phases it has, how big the boss is, what it leaves, the numbers of every task). It has been checked by scripted runs in a development client
 (see *What was tested*), not yet by people playing it, and its jar is not in `pack/` yet.
+
+## New in 0.2.6
+
+Everything about the fight that isn't only looks or sound can now be set: 118 settings more than 0.2.5 had, about 500
+in all. None of the defaults changed, so a fight with an untouched file is the 0.2.5 fight. See *Settings* for each.
+
+- **Phases can be switched off.** `phase1` to `phase6` each have `enabled`. A phase that is off is skipped: the fight
+  goes straight to the next one that is on, with the health it has, so that phase lasts longer. Phase 7 is always
+  there (the death is in it). The Nova (`novaEnabled`), the Dying Stars (`dyingStarsEnabled`) and the summoning
+  (`ritualEnabled`) have switches too.
+- **The boss itself.** Its size (`bossScale`), a multiplier on everything it takes (`bossDamageTakenMult`), a limit on
+  what one hit can take (`bossHitCapPct`), how high it floats, how far it keeps from you and how fast it follows, how
+  often it turns to another player, and how long its entrance and its death take.
+- **What it leaves** (`rewards`): whether the egg comes back, how many hearts and how much experience for each
+  fighter, and any other items you list.
+- **The numbers of every task.** The Orrery's rings, its height, how many nodes and how near counts; the Eye's size,
+  its blink and where it goes; the Halo's height, flares, turns and how near you must be to anchor it; how likely each
+  result of the wheel is, its mercy rule and how many copies the Mirror makes; how long phase 7's transformation takes;
+  how big skulls, comets and the things you shoot are; where the geysers stand; the Dying Stars' reach, sight and
+  where they appear; Fallen Stars (health, shield, how many times); the pull on bone particles; the portals.
+- **`/metacelestial config get <name>` and `/metacelestial config set <name> <value>`** show and change one setting
+  while the game runs, and `set` writes the file. A setting inside a block is named with dots
+  (`phase6.chances.bust`); the command suggests the names as you type.
+- **A server sends its settings to its players**, when they join and whenever the settings change. What a player's
+  game draws from them (the Orrery's rings, the Veil, a geyser, how big a skull is) is now what the server plays with:
+  on a server only the server's file counts. Server and players both need 0.2.6 for this.
+- **A config file with a mistake in it is not lost.** A file the game can't read (a lost comma, say) used to be
+  replaced by the defaults. Now it is kept beside the new one as `metacelestial.json.bad`, and the log says where the
+  mistake is.
 
 ## New in 0.2.5
 
@@ -188,6 +218,9 @@ The short way to the fight:
 | `/metacelestial boneparticles <count>` | Give bone particles. |
 | `/metacelestial quality low\|med\|high` | Your own graphics tier. |
 | `/metacelestial status` | What the fight is doing. |
+| `/metacelestial reload` | Read `config/metacelestial.json` again. |
+| `/metacelestial config get <name>` | What a setting is now. A block's name (`phase6`, `rewards`) shows the whole block. |
+| `/metacelestial config set <name> <value>` | Change one setting and write the file. The value is a number, `true` or `false`, or a list in square brackets. |
 | `/metacelestial reset` | End the fight and forget it. |
 
 All of them need operator rights. `/metabend` (see *New in 0.2.2*) does not: it only changes what you see.
@@ -306,12 +339,14 @@ At most once a phase (twice in the last).
 
 A hit that would kill you in the fight turns you into a Fallen Star instead: you watch as a spectator and a mint star
 marks the spot for 20 seconds. A teammate who touches it brings you back with 40% health. Once per phase each. Alone
-you get one for the whole fight, and it happens by itself after 5 seconds. Off with `reviveEnabled`.
+you get one for the whole fight, and it happens by itself after 5 seconds. Off with `reviveEnabled`; each of those
+numbers is a `revive...` setting.
 
 ### The end
 
 The boss leaves a portal home inside a ring of bedrock, a **Metacelestial Heart** for each fighter (a trophy for now:
-it does nothing yet), the egg, experience, and the advancement **Event Horizon**. The egg and the hearts hang over the
+it does nothing yet), the egg, experience, and the advancement **Event Horizon** (what it leaves is the `rewards`
+block of the settings, and more can be added there). The egg and the hearts hang over the
 north side of the ring; take them before you step into the portal. The portal takes you to where you respawn (your
 bed, or the world spawn), as the End's does, not back to the place you built the Wither. If everyone is dead or gone
 for 30 seconds the fight is lost and the egg comes back at the overworld portal.
@@ -321,8 +356,16 @@ for 30 seconds the fight is lost and the egg comes back at the overworld portal.
 **Server: `config/metacelestial.json`** (made on first start). Times are in seconds, distances in blocks, speeds in
 blocks a second, and a `...DamagePct` is a percent of the maximum health of whoever is hit (armour doesn't count
 against it). A setting that is missing from the file gets its default, a number out of range is pulled back into it,
-and `/metacelestial reload` reads the file again while the game runs. The file has three parts: the settings in the
-first table, then one block for each attack, then one block for each phase.
+and `/metacelestial reload` reads the file again while the game runs. `/metacelestial config set <name> <value>`
+changes one setting without opening the file (a name inside a block has dots: `rewards.xpPerFighter`,
+`phase2.enabled`). A fight that is going uses new numbers from then on; a few are only read when the thing they belong
+to begins (a phase's task, the entrance, a Mirror).
+
+On a server, this is the server's file. The server sends it to every player who joins, and again when it changes, so
+what their games draw from it is what the server plays with.
+
+The file has four parts: the settings in the first table, then `rewards`, then one block for each attack, then one
+block for each phase.
 
 | Setting | Default | |
 |---|---|---|
@@ -332,16 +375,28 @@ first table, then one block for each attack, then one block for each phase.
 | `bossLeashRadius`, `bossLeashSeconds` | 128, 10 | The leash. |
 | `damageScale` | 1.0 | Multiplies everything the boss does to players. |
 | `damageFloor` | 4 | The least a hit does, in half hearts. A `...DamagePct` that comes to less than this does this. |
+| `bossScale` | 1.0 | How big it is, 0.25 to 4: its body, what you can hit of it, and the Mirror's copies. The rings and shields drawn round it keep their size. |
+| `bossDamageTakenMult`, `bossHitCapPct` | 1.0, 0 | Every hit on it is multiplied by the first. The second is the most one hit can take, in percent of its whole health (0: no limit). |
+| `bossHoverHeight`, `bossStaggerHeight` | 9, 3.5 | How high over the sea it floats, and how low it sags when it is stunned. |
+| `bossFollowDistance`, `bossFollowSpeed`, `bossFollowHeightMax` | 16, 6, 40 | It keeps this far from the player it watches, at this speed, and never follows anyone higher over the sea than this. |
+| `bossFocusMinSeconds`, `bossFocusMaxSeconds` | 8, 14 | How often it turns to another player. |
+| `bossEntranceSeconds`, `bossEntranceDistance`, `bossDeathSeconds` | 10, 118, 8 | How long it takes to come down at the start and from how far up, and how long it takes to die. |
+| `fightStartDistance`, `arrivalDistance` | 40, 64 | The boss comes down this far south of where the first player arrives; whoever comes later lands this far north of it. |
 | `phase2HealthPct`, `phase4HealthPct`, `phase5HealthPct`, `phase6HealthPct`, `phase7HealthPct` | 85, 65, 50, 35, 20 | The health each phase begins at (phases 2 and 3 both hold it at the first). |
 | `phase2StaggerFloorPct`, `lastLightHealthPct` | 75, 5 | How far down it can be hurt while staggered after the Orrery, and where Last Light begins. |
 | `boneParticleDropChance` | 0.40 | |
 | `boneParticleLifetimeSeconds`, `boneParticleDriftSpeed` | 25, 0.4 | |
 | `nucleoagglomerateRadius`, `nucleoagglomerateSeconds` | 14, 40 | The big Inversion Field. |
 | `anomalyRadius`, `anomalySeconds` | 5, 10 | The small one. |
+| `boneParticlePullRadius`, `boneParticlePullSpeed`, `boneParticlePickupSeconds` | 3, 2.4, 0.4 | A drifting bone particle is pulled to a player this near, this fast, and can't be picked up for this long after it appears. |
+| `nucleoagglomerateStarveSeconds`, `anomalyCooldownSeconds` | 10, 0.5 | How long a Nucleoagglomerate lasts with no Veil to turn inside out, and how soon you can throw another Anomaly. |
+| `fieldAimAssistDegrees`, `fieldAimAssistPull` | 25, 0.4 | Inside a field, a shot aimed within this many degrees of the boss is bent toward it (0: never), this hard (0 to 1). |
 | `veilRadius`, `veilRangedDistance` | 8, 5 | The Horizon Veil, and how far away a hit counts as ranged. |
 | `veilOverloadPct`, `veilBankDecayPerSecond` | 25, 0.10 | Overload. |
 | `veilDownSeconds`, `veilOverloadStaggerSeconds` | 8, 4 | After an Overload: how long the Veil is down and the boss stunned. |
 | `geyserCount`, `geyserLaunchHeight`, `geyserCooldownSeconds` | 6, 40, 8 | |
+| `geyserRadius`, `geyserColumnHeight`, `geyserDistanceMin`, `geyserDistanceMax` | 2.5, 9, 40, 120 | How wide a geyser is, how high over the water it still catches you, and how far from the middle of the fight they stand. |
+| `novaEnabled` | true | `false`: the meter never fills, so no Nova (the wheel's Bust still fires its small one). |
 | `novaMeterSeconds`, `novaChargeSeconds`, `novaRadius`, `novaStaggerThresholdPct` | 90, 6, 200, 8 | The Nova. |
 | `novaDamagePct`, `novaUnderwaterPct`, `novaRise` | 120, 10, 15 | What it takes, how much of that reaches you two blocks under water, and how far the boss rises to charge. |
 | `novaPerPhase`, `novaPerPhase7`, `novaPhaseQuietSeconds`, `novaRestSeconds` | 1, 2, 20, 10 | How many a phase, and how long after a phase starts or after another Nova before one may come. |
@@ -351,7 +406,12 @@ first table, then one block for each attack, then one block for each phase.
 | `miniNovaDamagePct`, `miniNovaRadius`, `miniNovaChargeSeconds`, `miniNovaStaggerThresholdPct`, `miniNovaRise` | 60, 80, 3, 4, 8 | The wheel's Bust. |
 | `collapseTickSeconds`, `collapseSharePct`, `collapseMinHealth` | 2.5, 5, 6 | Metastellar Collapse: how often it bites, how much of your maximum health each time, and the least it leaves (half hearts). |
 | `mechanicPatienceSeconds`, `collapsePunishSeconds` | 45, 15 | How long a task may be left undone before the wall of light, and how long its debuff lasts. |
-| `dyingStarsEverySeconds`, `dyingStarsFirstSeconds`, `dyingStarsBase`, `dyingStarsCap` | 40, 20, 2, 4 | Dying Stars: how often, when the first pack comes, how many at once (plus one a player), and the most alive (plus two a player). |
+| `dyingStarsEnabled` | true | `false`: no packs of Dying Stars. |
+| `dyingStarsEverySeconds`, `dyingStarsFirstSeconds` | 40, 20 | Dying Stars: how often, and when the first pack comes. |
+| `dyingStarsBase`, `dyingStarsPerPlayer`, `dyingStarsCap`, `dyingStarsCapPerPlayer` | 2, 1, 4, 2 | How many at once (the first, and the second more for each player), and the most alive (the third, and the fourth more for each player). |
+| `dyingStarSpawnMinDistance`, `dyingStarSpawnMaxDistance`, `dyingStarWarnSeconds` | 13, 20, 1 | How far from a player they appear, and how long the warning on the water is. |
+| `dyingStarReach`, `dyingStarSwingSeconds`, `dyingStarSightRange` | 2.1, 0.9, 160 | How near one has to be to swing, how long between its swings, and how far it sees. |
+| `dyingStarLostMinSeconds`, `dyingStarLostMaxSeconds`, `dyingStarXp` | 2.5, 4.5, 2 | How long one that lost you under the water stays lost, and the experience one leaves. |
 | `dyingStarDamage`, `dyingStarHitSeconds` | 8, 1 | A hit in half hearts before armour (8 is about one heart through full diamond), and how often one player can be hit by the lot of them. |
 | `dyingStarHealth`, `dyingStarSpeed` | 20, 0.42 | Their health, and the game's own movement speed number (a zombie is 0.23). |
 | `phase2NodeSpeed` | 18 | Blocks a second an Orrery node moves along its ring. |
@@ -361,14 +421,27 @@ first table, then one block for each attack, then one block for each phase.
 | `phase5AnchorSeconds`, `phase5AnchorSoloSeconds` | 8, 12 | |
 | `phase6SpinInterval` | 25 | |
 | `reviveEnabled`, `reviveWindowSeconds` | true, 20 | Fallen Stars. |
+| `reviveHealthPct`, `reviveShieldSeconds`, `reviveTouchRange` | 40, 2, 1.6 | What you get up with, how long nothing hurts you afterwards, and how near a teammate has to come to your star. |
+| `revivesPerPhase`, `revivesSolo`, `reviveSoloSeconds` | 1, 1, 5 | How often each player can be brought back in a phase; alone, how often in the whole fight you get up by yourself, and how long that takes. |
+| `reviveGraceMult` | 2 | The wheel's Grace makes stars last this many times as long. |
+| `ritualEnabled`, `ritualEggReach` | true, 5 | `false`: a Wither summoned by the egg does nothing, and only `/metacelestial` starts a fight. And how far from the Wither the egg can be. |
 | `portalIdleSeconds` | 300 | The overworld portal closes if nobody enters. |
+| `portalCooldownSeconds`, `exitPortalEmptySeconds` | 5, 60 | How soon you can go through a portal again, and how long the arena has to be empty before the way home closes. |
 | `wipeSeconds` | 30 | Everyone dead or gone this long: the fight is lost. |
+
+**What it leaves: `rewards`.**
+
+| Setting | Default | |
+|---|---|---|
+| `returnEgg` | true | The Metacelestial Dragon Egg comes back, so it can be done again. |
+| `heartsPerFighter`, `xpPerFighter` | 1, 600 | Metacelestial Hearts and experience for each player who fought. |
+| `items` | none | Anything else, as a list: `[{"item": "minecraft:nether_star", "count": 1, "perFighter": true}]`. `perFighter` `true` gives that many for each player who fought, `false` that many in all. An id the game doesn't know is left out, with a line in the log when the boss dies. |
 
 **The attacks.** Each is a block of its own in the file, with these settings.
 
 | Block | Settings (defaults) |
 |---|---|
-| `skulls` | `ossifiedDamagePct` 22, `voidDamagePct` 28: every skull the boss throws, in every attack. |
+| `skulls` | `ossifiedDamagePct` 22, `voidDamagePct` 28: every skull the boss throws, in every attack. `size` 0.9 and `cometSize` 2.6 (how big they are, to hit and to be hit by, and they are drawn that big), `hitMargin` 0.15 (a skull hits you when it is this near), `aimMargin` 0.35 (how far off an Ossified one your crosshair can be). |
 | `volley` | The shape of a Seraph Volley: `spreadDegrees` 52, `wideSpreadDegrees` 76 from `wideFromPerWave` 11 skulls a wave, a third wave from `thirdWaveFrom` 23 skulls, `firstWaveSeconds` 0.4, `waveGapSeconds` 0.5, `skullLifeSeconds` 8.5, `ossifiedSpeedFactor` 0.9. How many skulls and how fast is each phase's own. |
 | `latticeWall` | `columns` 11, `rows` 3, `gap` 2, `rowHeight` 1.5, `warnSeconds` 1.5, `speed` 4, `skullLifeSeconds` 14, `distanceMin` 8, `distanceMax` 24 (how far in front of you it appears). |
 | `haloSlash` | `damagePct` 28, `startRadius` 3, `endRadius` 44, `warnSeconds` 1.5, `sweepSeconds` 2.9, `reach` 0.9. |
@@ -383,11 +456,12 @@ first table, then one block for each attack, then one block for each phase.
 | `eventHorizon` | `damagePct` 35, `firstSeconds` 25, `everySeconds` 55, `startRadius` 150, `endRadius` 14, `closeSeconds` 20. |
 | `fieldHunter` | `everySeconds` 15, `warnSeconds` 1.5, `skulls` 12, `gapSeconds` 0.1, `speed` 16, `skullLifeSeconds` 6. |
 | `collapseWave` | The wall of light: `damagePct` 20, `startRadius` 4, `endRadius` 110, `warnSeconds` 2.5, `sweepSeconds` 4. |
-| `cherubs` | `health` 16, `boltDamagePct` 20, `boltSpeed` 7.6, `boltLifeSeconds` 7, `fireMinSeconds` 2.75, `fireMaxSeconds` 4.2, `fireRange` 40. |
-| `moths` | `health` 8, `damage` 5 (half hearts before armour; Hard makes it half as much again), `count` 2 and 1 a player, `refillSeconds` 25. |
+| `cherubs` | `health` 16, `boltDamagePct` 20, `boltSpeed` 7.6, `boltLifeSeconds` 7, `fireMinSeconds` 2.75, `fireMaxSeconds` 4.2, `fireRange` 40, `orbitRadius` 11 and `orbitHeight` 5 (where it circles the player it is after), `spawnDistance` 10 (from the boss), `xp` 3. |
+| `moths` | `health` 8, `damage` 5 (half hearts before armour; Hard makes it half as much again), `count` 2 and 1 a player, `refillSeconds` 25, `xp` 1. |
 
 **The phases.** `phase1` to `phase7` each hold that phase's own numbers and one or two **rotations**: what the boss
-throws by itself while the phase goes on. A rotation is:
+throws by itself while the phase goes on. `phase1` to `phase6` also have `enabled` (default `true`): with `false` the
+fight has no such phase and goes straight on to the next one that is on, with the health it has. A rotation is:
 
 | In a rotation | |
 |---|---|
@@ -400,16 +474,16 @@ throws by itself while the phase goes on. A rotation is:
 | Block | Besides its rotation |
 |---|---|
 | `phase1` | `attacks`: volley, lattice wall, halo slash, volley, rot rain, halo slash, every 4 to 5.75 seconds. |
-| `phase2` | `solvedStaggerSeconds` 10, `solvedDamageMult` 1.5. `attacks`: a volley of 8 every 6.5 to 8 seconds. |
-| `phase3` | `eyeDistance` 11, `gazeDamagePct` 25. `whileEyeOpen` and `afterEye`. |
+| `phase2` | `solvedStaggerSeconds` 10, `solvedDamageMult` 1.5. The clock: `ringRadii` 9, 14, 19, 24 (always four, each at least 2 more than the one before), `height` 27 (its middle over the sea), `nodes` 3 and 1 a player, at most 8. `grabDistance` 3.2 and `keepDistance` 5.5 (how near a node your crosshair takes it, and how far away it lets go), `seatDistance` 1.4 and `snapDistance` 2.4 (how near a socket a node sits in it, and stays in it while you point there), `holdSeconds` 0.4 (how long all of them have to sit at once). `attacks`: a volley of 8 every 6.5 to 8 seconds. |
+| `phase3` | `eyeDistance` 11, `eyeSize` 5 (how big the Eye is, to hit and as it is drawn), `gazeDamagePct` 25, `gazeWarnSeconds` 2 (the chime before the gaze lands), `blinkSeconds` 0.6, `spreadDegrees` 150 and `riseMinDegrees` 10 to `riseMaxDegrees` 55 (where round the boss the Eye goes), `hoverAbove` 3 (how much higher the boss holds while the Eye is open). `whileEyeOpen` and `afterEye`. |
 | `phase4` | Cherubim: `cherubFirstSeconds` 6, `cherubEverySeconds` 20, `cherubsAtOnce` 2, `cherubCap` 2 and 1 a player. `attacks`. |
-| `phase5` | `haloHealthPct` 25 (of `bossBaseHealth`, for each player), `haloPatienceSeconds` 90, `brokenStaggerSeconds` 3, `bodyRange` 60, the cherubim as in phase 4, and the Rot Tether: `tetherFirstSeconds` 8, `tetherEveryMinSeconds` 12, `tetherEveryMaxSeconds` 16, `tetherSeconds` 8, `tetherKnotHits` 2, `tetherDamagePct` 4 a second, `tetherRange` 40, `tetherBreakDistance` 48. `whileHaloOut` and `afterHalo`. |
-| `phase6` | The wheel: `firstSpinSeconds` 5, `spinSeconds` 4, `outcomeSeconds` 15, `bustSeconds` 5, `nudgeSeconds` 0.4, `jackpotDamageMult` 2, `rotTideDamagePct` 5 a second, `rotTideBubbles` 4 and 1 a player, `rotTideBubbleRadius` 4, `lowHeavenGravityPct` 35, `graceRegenLevel` 2, `mirrorDistance` 14. `attacks`. |
-| `phase7` | `lastLightSeconds` 15, `guardDownDamageMult` 3. `attacks`, and `lastLight`: every move of its list once, spread over Last Light (its three timing numbers aren't used). |
+| `phase5` | `haloHealthPct` 25 (of `bossBaseHealth`, for each player), `haloPatienceSeconds` 90, `brokenStaggerSeconds` 3, `brokenDamageMult` 1, `bodyRange` 60, `soloBodyWaits` true (alone, the body holds its attacks while you have the Halo anchored). The Halo: `tagRange` 16, `haloHeight` 30 and `haloHeightSwing` 10, `anchoredSpeedPct` 4, `flyOutSpeed` 28, a flare every `flareMinSeconds` 8 to `flareMaxSeconds` 14 with a burst of `burstSeconds` 1 (`releaseBurstSeconds` 2 when an anchor lets go), a turn every `turnMinSeconds` 7 to `turnMaxSeconds` 17. The cherubim as in phase 4, and the Rot Tether: `tetherFirstSeconds` 8, `tetherEveryMinSeconds` 12, `tetherEveryMaxSeconds` 16, `tetherSeconds` 8, `tetherKnotHits` 2, `tetherKnotSize` 1.8 (the knot, to hit and as it is drawn), `tetherDamagePct` 4 a second, `tetherRange` 40, `tetherBreakDistance` 48. `whileHaloOut` and `afterHalo`. |
+| `phase6` | The wheel: `chances` (`jackpot`, `bust`, `grace`, `rotTide`, `lowHeaven`, `mirror`, each 1: how likely a spin is to start there; at 0 a result is off the wheel and can't be nudged to either), `bustPityAfter` 2 (after that many Busts in a row a spin can't start on Bust; 0: no such mercy), `pointerHeight` 10.5, `pointerSize` 2.2 (the gold pointer, to hit and as it is drawn), `firstSpinSeconds` 5, `spinSeconds` 4, `outcomeSeconds` 15, `bustSeconds` 5, `nudgeSeconds` 0.4, `jackpotDamageMult` 2, `jackpotXpSeconds` 0.4 and `jackpotBoneSeconds` 7 (an experience orb and a bone particle this often; 0: none), `rotTideDamagePct` 5 a second, `rotTideBubbles` 4 and 1 a player, `rotTideBubbleRadius` 4, `lowHeavenGravityPct` 35, `graceRegenLevel` 2, `mirrorDistance` 14, `mirrorCopies` 2, and what a copy bursts into when it is hit: `mirrorPopSkulls` 6, `mirrorPopSpeed` 8, `mirrorPopLifeSeconds` 6. `attacks`. |
+| `phase7` | `transitionSeconds` 6 and `transitionRise` 55 (becoming the Singularity: how long, and how far up toward the black hole it flies), `lastLightSeconds` 15, `guardDownDamageMult` 3, `guardDownHeight` 4. `attacks`, and `lastLight`: every move of its list once, spread over Last Light (its three timing numbers aren't used). |
 
-What is not in the config: the Orrery's rings and how near a node your crosshair takes it (each player's game draws
-those from its own copy), how long the boss takes to fly up and eat the sky's hole at the start of phase 7 (it is the
-length of an animation), and anything that is only looks or sound.
+What is not in the config: anything that is only looks or sound (colours, particles, the boss's gestures, the words
+on the screen, which a resource pack can change), the arena itself (its sea, its sky and its border are the world's
+own files), how big the Halo and the creatures are, and the small numbers of how things glide and ease into place.
 
 **Each player: `config/metacelestial-client.json`.**
 
@@ -685,6 +759,53 @@ attack code was rewritten to read its numbers from the config, so these were run
 Not run with 0.2.5: a fight with Bubble installed (see *Other mods*), two players on a server, and any shader pack
 in a fight. Not judged at all: whether the new numbers are right. Nobody has taken a hit from them in a real fight;
 they are in the config to be changed.
+
+0.2.6 is 0.2.5 with the rest of the fight's numbers in the config, a command to change them, and a server that sends
+them to its players (see *New in 0.2.6*). Nearly every file of the fight was changed to read its numbers from the
+config, so these were run, all with only this mod unless said:
+
+- **Startup.** The development dedicated server started and listed 0.2.6, and so did the development client.
+- **The config file.** A 0.2.5 file was there at the first start: it came back with the new settings added at their
+  defaults and nothing else changed. A file with a comma taken out of it was kept as `metacelestial.json.bad`, a new
+  one was made with the defaults, the log said where the mistake was, and the server started.
+- **`config get` and `config set`**, typed while a fight ran: a number, a switch, a word where a number belongs
+  (refused), a size of 99 (stored as 4, the limit, and the command said it wasn't what was typed), a setting nobody
+  knows (refused), a list of moves with a wrong name in it (the wrong one left out, with a line in the log), and
+  two rings where the Orrery needs four (the old list kept, and the command said so).
+- **Phases off.** With phases 2 and 4 off and 9000 health the fight went 1, 3, 5, 6, 7 by itself: phase 3 began at
+  85%, phase 5 at 65% with its floor at 35%, and the end came after a transformation set to 3 seconds and a death
+  set to 4.
+- **Rewards.** With the list set to two Nether Stars for each fighter, 70 diamonds, an item that doesn't exist and a
+  line that isn't an item: the egg, one heart, the two stars and the diamonds (64 and 6) lay on the ring, and the log
+  named the two entries it left out.
+- **Sizes**, in pictures: the boss at 1.5 and at 0.6 (changed in the middle of a Mirror; its copies changed with
+  it), bigger skulls with their outlines, the Orrery with rings 6 to 18 and then at its usual size again while it
+  ran (rings, nodes and sockets moved together), the Eye at 2 and then at 5, the wheel's pointer at 4.
+- **Other settings away from their defaults**: seven Orrery nodes for one player; five Dying Stars called for one
+  player; no Nova in 24 seconds of phase 4 with the Nova off and its meter set to 10 seconds; the Halo 16 to 20
+  blocks up and 20 to 24 out; geysers 10 to 20 blocks from the boss; the boss floating 12 up; four Mirror copies;
+  alone, two revives after 2 seconds each with 16 of 20 health, and a hit inside a 6 second shield that did nothing.
+- **The whole way in singleplayer** once more, from the ritual to the way out, with an untouched file: no error in
+  the log.
+- **Every attack once** with an untouched file, as for 0.2.5: 5 minutes 37 of fight, no error in the log, and the fight
+  never stopped itself.
+- **A server's settings reach a player.** On the development dedicated server (so every packet is really sent),
+  with a second client whose own file held the defaults: the settings arrived when it joined and after each of the
+  twelve changes typed there, and its pictures show the server's Orrery (rings 6 to 18) and the server's Eye (2
+  blocks big), not its own file's. No error in either log.
+- **Next to Bubble.** The built jar was started once in the Prism profile of the 0.2.0 run with Bubble 1.46.0, next
+  to 47 other mods, straight from Java as before: into the overworld after 41 seconds, 25 seconds there, closed. The
+  game lists both mods, Bubble logs that it is ready, the settings arrived in the player's game, there is no crash
+  report, and no error in the log names either mod.
+
+Found by these runs and fixed before this build: the Eye, the wheel's pointer and a tether's knot were only bigger
+or smaller to hit, and drawn as before; `config set` with a list it couldn't use stored the default without a word;
+the Mirror's copies kept their size when `bossScale` changed.
+
+Not run with 0.2.6: a fight with Bubble installed, two players at once, a player with an older build joining a
+0.2.6 server, any shader pack in a fight, and most of the new settings at anything but their defaults: about thirty
+of the 118 were changed in the runs above; the rest were only read at their defaults, where the fixed numbers used
+to stand. Not judged at all: what any of them should be.
 
 
 Found by these runs and fixed before this build: you couldn't take a node on the next ring while still near the one

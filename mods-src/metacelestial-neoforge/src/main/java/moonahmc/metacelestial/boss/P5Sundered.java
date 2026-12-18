@@ -56,7 +56,7 @@ final class P5Sundered extends Phase {
 
 	@Override
 	void start() {
-		hold = new Vec3(f.anchor.x, Arena.SURFACE + Fight.HOVER, f.anchor.z);
+		hold = new Vec3(f.anchor.x, Arena.SURFACE + Fight.hover(), f.anchor.z);
 		f.boss.anim("phase", "split");
 		patience = patienceFull = ticks(cfg().phase5.haloPatienceSeconds);
 		cherubIn = ticks(cfg().phase5.cherubFirstSeconds);
@@ -100,8 +100,8 @@ final class P5Sundered extends Phase {
 			patience = patienceFull;
 			Attacks.stellarCollapse(f, Metacelestial.config.collapsePunishSeconds);
 		}
-		// alone, the body waits while you have the Halo anchored
-		if (f.solo() && halo.anchored()) {
+		// alone, the body waits while you have the Halo anchored (phase5.soloBodyWaits)
+		if (f.solo() && halo.anchored() && cfg().phase5.soloBodyWaits) {
 			return;
 		}
 		if (--cherubIn <= 0) {
@@ -215,7 +215,7 @@ final class P5Sundered extends Phase {
 		Net.banner(f.level, "metacelestial.banner.halo_broken", Palette.MINT, 100);
 		f.sound(SoundEvents.WITHER_HURT, 0.6f);
 		f.boss.anim("phase", "roar");
-		f.stagger(ticks(cfg().phase5.brokenStaggerSeconds), 1.0);
+		f.stagger(ticks(cfg().phase5.brokenStaggerSeconds), cfg().phase5.brokenDamageMult);
 		attackIn = ticks(cfg().phase5.afterHalo.firstSeconds);
 		f.placeGeysers(false);
 		f.sync();

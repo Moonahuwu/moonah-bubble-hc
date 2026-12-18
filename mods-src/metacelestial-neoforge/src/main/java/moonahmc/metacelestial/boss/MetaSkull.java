@@ -105,7 +105,9 @@ public final class MetaSkull extends Entity {
 
 	@Override
 	public EntityDimensions getDimensions(Pose pose) {
-		return kind() == COMET ? EntityDimensions.scalable(2.6f, 2.6f) : super.getDimensions(pose);
+		moonahmc.metacelestial.MetaConfig.Skulls c = Metacelestial.cfg(level()).skulls;
+		float size = (float) (kind() == COMET ? c.cometSize : c.size);
+		return EntityDimensions.scalable(size, size);
 	}
 
 	@Override
@@ -152,7 +154,7 @@ public final class MetaSkull extends Entity {
 			fizzle(level);
 			return;
 		}
-		AABB box = getBoundingBox().inflate(0.15);
+		AABB box = getBoundingBox().inflate(Metacelestial.config.skulls.hitMargin);
 		for (ServerPlayer p : level.players()) {
 			if (p.isAlive() && !p.isSpectator() && p.getBoundingBox().intersects(box)) {
 				if (Attacks.hurt(p, damage, Attacks.SERAPH, this)) {
@@ -191,7 +193,7 @@ public final class MetaSkull extends Entity {
 
 	@Override
 	public float getPickRadius() {
-		return 0.35f; // a generous hitbox
+		return (float) Metacelestial.cfg(level()).skulls.aimMargin; // a generous hitbox, by default
 	}
 
 	@Override

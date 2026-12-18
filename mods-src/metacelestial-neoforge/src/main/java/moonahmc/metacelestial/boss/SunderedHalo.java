@@ -40,7 +40,6 @@ import java.util.UUID;
  * body can be hurt again.
  */
 public final class SunderedHalo extends Entity implements GeoEntity {
-	public static final double TAG_RANGE = 16;
 	private static final EntityDataAccessor<Boolean> ANCHORED = SynchedEntityData.defineId(SunderedHalo.class, EntityDataSerializers.BOOLEAN);
 	private static final EntityDataAccessor<Float> HEALTH = SynchedEntityData.defineId(SunderedHalo.class, EntityDataSerializers.FLOAT);
 	private static final RawAnimation SPIN = RawAnimation.begin().thenLoop("spin");
@@ -108,14 +107,15 @@ public final class SunderedHalo extends Entity implements GeoEntity {
 		}
 		f.keepLoaded(position(), 2);
 		MetaConfig c = Metacelestial.config;
+		MetaConfig.Phase5 p5 = c.phase5;
 		double speed = c.phase5HaloSpeed / 20.0;
 		if (anchored()) {
-			speed *= 0.04; // near-stop
+			speed *= p5.anchoredSpeedPct / 100; // near-stop
 			if (--anchorTicks <= 0) {
 				release(level);
 			}
 		} else if (!out) {
-			speed = 1.4; // flying out to its orbit
+			speed = p5.flyOutSpeed / 20; // flying out to its orbit
 		} else {
 			if (burstTicks > 0) {
 				burstTicks--;
@@ -128,11 +128,11 @@ public final class SunderedHalo extends Entity implements GeoEntity {
 				Vec3 at = center();
 				Net.near(level, at, 256, new Net.Burst(Net.FLASH, at.x, at.y, at.z, 6f, Palette.GOLD));
 			} else if (flareIn <= 0) {
-				flareIn = 160 + random.nextInt(120);
-				burstTicks = 20;
+				flareIn = between(p5.flareMinSeconds, p5.flareMaxSeconds);
+				burstTicks = MetaConfig.ticks(p5.burstSeconds);
 			}
 			if (--flipIn <= 0) {
-				flipIn = 140 + random.nextInt(200);
+				flipIn = between(p5.turnMinSeconds, p5.turnMaxSeconds);
 				turn = -turn; // it doubles back
 			}
 		}
@@ -143,7 +143,8 @@ public final class SunderedHalo extends Entity implements GeoEntity {
 		if (out) {
 			angle += turn * speed / r;
 		}
-		Vec3 want = new Vec3(middle.x + Math.cos(angle) * r, Arena.SURFACE + 30 + 10 * Math.sin(bob) - getBbHeight() / 2, middle.z + Math.sin(angle) * r);
+		Vec3 want = new Vec3(middle.x + Math.cos(angle) * r, Arena.SURFACE + p5.haloHeight + p5.haloHeightSwing * Math.sin(bob) - getBbHeight() / 2,
+				middle.z + Math.sin(angle) * r);
 		Vec3 to = want.subtract(position());
 		double d = to.length();
 		if (!out && d < 3) {
@@ -156,6 +157,12 @@ public final class SunderedHalo extends Entity implements GeoEntity {
 		if (tickCount % 30 == 0) {
 			level.playSound(null, blockPosition(), SoundEvents.BEACON_AMBIENT, SoundSource.HOSTILE, 4f, anchored() ? 0.6f : 1.7f);
 		}
+	}
+
+	/** A wait of somewhere between these, in ticks. */
+	private int between(double minSeconds, double maxSeconds) {
+		int min = MetaConfig.ticks(minSeconds), max = MetaConfig.ticks(maxSeconds);
+		return min + random.nextInt(Math.max(1, max - min + 1));
 	}
 
 	private void anchor(ServerLevel level, Fight f, ServerPlayer by) {
@@ -178,7 +185,7 @@ public final class SunderedHalo extends Entity implements GeoEntity {
 			Vec3 away = position().subtract(by.position());
 			turn = tangent.dot(away) >= 0 ? 1 : -1;
 		}
-		burstTicks = 40;
+		burstTicks = MetaConfig.ticks(Metacelestial.config.phase5.releaseBurstSeconds);
 		flareIn = 200;
 		flipIn = 200;
 		level.playSound(null, blockPosition(), SoundEvents.CHAIN_BREAK, SoundSource.HOSTILE, 8f, 0.6f);
@@ -200,7 +207,7 @@ public final class SunderedHalo extends Entity implements GeoEntity {
 		}
 		Vec3 at = center();
 		if (!anchored()) {
-			if (by.position().distanceTo(at) > TAG_RANGE) {
+			if (by.position().distanceTo(at) > Metacelestial.config.phase5.tagRange) {
 				// too far to tag: it has to be caught first
 				level.sendParticles(net.minecraft.core.particles.ParticleTypes.ENCHANTED_HIT, at.x, at.y, at.z, 6, 1, 1, 1, 0.1);
 				if (tickCount - hintTick > 60) {

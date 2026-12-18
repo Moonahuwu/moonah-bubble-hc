@@ -51,13 +51,16 @@ public final class FallenStars {
 		FallenStarEntity entity;
 		GameType mode;
 		int left;
+		/** How much of a tick of its clock has gone by (Grace makes the clock slow). */
+		double spent;
 		boolean self;
 		ServerLevel level;
 	}
 
 	private static final Map<UUID, Star> STARS = new HashMap<>();
-	private static final Set<UUID> USED_THIS_PHASE = new HashSet<>();
-	private static final Set<UUID> USED_SELF = new HashSet<>();
+	/** How many times each player has been brought back this phase, and has got up alone this fight. */
+	private static final Map<UUID, Integer> USED_THIS_PHASE = new HashMap<>();
+	private static final Map<UUID, Integer> USED_SELF = new HashMap<>();
 	/** Nothing hurts these players until this server tick. */
 	private static final Map<UUID, Integer> SHIELD = new HashMap<>();
 
@@ -97,7 +100,7 @@ public final class FallenStars {
 				Star s = STARS.remove(p.getUUID());
 				if (s != null) {
 					p.setGameMode(s.mode);
-					p.setHealth(Math.max(1f, p.getMaxHealth() * 0.4f));
+					p.setHealth(Math.max(1f, p.getMaxHealth() * (float) (Metacelestial.config.reviveHealthPct / 100)));
 					if (s.entity != null) {
 						s.entity.discard();
 					}
@@ -147,8 +150,9 @@ public final class FallenStars {
 			return true;
 		}
 		boolean alone = f.live().size() <= 1;
-		if (alone ? USED_SELF.contains(id) : USED_THIS_PHASE.contains(id)) {
-			return false; // already brought back: this one is real
+		if (alone ? USED_SELF.getOrDefault(id, 0) >= Metacelestial.config.revivesSolo
+				: USED_THIS_PHASE.getOrDefault(id, 0) >= Metacelestial.config.revivesPerPhase) {
+			return false; // already brought back (as often as the settings allow): this one is real
 		}
 		ServerLevel level = p.serverLevel();
 		Star s = new Star();
@@ -156,7 +160,7 @@ public final class FallenStars {
 		s.level = level;
 		s.mode = p.gameMode.getGameModeForPlayer();
 		s.self = alone;
-		s.left = alone ? 100 : Metacelestial.config.reviveWindowSeconds * 20;
+		s.left = alone ? moonahmc.metacelestial.MetaConfig.ticks(Metacelestial.config.reviveSoloSeconds) : Metacelestial.config.reviveWindowSeconds * 20;
 		FallenStarEntity star = new FallenStarEntity(Content.FALLEN_STAR.get(), level);
 		star.setPos(p.getX(), Math.max(p.getY(), Arena.FLOOR + 0.5) + 0.2, p.getZ());
 		star.set(id, p.getGameProfile().getName(), s.left, alone);
@@ -204,7 +208,7 @@ public final class FallenStars {
 			}
 			if (s.self) {
 				if (--s.left <= 0) {
-					USED_SELF.add(s.player);
+					USED_SELF.merge(s.player, 1, Integer::sum);
 					revive(s, p, true);
 				} else {
 					s.entity.left(s.left);
@@ -214,17 +218,20 @@ public final class FallenStars {
 			List<ServerPlayer> live = f == null ? List.of() : f.live();
 			boolean touched = false;
 			for (ServerPlayer mate : live) {
-				if (mate != p && mate.getBoundingBox().inflate(1.6).intersects(s.entity.getBoundingBox())) {
+				if (mate != p && mate.getBoundingBox().inflate(Metacelestial.config.reviveTouchRange).intersects(s.entity.getBoundingBox())) {
 					touched = true;
 					break;
 				}
 			}
 			if (touched) {
-				USED_THIS_PHASE.add(s.player);
+				USED_THIS_PHASE.merge(s.player, 1, Integer::sum);
 				revive(s, p, true);
 				continue;
 			}
-			if (!grace || now % 2 == 0) {
+			// the wheel's Grace: the star's clock runs slow (half as fast, by default)
+			s.spent += grace ? 1 / Metacelestial.config.reviveGraceMult : 1;
+			while (s.spent >= 1) {
+				s.spent--;
 				s.left--;
 			}
 			// nobody left standing to touch it
@@ -252,8 +259,8 @@ public final class FallenStars {
 	private static void revive(Star s, ServerPlayer p, boolean fanfare) {
 		restore(s, p);
 		Collapse.clear(p); // you get up with your whole maximum health
-		p.setHealth(Math.max(1f, p.getMaxHealth() * 0.4f));
-		SHIELD.put(s.player, p.getServer().getTickCount() + 40);
+		p.setHealth(Math.max(1f, p.getMaxHealth() * (float) (Metacelestial.config.reviveHealthPct / 100)));
+		SHIELD.put(s.player, p.getServer().getTickCount() + (int) Math.round(Metacelestial.config.reviveShieldSeconds * 20));
 		if (fanfare) {
 			ServerLevel level = p.serverLevel();
 			Net.burst(level, Net.FLASH, p.position().add(0, 1, 0), 4, Palette.MINT);

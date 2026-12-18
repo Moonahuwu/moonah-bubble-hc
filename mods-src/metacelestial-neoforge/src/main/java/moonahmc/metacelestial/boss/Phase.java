@@ -62,7 +62,7 @@ abstract class Phase {
 
 	/** Health reached the floor. */
 	void floorReached() {
-		f.setPhase(f.phase + 1);
+		f.advance();
 	}
 
 	/** /metacelestial gate solve */

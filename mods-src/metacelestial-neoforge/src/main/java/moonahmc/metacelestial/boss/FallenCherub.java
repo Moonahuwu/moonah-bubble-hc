@@ -33,6 +33,11 @@ public final class FallenCherub extends Monster {
 		orbit = random.nextDouble() * Math.PI * 2; // its wings are the renderer's: it wears nothing
 	}
 
+	/** The experience it leaves (cherubs.xp). */
+	void xp(int points) {
+		xpReward = points;
+	}
+
 	@Override
 	protected void registerGoals() {
 	}
@@ -60,8 +65,9 @@ public final class FallenCherub extends Monster {
 			return;
 		}
 		setTarget(target);
-		fly(new Vec3(target.getX() + Math.cos(orbit) * 11, Math.max(Arena.SURFACE + 4, target.getY() + 5 + Math.sin(orbit * 2.3) * 1.5),
-				target.getZ() + Math.sin(orbit) * 11));
+		double out = Metacelestial.config.cherubs.orbitRadius, up = Metacelestial.config.cherubs.orbitHeight;
+		fly(new Vec3(target.getX() + Math.cos(orbit) * out, Math.max(Arena.SURFACE + 4, target.getY() + up + Math.sin(orbit * 2.3) * 1.5),
+				target.getZ() + Math.sin(orbit) * out));
 		getLookControl().setLookAt(target, 30, 30);
 		float yaw = (float) Mth.wrapDegrees(Math.toDegrees(Math.atan2(target.getZ() - getZ(), target.getX() - getX())) - 90);
 		setYRot(yaw);

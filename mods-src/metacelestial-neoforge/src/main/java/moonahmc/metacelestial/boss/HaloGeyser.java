@@ -28,9 +28,15 @@ import net.minecraft.world.phys.Vec3;
  * leaves it alone.
  */
 public final class HaloGeyser extends Entity {
-	public static final double RADIUS = 2.5;
-	/** How high the updraft catches you. */
-	public static final double COLUMN = 9;
+	/** How wide it is (geyserRadius). */
+	public static double radius(Level level) {
+		return Metacelestial.cfg(level).geyserRadius;
+	}
+
+	/** How high the updraft catches you (geyserColumnHeight). */
+	public static double column(Level level) {
+		return Metacelestial.cfg(level).geyserColumnHeight;
+	}
 	private static final EntityDataAccessor<Boolean> READY = SynchedEntityData.defineId(HaloGeyser.class, EntityDataSerializers.BOOLEAN);
 
 	private int cooldown;
@@ -79,7 +85,7 @@ public final class HaloGeyser extends Entity {
 		super.tick();
 		if (!(level() instanceof ServerLevel level)) {
 			if (ready() && tickCount % 2 == 0) {
-				double a = random.nextDouble() * Math.PI * 2, r = random.nextDouble() * RADIUS;
+				double a = random.nextDouble() * Math.PI * 2, r = random.nextDouble() * radius(level());
 				level().addParticle(ParticleTypes.END_ROD, getX() + Math.cos(a) * r, getY() + 0.1, getZ() + Math.sin(a) * r, 0, 0.25 + random.nextDouble() * 0.2, 0);
 			}
 			return;
@@ -101,7 +107,8 @@ public final class HaloGeyser extends Entity {
 				continue;
 			}
 			double dx = p.getX() - getX(), dz = p.getZ() - getZ();
-			if (dx * dx + dz * dz <= RADIUS * RADIUS && p.getY() >= getY() - 1.2 && p.getY() <= getY() + COLUMN) {
+			double radius = radius(level);
+			if (dx * dx + dz * dz <= radius * radius && p.getY() >= getY() - 1.2 && p.getY() <= getY() + column(level)) {
 				launch(level, p);
 				return;
 			}
@@ -120,12 +127,12 @@ public final class HaloGeyser extends Entity {
 		level.sendParticles(ParticleTypes.END_ROD, at.x, at.y + 1, at.z, 40, 1.0, 2.0, 1.0, 0.3);
 		level.sendParticles(ParticleTypes.SPLASH, at.x, at.y + 0.2, at.z, 60, 1.4, 0.2, 1.4, 0.4);
 		level.playSound(null, blockPosition(), SoundEvents.TRIDENT_RIPTIDE_3.value(), SoundSource.NEUTRAL, 1.4f, 1.2f);
-		Net.near(level, at, 128, new Net.Burst(Net.RIPPLE, at.x, at.y, at.z, (float) RADIUS * 2, 0xCCF5AC));
+		Net.near(level, at, 128, new Net.Burst(Net.RIPPLE, at.x, at.y, at.z, (float) radius(level) * 2, 0xCCF5AC));
 	}
 
 	@Override
 	public AABB getBoundingBoxForCulling() {
-		return getBoundingBox().expandTowards(0, COLUMN + 30, 0);
+		return getBoundingBox().inflate(Math.max(0, radius(level()) - 2.5), 0, Math.max(0, radius(level()) - 2.5)).expandTowards(0, column(level()) + 30, 0);
 	}
 
 	@Override

@@ -114,16 +114,45 @@ final class P6Wheel extends Phase {
 	}
 
 	private Vec3 pointerAt() {
-		return f.boss.center().add(0, 10.5, 0);
+		return f.boss.center().add(0, cfg().phase6.pointerHeight, 0);
+	}
+
+	/** What a spin starts on: by the wheel's chances, and never Bust after bustPityAfter of them in a row. */
+	private int pick() {
+		double[] chance = cfg().phase6.chances.list();
+		int pity = cfg().phase6.bustPityAfter;
+		if (pity > 0 && busts >= pity) {
+			double rest = 0;
+			for (int i = 0; i < chance.length; i++) {
+				rest += i == BUST ? 0 : chance[i];
+			}
+			if (rest > 0) {
+				chance[BUST] = 0; // pity (unless Bust is all the wheel has)
+			}
+		}
+		double sum = 0;
+		for (double c : chance) {
+			sum += c;
+		}
+		double roll = f.random.nextDouble() * sum;
+		int last = 0;
+		for (int i = 0; i < chance.length; i++) {
+			if (chance[i] <= 0) {
+				continue;
+			}
+			last = i;
+			roll -= chance[i];
+			if (roll < 0) {
+				return i;
+			}
+		}
+		return last;
 	}
 
 	private void startSpin() {
 		spinIn = Metacelestial.config.phase6SpinInterval * 20;
 		spinning = spinFull = ticks(cfg().phase6.spinSeconds);
-		result = f.random.nextInt(6);
-		if (busts >= 2 && result == BUST) {
-			result = (result + 1 + f.random.nextInt(5)) % 6; // pity
-		}
+		result = pick();
 		nudged.clear();
 		pointer = MetaTarget.spawn(f, MetaTarget.POINTER, 0, pointerAt());
 		f.sound(SoundEvents.BEACON_POWER_SELECT, 1.0f);
@@ -141,7 +170,14 @@ final class P6Wheel extends Phase {
 			return;
 		}
 		nudged.put(by.getUUID(), f.phaseTicks);
-		result = (result + 1) % 6;
+		// one segment on, past whatever the settings took off the wheel
+		double[] chance = cfg().phase6.chances.list();
+		for (int i = 0; i < 6; i++) {
+			result = (result + 1) % 6;
+			if (chance[result] > 0) {
+				break;
+			}
+		}
 		f.level.playSound(null, target.blockPosition(), SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.HOSTILE, 5f, 0.7f + result * 0.12f);
 		Net.burst(f.level, Net.RIPPLE, target.center(), 2.5, COLORS[result]);
 		f.sync();
@@ -180,12 +216,15 @@ final class P6Wheel extends Phase {
 	private void tickOutcome() {
 		switch (active) {
 			case JACKPOT -> {
-				if (activeTicks % 8 == 0) {
+				int gone = activeFull - activeTicks;
+				double xp = cfg().phase6.jackpotXpSeconds, bone = cfg().phase6.jackpotBoneSeconds;
+				if (xp > 0 && gone % ticks(xp) == 0) {
 					Vec3 c = f.boss.center();
 					double a = f.random.nextDouble() * Math.PI * 2, r = 3 + f.random.nextDouble() * 9;
 					f.level.addFreshEntity(new ExperienceOrb(f.level, c.x + Math.cos(a) * r, c.y + 4, c.z + Math.sin(a) * r, 2 + f.random.nextInt(5)));
 				}
-				if (activeTicks % 140 == 70) {
+				// the first half-way to the second, so a short Jackpot still gives one
+				if (bone > 0 && gone % ticks(bone) == ticks(bone) / 2) {
 					BoneParticles.drop(f.level, f.boss.center().add(f.random.nextDouble() * 8 - 4, -2, f.random.nextDouble() * 8 - 4));
 				}
 			}
@@ -280,13 +319,14 @@ final class P6Wheel extends Phase {
 		return false;
 	}
 
-	/** Three bosses in a triangle; the real one is at a spot nobody saw it go to. */
+	/** Three bosses in a triangle (two copies, by default: phase6.mirrorCopies); the real one is at a spot nobody saw it go to. */
 	private void mirror() {
 		double start = f.random.nextDouble() * Math.PI * 2;
-		int real = f.random.nextInt(3);
-		Vec3 c = new Vec3(f.boss.getX(), Arena.SURFACE + Fight.HOVER, f.boss.getZ());
-		for (int i = 0; i < 3; i++) {
-			double a = start + Math.PI * 2 * i / 3;
+		int all = cfg().phase6.mirrorCopies + 1;
+		int real = f.random.nextInt(all);
+		Vec3 c = new Vec3(f.boss.getX(), Arena.SURFACE + Fight.hover(), f.boss.getZ());
+		for (int i = 0; i < all; i++) {
+			double a = start + Math.PI * 2 * i / all;
 			Vec3 at = c.add(Math.cos(a) * cfg().phase6.mirrorDistance, 0, Math.sin(a) * cfg().phase6.mirrorDistance);
 			Net.burst(f.level, Net.FLASH, at.add(0, 2.6, 0), 7, Palette.BONE);
 			if (i == real) {

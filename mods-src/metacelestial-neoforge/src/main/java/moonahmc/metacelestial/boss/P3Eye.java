@@ -1,5 +1,6 @@
 package moonahmc.metacelestial.boss;
 
+import moonahmc.metacelestial.MetaConfig;
 import moonahmc.metacelestial.Metacelestial;
 import moonahmc.metacelestial.Net;
 import moonahmc.metacelestial.Palette;
@@ -28,7 +29,6 @@ import java.util.UUID;
  * Skulls, halo slashes and twin beams keep coming meanwhile, so the others have something to do.
  */
 final class P3Eye extends Phase {
-	private static final int BLINK = 12;
 	private MetaTarget eye;
 	private ServerPlayer watched;
 	private UUID last;
@@ -53,7 +53,7 @@ final class P3Eye extends Phase {
 
 	@Override
 	void start() {
-		hold = new Vec3(f.anchor.x, Arena.SURFACE + Fight.HOVER + 3, f.anchor.z);
+		hold = new Vec3(f.anchor.x, Arena.SURFACE + Fight.hover() + cfg().phase3.hoverAbove, f.anchor.z);
 		needed = Math.max(1, Metacelestial.config.phase3EyeHits + Metacelestial.config.phase3EyeHitsPerPlayer * f.n);
 		next();
 		offset = offsetGoal = spot(null);
@@ -74,7 +74,9 @@ final class P3Eye extends Phase {
 				: Math.atan2(watched.getZ() - f.boss.getZ(), watched.getX() - f.boss.getX());
 		Vec3 best = null;
 		for (int i = 0; i < 12; i++) {
-			double yaw = toward + (f.random.nextDouble() - 0.5) * Math.toRadians(150), up = Math.toRadians(10 + f.random.nextDouble() * 45);
+			MetaConfig.Phase3 c = cfg().phase3;
+			double yaw = toward + (f.random.nextDouble() - 0.5) * Math.toRadians(c.spreadDegrees);
+			double up = Math.toRadians(c.riseMinDegrees + f.random.nextDouble() * (c.riseMaxDegrees - c.riseMinDegrees));
 			Vec3 v = new Vec3(Math.cos(yaw) * Math.cos(up), Math.sin(up), Math.sin(yaw) * Math.cos(up)).scale(cfg().phase3.eyeDistance);
 			if (from == null || v.distanceTo(from) > 6) {
 				return v;
@@ -99,7 +101,8 @@ final class P3Eye extends Phase {
 		}
 		watched = all.get((at + 1) % all.size());
 		last = watched.getUUID();
-		gazeFull = gaze = (int) Math.round((f.solo() ? Metacelestial.config.phase3EyeSoloSeconds : Metacelestial.config.phase3EyeSeconds) * 20) + BLINK;
+		gazeFull = gaze = (int) Math.round((f.solo() ? Metacelestial.config.phase3EyeSoloSeconds : Metacelestial.config.phase3EyeSeconds) * 20)
+				+ ticks(cfg().phase3.blinkSeconds);
 		Net.to(watched, new Net.Banner("metacelestial.banner.eye_you", Palette.GOLD, 50));
 		watched.playNotifySound(SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.HOSTILE, 1f, 0.7f);
 	}
@@ -136,8 +139,8 @@ final class P3Eye extends Phase {
 			eye.dir(to.lengthSqr() < 0.01 ? new Vec3(0, 0, -1) : to.normalize());
 			if (--gaze <= 0) {
 				gazeLands(at);
-			} else if (gaze == 40) {
-				// two seconds left: it tells you
+			} else if (cfg().phase3.gazeWarnSeconds > 0 && gaze == ticks(cfg().phase3.gazeWarnSeconds)) {
+				// two seconds left (gazeWarnSeconds): it tells you
 				watched.playNotifySound(SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.HOSTILE, 1f, 0.5f);
 			}
 		} else {
@@ -166,7 +169,7 @@ final class P3Eye extends Phase {
 
 	/** It blinks, goes somewhere else and looks at the next player. */
 	private void move() {
-		blink = BLINK;
+		blink = ticks(cfg().phase3.blinkSeconds);
 		next();
 		offsetGoal = spot(offset);
 		f.sync();

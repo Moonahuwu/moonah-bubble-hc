@@ -32,8 +32,9 @@ import net.minecraft.world.phys.Vec3;
  * down for good: no attacks, no Veil, triple damage.
  */
 final class P7Singularity extends Phase {
-	static final int TRANSITION = 120;
-	private int transition = TRANSITION;
+	/** How long becoming the Singularity takes (phase7.transitionSeconds), in ticks. */
+	private final int transitionFull = ticks(cfg().phase7.transitionSeconds);
+	private int transition = transitionFull;
 	private boolean veil;
 	private int veilDown;
 	/** What the Veil has devoured, as a share of the boss's health. */
@@ -75,12 +76,12 @@ final class P7Singularity extends Phase {
 
 	@Override
 	void start() {
-		hold = new Vec3(f.anchor.x, Arena.SURFACE + Fight.HOVER, f.anchor.z);
+		hold = new Vec3(f.anchor.x, Arena.SURFACE + Fight.hover(), f.anchor.z);
 		f.placeGeysers(false);
 		f.boss.anim("phase", "transform");
 		f.sound(SoundEvents.END_PORTAL_SPAWN, 0.5f);
 		Net.banner(f.level, "metacelestial.banner.singularity", Palette.WOUND, 160);
-		attackIn = TRANSITION + ticks(cfg().phase7.attacks.firstSeconds);
+		attackIn = transitionFull + ticks(cfg().phase7.attacks.firstSeconds);
 		hunterIn = ticks(cfg().fieldHunter.everySeconds);
 		collapseIn = ticks(cfg().eventHorizon.firstSeconds);
 	}
@@ -89,21 +90,25 @@ final class P7Singularity extends Phase {
 	Vec3 hover() {
 		if (transition > 0) {
 			// up at the hole for the first two thirds, then back down
-			return transition > TRANSITION / 3 ? hold.add(Arena.HOLE_DIR.scale(55)) : hold;
+			return transition > transitionFull / 3 ? hold.add(Arena.HOLE_DIR.scale(cfg().phase7.transitionRise)) : hold;
 		}
-		return guardDown ? new Vec3(f.boss.getX(), Arena.SURFACE + 4, f.boss.getZ()) : null;
+		return guardDown ? new Vec3(f.boss.getX(), Arena.SURFACE + cfg().phase7.guardDownHeight, f.boss.getZ()) : null;
 	}
 
 	@Override
 	double hoverSpeed() {
-		return transition > 0 ? 1.6 : 0.3;
+		if (transition <= 0) {
+			return 0.3;
+		}
+		// fast enough to be up there and back in the time it has (1.6 blocks a tick with the default 55 blocks and 6 seconds)
+		return Math.max(0.3, cfg().phase7.transitionRise / Math.max(1.0, transitionFull * 2 / 3.0) * 2.33);
 	}
 
 	@Override
 	void tick() {
 		if (transition > 0) {
 			transition--;
-			f.skyDim = Math.min(1f, 1f - transition / (float) TRANSITION);
+			f.skyDim = Math.min(1f, 1f - transition / (float) transitionFull);
 			if (transition == 0) {
 				veil = true;
 				f.skyDim = 1;

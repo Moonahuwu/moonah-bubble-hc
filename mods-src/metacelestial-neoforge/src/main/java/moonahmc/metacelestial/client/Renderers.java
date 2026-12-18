@@ -293,7 +293,8 @@ final class Renderers {
 		public void render(MetaIllusion entity, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
 			pose.pushPose();
 			pose.mulPose(Axis.YP.rotationDegrees(180f - Mth.rotLerp(partialTick, entity.yRotO, entity.getYRot())));
-			pose.scale(-WITHER_SCALE, -WITHER_SCALE, WITHER_SCALE);
+			float size = WITHER_SCALE * entity.size(); // as big as the real one (bossScale)
+			pose.scale(-size, -size, size);
 			pose.translate(0f, -1.501f, 0f);
 			model.pose(entity.tickCount + partialTick + entity.getId() * 13, 0, 8, null, partialTick);
 			model.renderToBuffer(pose, buffers.getBuffer(model.renderType(Remix.wither())), lit(), OverlayTexture.NO_OVERLAY);
@@ -354,9 +355,9 @@ final class Renderers {
 		private static final ResourceLocation PALE = ResourceLocation.withDefaultNamespace("textures/entity/wither/wither_invulnerable.png");
 		private final SkullModel model;
 
-		/** How many times the game's skull (half a block) it is drawn. */
+		/** How many times the game's skull (half a block) it is drawn: by how big the settings make it to hit (skulls.size, skulls.cometSize). */
 		static float scale(MetaSkull entity) {
-			return entity.kind() == MetaSkull.COMET ? 4.2f : 1.5f;
+			return entity.kind() == MetaSkull.COMET ? 4.2f * entity.getBbWidth() / 2.6f : 1.5f * entity.getBbWidth() / 0.9f;
 		}
 
 		/** Its turn round the upright, in degrees as the skull model counts them. */

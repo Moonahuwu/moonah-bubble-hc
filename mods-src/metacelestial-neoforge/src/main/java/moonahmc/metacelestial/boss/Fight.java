@@ -54,9 +54,6 @@ public final class Fight {
 	private static int idleTicks;
 	/** Keeps the chunks round the boss (and the Halo) ticking when every player is far away. */
 	private static final TicketType<ChunkPos> TICKET = TicketType.create("metacelestial_fight", Comparator.comparingLong(ChunkPos::toLong), 60);
-	/** How far over the sea the boss likes to float. */
-	public static final double HOVER = 9;
-	public static final int ENTRANCE_TICKS = 200, DEATH_TICKS = 160;
 	private static final String PLAYER_TAG = "metacelestial_fight";
 
 	public final ServerLevel level;
@@ -74,6 +71,8 @@ public final class Fight {
 	public Vec3 anchor;
 	public int ticks, phaseTicks;
 	int entering;
+	/** How long the entrance and the death take, in ticks: read from the settings when each begins. */
+	private int entranceFull = 200, deathFull = 160;
 	/** A debug switch: nothing moves on. */
 	boolean frozen;
 	int dying;
@@ -107,9 +106,33 @@ public final class Fight {
 		return current;
 	}
 
-	/** The health phase `number` starts at, as a share (the phase...HealthPct settings). */
+	/** How far over the sea the boss likes to float (bossHoverHeight). */
+	public static double hover() {
+		return Metacelestial.config.bossHoverHeight;
+	}
+
+	/**
+	 * The health phase `number` starts at, as a share (the phase...HealthPct settings). A phase that comes after ones
+	 * that are switched off starts where the first of those would have: it has their share of the health too.
+	 */
 	static double ceiling(int number) {
-		return Metacelestial.config.phaseStart(number);
+		MetaConfig c = Metacelestial.config;
+		int from = Math.max(1, Math.min(7, number));
+		while (from > 1 && !c.phaseOn(from - 1)) {
+			from--;
+		}
+		return c.phaseStart(from);
+	}
+
+	/** The settings were read again or changed: what a fight that's going took from them when it began is taken again. */
+	public static void configChanged() {
+		Fight f = current;
+		if (f == null || f.boss == null) {
+			return;
+		}
+		attribute(f.boss, net.minecraft.world.entity.ai.attributes.Attributes.ARMOR, Metacelestial.config.bossArmor);
+		attribute(f.boss, net.minecraft.world.entity.ai.attributes.Attributes.SCALE, Metacelestial.config.bossScale);
+		f.maxHp = f.maxFor(f.n); // the health is a share, so the bar stays where it is
 	}
 
 	/** Give something this fight summons the number the config has for one of its attributes. */
@@ -180,19 +203,22 @@ public final class Fight {
 		f.anchor = new Vec3(anchor.x, Arena.SURFACE, anchor.z);
 		f.n = Math.max(1, arena.players().size());
 		f.maxHp = f.maxFor(f.n);
-		Vec3 rest = f.anchor.add(0, HOVER, 0);
+		MetaConfig c = Metacelestial.config;
+		// the first phase the fight has (any but the seventh can be switched off)
+		f.phase = s.phase = c.phaseFrom(1);
+		Vec3 rest = f.anchor.add(0, hover(), 0);
 		if (entrance) {
-			f.entering = ENTRANCE_TICKS;
-			f.entranceFrom = rest.add(Arena.HOLE_DIR.scale(118));
+			f.entering = f.entranceFull = MetaConfig.ticks(c.bossEntranceSeconds);
+			f.entranceFrom = rest.add(Arena.HOLE_DIR.scale(c.bossEntranceDistance));
 			f.spawnBoss(f.entranceFrom);
-			Net.beam(arena, f.entranceFrom, rest.add(0, -HOVER, 0), 5, ENTRANCE_TICKS + 10, Palette.BONE);
+			Net.beam(arena, f.entranceFrom, rest.add(0, -hover(), 0), 5, f.entranceFull + 10, Palette.BONE);
 			arena.playSound(null, BlockPos.containing(rest), SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 6f, 0.6f);
 			Net.banner(arena, "metacelestial.banner.entrance", Palette.BONE, 120);
 		} else {
 			f.spawnBoss(rest);
 		}
 		current = f;
-		f.logic = Phase.create(f, 1);
+		f.logic = Phase.create(f, f.phase);
 		if (!entrance) {
 			f.startPhase();
 		}
@@ -231,6 +257,7 @@ public final class Fight {
 	private void spawnBoss(Vec3 at) {
 		boss = new MetaWither(Content.WITHER.get(), level);
 		attribute(boss, net.minecraft.world.entity.ai.attributes.Attributes.ARMOR, Metacelestial.config.bossArmor);
+		attribute(boss, net.minecraft.world.entity.ai.attributes.Attributes.SCALE, Metacelestial.config.bossScale);
 		boss.setPos(at.x, at.y, at.z);
 		keepLoaded(at, 4);
 		level.addFreshEntity(boss);
@@ -252,7 +279,8 @@ public final class Fight {
 	public static Vec3 arrival(ServerLevel arena, ServerPlayer p) {
 		Fight f = current;
 		if (f != null && f.boss != null && f.entering <= 0) {
-			return new Vec3(f.boss.getX(), Arena.SURFACE, f.boss.getZ() - 64); // 64 blocks north of it, facing it and the hole
+			// north of it (arrivalDistance), facing it and the hole
+			return new Vec3(f.boss.getX(), Arena.SURFACE, f.boss.getZ() - Metacelestial.config.arrivalDistance);
 		}
 		return new Vec3(0.5, Arena.SURFACE, 0.5);
 	}
@@ -260,7 +288,7 @@ public final class Fight {
 	/** Someone came in through a singularity: the fight starts if there isn't one. */
 	public static void arrived(ServerLevel arena, ServerPlayer p) {
 		if (current == null && !ArenaState.get(arena).active) {
-			begin(arena, new Vec3(0.5, Arena.SURFACE, 40.5), true);
+			begin(arena, new Vec3(0.5, Arena.SURFACE, 0.5 + Metacelestial.config.fightStartDistance), true);
 		}
 	}
 
@@ -337,7 +365,7 @@ public final class Fight {
 			maxHp = maxFor(n); // hp is a share, so the bar stays where it is
 		}
 		if (boss == null || boss.isRemoved()) {
-			Vec3 at = boss != null ? boss.position() : anchor.add(0, HOVER, 0);
+			Vec3 at = boss != null ? boss.position() : anchor.add(0, hover(), 0);
 			spawnBoss(at);
 		}
 		keepLoaded(boss.position(), 4);
@@ -394,9 +422,9 @@ public final class Fight {
 
 	private void tickEntrance() {
 		entering--;
-		double t = 1 - entering / (double) ENTRANCE_TICKS;
+		double t = 1 - entering / (double) Math.max(1, entranceFull);
 		double ease = 1 - Math.pow(1 - t, 2.2);
-		Vec3 rest = anchor.add(0, HOVER, 0);
+		Vec3 rest = anchor.add(0, hover(), 0);
 		Vec3 at = entranceFrom.lerp(rest, ease);
 		boss.setPos(at.x, at.y, at.z);
 		boss.setDeltaMovement(Vec3.ZERO);
@@ -447,7 +475,8 @@ public final class Fight {
 		}
 		if (focus == null || --focusTicks <= 0) {
 			focus = randomTarget();
-			focusTicks = 160 + random.nextInt(120);
+			int min = MetaConfig.ticks(Metacelestial.config.bossFocusMinSeconds), max = MetaConfig.ticks(Metacelestial.config.bossFocusMaxSeconds);
+			focusTicks = min + random.nextInt(Math.max(1, max - min + 1));
 		}
 	}
 
@@ -455,7 +484,7 @@ public final class Fight {
 		Vec3 want = nova.hold();
 		double speed = 0.5;
 		if (want == null && staggerTicks > 0) {
-			want = new Vec3(boss.getX(), Arena.SURFACE + 3.5, boss.getZ()); // it sags toward the water
+			want = new Vec3(boss.getX(), Arena.SURFACE + Metacelestial.config.bossStaggerHeight, boss.getZ()); // it sags toward the water
 			speed = 0.12;
 		}
 		if (want == null) {
@@ -463,8 +492,8 @@ public final class Fight {
 			speed = logic.hoverSpeed();
 		}
 		if (want == null) {
-			want = follow(16);
-			speed = 0.3;
+			want = follow(Metacelestial.config.bossFollowDistance);
+			speed = Metacelestial.config.bossFollowSpeed / 20;
 		}
 		boss.steer(want, speed);
 		ServerPlayer t = target();
@@ -481,7 +510,8 @@ public final class Fight {
 		}
 		Vec3 away = new Vec3(boss.getX() - t.getX(), 0, boss.getZ() - t.getZ());
 		away = away.lengthSqr() < 0.01 ? new Vec3(0, 0, 1) : away.normalize();
-		double y = Math.max(Arena.SURFACE + HOVER, Math.min(t.getY() + 4, Arena.SURFACE + 40)) + Math.sin(ticks * 0.05) * 1.2;
+		double y = Math.max(Arena.SURFACE + hover(), Math.min(t.getY() + 4, Arena.SURFACE + Metacelestial.config.bossFollowHeightMax))
+				+ Math.sin(ticks * 0.05) * 1.2;
 		return new Vec3(t.getX() + away.x * distance, y, t.getZ() + away.z * distance);
 	}
 
@@ -532,11 +562,19 @@ public final class Fight {
 		sync();
 	}
 
-	/** Move on (or, from the command, jump) to a phase. */
+	/** This phase's health is spent: on to the next phase the fight has. */
+	void advance() {
+		toPhase(Metacelestial.config.phaseFrom(phase + 1), false);
+	}
+
+	/** Jump to a phase (the command; also to one that's switched off). */
 	public void setPhase(int next) {
 		next = Math.max(1, Math.min(7, next));
+		toPhase(next, next != phase + 1);
+	}
+
+	private void toPhase(int next, boolean jump) {
 		logic.end();
-		boolean jump = next != phase + 1;
 		phase = next;
 		if (jump || hp > ceiling(phase)) {
 			hp = ceiling(phase);
@@ -585,8 +623,9 @@ public final class Fight {
 		double mid = (Metacelestial.config.phase5HaloOrbitMin + Metacelestial.config.phase5HaloOrbitMax) / 2;
 		for (int i = 0; i < count; i++) {
 			double a = start + Math.PI * 2 * i / count + (ring ? 0 : (random.nextDouble() - 0.5) * 0.6);
-			// spread over 40..120 blocks; under the Halo's orbit in phase 5
-			double r = ring ? mid : 40 + 80 * ((i * 5) % count) / (double) Math.max(1, count - 1);
+			// spread from geyserDistanceMin to geyserDistanceMax; under the Halo's orbit in phase 5
+			double near = Metacelestial.config.geyserDistanceMin, far = Metacelestial.config.geyserDistanceMax;
+			double r = ring ? mid : near + (far - near) * ((i * 5) % count) / (double) Math.max(1, count - 1);
 			geysers.add(HaloGeyser.spawn(this, anchor.x + Math.cos(a) * r, anchor.z + Math.sin(a) * r));
 		}
 	}
@@ -602,21 +641,25 @@ public final class Fight {
 	/** Every dyingStarsEverySeconds a pack of Dying Stars arrives near someone (never during a Nova or a stagger). */
 	private void tickStars() {
 		int every = Metacelestial.config.dyingStarsEverySeconds * 20;
-		if (every <= 0 || nova.charging() || staggerTicks > 0 || --starsIn > 0) {
+		if (every <= 0 || !Metacelestial.config.dyingStarsEnabled || nova.charging() || staggerTicks > 0 || --starsIn > 0) {
 			return;
 		}
 		starsIn = every;
 		stars();
 	}
 
-	/** Bring a pack in now: dyingStarsBase + one a player, never more than dyingStarsCap + two a player at once. */
+	/**
+	 * Bring a pack in now: dyingStarsBase + dyingStarsPerPlayer a player, never more than dyingStarsCap +
+	 * dyingStarsCapPerPlayer a player at once.
+	 */
 	public int stars() {
 		List<ServerPlayer> targets = targets();
 		if (targets.isEmpty()) {
 			return 0;
 		}
+		MetaConfig c = Metacelestial.config;
 		int have = level.getEntities(Content.DYING_STAR.get(), Entity::isAlive).size();
-		int count = Math.min(Metacelestial.config.dyingStarsBase + n, Metacelestial.config.dyingStarsCap + 2 * n - have);
+		int count = Math.min(c.dyingStarsBase + c.dyingStarsPerPlayer * n, c.dyingStarsCap + c.dyingStarsCapPerPlayer * n - have);
 		if (count <= 0) {
 			return 0;
 		}
@@ -627,12 +670,14 @@ public final class Fight {
 		sound(SoundEvents.WITHER_SKELETON_AMBIENT, 0.5f);
 		for (int i = 0; i < count; i++) {
 			ServerPlayer t = targets.get(i % targets.size());
-			double a = random.nextDouble() * Math.PI * 2, r = 13 + random.nextDouble() * 7;
+			double a = random.nextDouble() * Math.PI * 2;
+			double r = c.dyingStarSpawnMinDistance + random.nextDouble() * (c.dyingStarSpawnMaxDistance - c.dyingStarSpawnMinDistance);
 			Vec3 at = new Vec3(t.getX() + Math.cos(a) * r, Arena.SURFACE, t.getZ() + Math.sin(a) * r);
-			// a second of warning on the water, then it's there
+			// a warning on the water (a second, by default), then it's there
+			int warn = MetaConfig.ticks(c.dyingStarWarnSeconds);
 			later(1 + i * 5, () -> {
-				Net.telegraph(level, Net.CIRCLE, at, 1.4, 0, 0, 20, Palette.BONE);
-				later(20, () -> DyingStar.spawn(this, at));
+				Net.telegraph(level, Net.CIRCLE, at, 1.4, 0, 0, warn, Palette.BONE);
+				later(warn, () -> DyingStar.spawn(this, at));
 			});
 		}
 		return count;
@@ -668,8 +713,12 @@ public final class Fight {
 		if (dying > 0 || amount <= 0) {
 			return;
 		}
-		double mult = (staggerTicks > 0 ? staggerMult : 1) * logic.damageMult();
+		MetaConfig c = Metacelestial.config;
+		double mult = (staggerTicks > 0 ? staggerMult : 1) * logic.damageMult() * c.bossDamageTakenMult;
 		double share = amount * mult / maxHp;
+		if (c.bossHitCapPct > 0) {
+			share = Math.min(share, c.bossHitCapPct / 100); // no hit takes more than this much of its whole health
+		}
 		nova.bossDamaged(share);
 		double floor = logic.floor();
 		hp = Math.max(floor, hp - share);
@@ -694,12 +743,13 @@ public final class Fight {
 
 	// ------------------------------------------------------------------ the end
 
-	/** Health reached nothing with the guard down: about 8 seconds of dying. */
+	/** Health reached nothing with the guard down: bossDeathSeconds (8, by default) of dying. */
 	void startDeath() {
 		if (dying > 0) {
 			return;
 		}
 		dying = 1;
+		deathFull = MetaConfig.ticks(Metacelestial.config.bossDeathSeconds);
 		hp = 0;
 		tasks.clear();
 		logic.end();
@@ -716,23 +766,25 @@ public final class Fight {
 		dying++;
 		boss.setDeltaMovement(Vec3.ZERO);
 		Vec3 c = boss.center();
-		if (dying == 30 || dying == 60 || dying == 90) {
+		// its three rings go at three, six and nine sixteenths of the way through
+		int ring = Math.max(1, deathFull * 3 / 16);
+		if (dying == ring || dying == ring * 2 || dying == ring * 3) {
 			// the rings go, one after another, into gold shards
 			Net.burst(level, Net.SHATTER, c.add(0, 2.5, 0), 6, Palette.GOLD);
 			level.playSound(null, boss.blockPosition(), SoundEvents.GLASS_BREAK, SoundSource.HOSTILE, 6f, 0.5f);
 			level.playSound(null, boss.blockPosition(), SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.HOSTILE, 6f, 0.7f);
 		}
-		if (dying > 90 && dying % 6 == 0) {
+		if (dying > ring * 3 && dying % 6 == 0) {
 			Net.burst(level, Net.FLASH, c.add((random.nextDouble() - 0.5) * 3, (random.nextDouble() - 0.5) * 4, (random.nextDouble() - 0.5) * 3), 2.5, Palette.BONE);
 		}
-		if (dying == DEATH_TICKS - 20) {
+		if (dying == deathFull - 20) {
 			Net.burst(level, Net.IMPLODE, c, 14, Palette.BONE);
 			level.playSound(null, boss.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 8f, 0.5f);
 		}
 		if (dying % 5 == 0) {
 			sync();
 		}
-		if (dying >= DEATH_TICKS) {
+		if (dying >= deathFull) {
 			win();
 		}
 	}
@@ -773,14 +825,39 @@ public final class Fight {
 			}
 			hearts++;
 		}
-		// what it leaves (a placeholder trophy for each fighter, and the egg, so it can be done again): hanging just over
-		// the bedrock ring, where you can walk up and take it. Not nearer the middle: the way home would take you first.
-		// The egg is at the north of the ring (the side everyone arrives from), the hearts to both sides of it.
-		loot(new ItemStack(Content.EGG_ITEM.get()), ringSpot(at, 0));
-		for (int i = 0; i < Math.max(1, hearts); i++) {
-			loot(new ItemStack(Content.HEART.get()), ringSpot(at, (i % 2 == 0 ? 1 : -1) * (i / 2 + 1) * 0.42));
+		// what it leaves (the "rewards" settings: by default a placeholder trophy for each fighter, and the egg, so it can
+		// be done again): hanging just over the bedrock ring, where you can walk up and take it. Not nearer the middle: the
+		// way home would take you first. The egg is at the north of the ring (the side everyone arrives from), the rest to
+		// both sides of it.
+		MetaConfig.Rewards rewards = Metacelestial.config.rewards;
+		int fighters = Math.max(1, hearts);
+		List<ItemStack> drops = new ArrayList<>();
+		for (int i = 0; i < fighters * rewards.heartsPerFighter; i++) {
+			drops.add(new ItemStack(Content.HEART.get()));
 		}
-		ExperienceOrb.award(level, at.add(0, 6, 0), 600 * Math.max(1, hearts));
+		for (MetaConfig.Drop d : rewards.items) {
+			net.minecraft.resources.ResourceLocation id = net.minecraft.resources.ResourceLocation.tryParse(d.item);
+			net.minecraft.world.item.Item item = id == null ? null : net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(id).orElse(null);
+			if (item == null) {
+				Metacelestial.LOG.warn("config/metacelestial.json: rewards.items names \"{}\", and there's no such item", d.item);
+				continue;
+			}
+			int most = Math.max(1, new ItemStack(item).getMaxStackSize());
+			for (int left = d.count * (d.perFighter ? fighters : 1); left > 0 && drops.size() < 200; left -= most) {
+				drops.add(new ItemStack(item, Math.min(most, left)));
+			}
+		}
+		if (rewards.returnEgg) {
+			loot(new ItemStack(Content.EGG_ITEM.get()), ringSpot(at, 0));
+		}
+		// side by side round the ring; closer together when there are a lot of them, so they never come round to the egg
+		double step = Math.min(0.42, (Math.PI - 0.15) / ((drops.size() + 1) / 2 + 1));
+		for (int i = 0; i < drops.size(); i++) {
+			loot(drops.get(i), ringSpot(at, (i % 2 == 0 ? 1 : -1) * (i / 2 + 1) * step));
+		}
+		if (rewards.xpPerFighter > 0) {
+			ExperienceOrb.award(level, at.add(0, 6, 0), rewards.xpPerFighter * fighters);
+		}
 		finish(ArenaState.WON);
 	}
 
@@ -901,7 +978,7 @@ public final class Fight {
 		if (leashTicks > 40) {
 			flags |= Net.LEASH;
 		}
-		float gate = dying > 0 ? dying / (float) DEATH_TICKS : logic.gateProgress();
+		float gate = dying > 0 ? dying / (float) Math.max(1, deathFull) : logic.gateProgress();
 		Net.toLevel(level, new Net.FightState(true, boss.getId(), boss.getX(), boss.getY(), boss.getZ(), (byte) phase, (float) hp, (float) logic.floor(), flags,
 				logic.gate(), gate, nova.charge(), nova.staggerShare(), (float) nova.radius(), nova.meter(), n, logic.wheel(), logic.wheelLeft(),
 				logic.watched(), logic.patience(), skyDim));

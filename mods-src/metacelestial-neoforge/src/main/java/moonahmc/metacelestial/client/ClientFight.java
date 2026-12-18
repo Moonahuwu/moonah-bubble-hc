@@ -155,6 +155,10 @@ public final class ClientFight {
 			bannerKey = b.key();
 			bannerColor = b.color();
 			bannerTicks = bannerTotal = Math.max(20, b.ticks());
+		} else if (payload instanceof Net.Settings s) {
+			// what the server plays with: from now on that's what is drawn, whatever this computer's own file says
+			moonahmc.metacelestial.Metacelestial.synced = moonahmc.metacelestial.MetaConfig.parse(s.json());
+			moonahmc.metacelestial.Metacelestial.LOG.info("The server's settings for the Metacelestial Wither arrived ({} characters)", s.json().length());
 		}
 	}
 

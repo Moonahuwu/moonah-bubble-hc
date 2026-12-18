@@ -24,11 +24,11 @@ public final class AnomalyEntity extends Entity {
 	}
 
 	public double radius() {
-		return Metacelestial.config.anomalyRadius;
+		return Metacelestial.cfg(level()).anomalyRadius;
 	}
 
 	public int life() {
-		return Metacelestial.config.anomalySeconds * 20;
+		return Metacelestial.cfg(level()).anomalySeconds * 20;
 	}
 
 	@Override

@@ -52,9 +52,15 @@ public final class WorldFx {
 	static final List<NucleoBlockEntity> nucleos = new ArrayList<>();
 
 	private static final Vec3 X = new Vec3(1, 0, 0), Y = new Vec3(0, 1, 0), Z = new Vec3(0, 0, 1), WEST = new Vec3(-1, 0, 0);
-	/** The Orrery's four rings (the server's P2Orrery.RADII) and how near a node your crosshair takes it (its GRAB). */
-	private static final double[] ORRERY_RADII = {9, 14, 19, 24};
-	private static final double ORRERY_GRAB = 3.2;
+	/** The Orrery's four rings and how near a node your crosshair takes it: the server's phase2.ringRadii and phase2.grabDistance. */
+	private static double[] orreryRadii() {
+		return Metacelestial.seen().phase2.ringRadii;
+	}
+
+	private static double orreryGrab() {
+		return Metacelestial.seen().phase2.grabDistance;
+	}
+
 	private static final double[] WHEEL_RADII = {3.2, 6.4, 9.6};
 	private static final int[] WHEEL_COLORS = {Palette.GOLD, Palette.WOUND, Palette.MINT, Palette.ROYAL_ROT, Palette.BLUSH, Palette.BONE};
 	// what the ornament rings are doing
@@ -180,7 +186,7 @@ public final class WorldFx {
 			Vec3 c = Vec3.atCenterOf(be.getBlockPos());
 			double age = be.age + partial;
 			// it blinks before it starves
-			boolean starving = !be.fed && age > NucleoBlockEntity.STARVE_TICKS - 60;
+			boolean starving = !be.fed && age > be.starveTicks() - 60;
 			double a = starving ? 0.5 + 0.5 * Math.sin(age * 0.9) : 1;
 			field(c, be.radius(), a * Math.min(1, age / 12));
 			glow(c, 0.9, Palette.BONE, 0.5);
@@ -397,7 +403,7 @@ public final class WorldFx {
 		}
 		boolean ready = gy.ready();
 		double a = ready ? 1 : 0.28;
-		double y = p.y + 0.07, r = HaloGeyser.RADIUS;
+		double y = p.y + 0.07, r = Metacelestial.seen().geyserRadius, column = Metacelestial.seen().geyserColumnHeight;
 		int mint = Palette.MINT;
 		flat(g, p.x, y, p.z, r - 0.28, r, Draw.argb(mint, 0.9 * a), Draw.argb(mint, 0.9 * a));
 		flat(g, p.x, y, p.z, 0, r - 0.28, Draw.argb(mint, 0.05 * a), Draw.argb(mint, 0.22 * a));
@@ -414,7 +420,7 @@ public final class WorldFx {
 			double k = (time * 0.035 + i / 4.0) % 1.0;
 			double fade = Math.sin(k * Math.PI);
 			double rr = r * (0.9 - 0.25 * k);
-			flat(g, p.x, y + k * HaloGeyser.COLUMN, p.z, rr - 0.12, rr, Draw.argb(mint, 0.55 * fade), Draw.argb(mint, 0.55 * fade));
+			flat(g, p.x, y + k * column, p.z, rr - 0.12, rr, Draw.argb(mint, 0.55 * fade), Draw.argb(mint, 0.55 * fade));
 		}
 		int seg = 16;
 		for (int i = 0; i < seg; i++) {
@@ -422,8 +428,8 @@ public final class WorldFx {
 			int low = Draw.argb(mint, 0.14), high = Draw.argb(mint, 0);
 			Draw.v(g, p.x + Math.cos(a0) * rr, y, p.z + Math.sin(a0) * rr, low);
 			Draw.v(g, p.x + Math.cos(a1) * rr, y, p.z + Math.sin(a1) * rr, low);
-			Draw.v(g, p.x + Math.cos(a1) * rr * 0.7, y + HaloGeyser.COLUMN, p.z + Math.sin(a1) * rr * 0.7, high);
-			Draw.v(g, p.x + Math.cos(a0) * rr * 0.7, y + HaloGeyser.COLUMN, p.z + Math.sin(a0) * rr * 0.7, high);
+			Draw.v(g, p.x + Math.cos(a1) * rr * 0.7, y + column, p.z + Math.sin(a1) * rr * 0.7, high);
+			Draw.v(g, p.x + Math.cos(a0) * rr * 0.7, y + column, p.z + Math.sin(a0) * rr * 0.7, high);
 		}
 	}
 
@@ -515,22 +521,24 @@ public final class WorldFx {
 		switch (t.kind()) {
 			case MetaTarget.EYE -> eye(t, c, dir, on);
 			case MetaTarget.POINTER -> {
-				// the wheel's gold arrow, pointing down at the segment that wins
-				double bob = Math.sin(time * 0.4) * 0.15;
-				Vec3 tip = c.add(0, -1.0 + bob, 0);
+				// the wheel's gold arrow, pointing down at the segment that wins; as big as it is to hit (phase6.pointerSize)
+				double k = t.getBbWidth() / 2.2;
+				double bob = Math.sin(time * 0.4) * 0.15 * k;
+				Vec3 tip = c.add(0, -1.0 * k + bob, 0);
 				int col = Draw.argb(Palette.GOLD, 0.95);
-				Draw.quad(g, tip, c.add(-0.85, 0.75 + bob, 0), c.add(0, 0.45 + bob, 0), c.add(0.85, 0.75 + bob, 0), col);
-				Draw.quad(g, tip, c.add(0, 0.75 + bob, -0.85), c.add(0, 0.45 + bob, 0), c.add(0, 0.75 + bob, 0.85), col);
-				glow(c, 2.2, Palette.GOLD, 0.7);
-				sparkle(c.add(0, bob, 0), 1.5, Palette.BONE, 0.6);
+				Draw.quad(g, tip, c.add(-0.85 * k, 0.75 * k + bob, 0), c.add(0, 0.45 * k + bob, 0), c.add(0.85 * k, 0.75 * k + bob, 0), col);
+				Draw.quad(g, tip, c.add(0, 0.75 * k + bob, -0.85 * k), c.add(0, 0.45 * k + bob, 0), c.add(0, 0.75 * k + bob, 0.85 * k), col);
+				glow(c, 2.2 * k, Palette.GOLD, 0.7);
+				sparkle(c.add(0, bob, 0), 1.5 * k, Palette.BONE, 0.6);
 			}
 			default -> {
-				// the knot of a rot tether
+				// the knot of a rot tether; as big as it is to hit (phase5.tetherKnotSize)
+				double k = t.getBbWidth() / 1.8;
 				double beat = 1 + 0.2 * Math.sin(time * 0.6);
 				Vec3 u = Draw.side(dir), v = dir.cross(u);
-				ring(c, u, v, 0.7 * beat, 0.09, Palette.WOUND, 1);
-				Draw.cube(g, c, u, v, dir, 0.3 * beat, Draw.argb(Palette.BONE, 0.85));
-				glow(c, 1.8, Palette.WOUND, 0.75);
+				ring(c, u, v, 0.7 * k * beat, 0.09, Palette.WOUND, 1);
+				Draw.cube(g, c, u, v, dir, 0.3 * k * beat, Draw.argb(Palette.BONE, 0.85));
+				glow(c, 1.8 * k, Palette.WOUND, 0.75);
 			}
 		}
 	}
@@ -549,13 +557,15 @@ public final class WorldFx {
 		double left = s.active() && s.patience() >= 0 ? s.patience() : 1;
 		double urgent = Math.pow(1 - left, 2);
 		eyeOpen += ((blinking ? 0.05 : 1) - eyeOpen) * ease(1.4);
-		double size = 2.3, alpha = mine ? 1 : 0.8;
+		// as big as it is to hit (phase3.eyeSize)
+		double k = t.getBbWidth() / 5.0;
+		double size = 2.3 * k, alpha = mine ? 1 : 0.8;
 		double beat = 0.5 + 0.5 * Math.sin(time * (0.25 + 0.9 * urgent));
 		int rgb = Palette.mix(mine ? Palette.BONE : Palette.GOLD, Palette.WOUND, (float) (urgent * (0.45 + 0.55 * beat)));
 		Vec3 r = Draw.right, u = Draw.up;
 
 		// the lids: two arcs of one big circle each, meeting at the corners; they close on the middle when it blinks
-		double top = Math.max(0.06, 0.56 * size * eyeOpen);
+		double top = Math.max(0.06 * k, 0.56 * size * eyeOpen);
 		double big = (size * size + top * top) / (2 * top), drop = big - top, corner = Math.atan2(drop, size);
 		ring(c.subtract(u.scale(drop)), r, u, big, 0.09, corner, Math.PI - corner, rgb, alpha);
 		ring(c.add(u.scale(drop)), r, u, big, 0.09, Math.PI + corner, Math.PI * 2 - corner, rgb, alpha);
@@ -564,8 +574,8 @@ public final class WorldFx {
 		for (int i = 0; i < 5; i++) {
 			double a = Math.PI / 2 + (i - 2) * 0.24 * Math.min(1, eyeOpen + 0.4);
 			Vec3 d = r.scale(Math.cos(a)).add(u.scale(Math.sin(a)));
-			double length = (i == 2 ? 0.95 : i % 2 == 1 ? 0.7 : 0.5) * (0.4 + 0.6 * eyeOpen);
-			Draw.beam(g, above.add(d.scale(big + 0.3)), above.add(d.scale(big + 0.3 + length)), cam, 0.16, rgb, alpha);
+			double length = (i == 2 ? 0.95 : i % 2 == 1 ? 0.7 : 0.5) * (0.4 + 0.6 * eyeOpen) * k;
+			Draw.beam(g, above.add(d.scale(big + 0.3 * k)), above.add(d.scale(big + 0.3 * k + length)), cam, 0.16, rgb, alpha);
 		}
 		// a broken ring round the whole of it, turning: the same line the boss's own rings are drawn in
 		arcs(c, r, u, size * 1.55, 0.05, time * 0.02, 3, 0.4, rgb, alpha * 0.7);
@@ -598,7 +608,8 @@ public final class WorldFx {
 
 	/** Where on Orrery ring `ring` clock angle `a` is (0 = up, growing clockwise as you look at it from the north). */
 	private static Vec3 onClock(Vec3 c, int ring, double a) {
-		double r = ORRERY_RADII[Mth.clamp(ring, 0, ORRERY_RADII.length - 1)];
+		double[] radii = orreryRadii();
+		double r = radii[Mth.clamp(ring, 0, radii.length - 1)];
 		return new Vec3(c.x - Math.sin(a) * r, c.y + Math.cos(a) * r, c.z);
 	}
 
@@ -615,8 +626,8 @@ public final class WorldFx {
 		Minecraft mc = Minecraft.getInstance();
 		int me = mc.player == null ? 0 : mc.player.getId();
 		int count = o.ring().length;
-		for (int r = 0; r < ORRERY_RADII.length; r++) {
-			ring(c, Y, WEST, ORRERY_RADII[r], 0.11, Palette.GOLD, 0.5);
+		for (double radius : orreryRadii()) {
+			ring(c, Y, WEST, radius, 0.11, Palette.GOLD, 0.5);
 		}
 		// where the nodes are right now, between the last two tellings
 		Vec3[] node = new Vec3[count];
@@ -664,10 +675,11 @@ public final class WorldFx {
 			if (Math.abs(look.z) > 1e-3) {
 				double far = (c.z - eye.z) / look.z;
 				double x = eye.x + look.x * far - c.x, y = eye.y + look.y * far - c.y;
-				if (far > 0 && far < 400 && x * x + y * y < 60 * 60) {
+				double most = orreryRadii()[orreryRadii().length - 1] * 2.5; // the server's own limit (P2Orrery.aim)
+				if (far > 0 && far < 400 && x * x + y * y < most * most) {
 					Vec3 at = new Vec3(c.x + x, c.y + y, c.z);
 					ring(at, Y, WEST, 0.42, 0.05, Palette.BONE, 0.95);
-					arcs(at, Y, WEST, ORRERY_GRAB, 0.035, time * 0.015, 8, 0.2, Palette.BONE, 0.28);
+					arcs(at, Y, WEST, orreryGrab(), 0.035, time * 0.015, 8, 0.2, Palette.BONE, 0.28);
 				}
 			}
 		}
@@ -918,7 +930,7 @@ public final class WorldFx {
 		}
 		if (s.has(Net.VEIL)) {
 			// the Horizon Veil: a dark shell that eats what's shot at it, magenta where you see it edge on
-			double r = Metacelestial.config.veilRadius;
+			double r = Metacelestial.seen().veilRadius;
 			shell(dark, c, r, 0x000000, 0x000000, 0.9, 0.5, 0.25);
 			shell(g, c, r * 1.01, Palette.WOUND, Palette.ROYAL_ROT, 0.7, 0.0, 0.7);
 			for (int i = 0; i < 3; i++) {
@@ -940,7 +952,7 @@ public final class WorldFx {
 			for (int i = 0; i < 10; i++) {
 				long seed = 0x51EDL + i + (long) Math.floor(time / 6) * 31;
 				Vec3 d = rndDir(seed, 0);
-				glow(c.add(d.scale(Metacelestial.config.veilRadius * (0.6 + 0.5 * rnd(seed, 9)))), 0.8, Palette.WOUND, 0.6);
+				glow(c.add(d.scale(Metacelestial.seen().veilRadius * (0.6 + 0.5 * rnd(seed, 9)))), 0.8, Palette.WOUND, 0.6);
 			}
 		}
 

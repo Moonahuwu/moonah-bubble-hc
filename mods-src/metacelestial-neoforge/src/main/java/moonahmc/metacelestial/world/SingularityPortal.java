@@ -159,7 +159,7 @@ public final class SingularityPortal extends Entity {
 		// a copy: taking a player to another world takes them off this world's list while we walk it
 		for (ServerPlayer p : List.copyOf(level.players())) {
 			if (!p.isSpectator() && p.isAlive() && !p.isOnPortalCooldown() && touches(p, c)) {
-				p.setPortalCooldown(100);
+				p.setPortalCooldown(moonahmc.metacelestial.MetaConfig.ticks(Metacelestial.config.portalCooldownSeconds));
 				level.playSound(null, p.blockPosition(), SoundEvents.PORTAL_TRAVEL, SoundSource.PLAYERS, 0.4f, 0.6f);
 				Arena.enter(p);
 				fight = ArenaState.get(arena).fightId;
@@ -194,13 +194,13 @@ public final class SingularityPortal extends Entity {
 		// a copy: taking a player to another world takes them off this world's list while we walk it
 		for (ServerPlayer p : List.copyOf(level.players())) {
 			if (!p.isSpectator() && p.isAlive() && !p.isOnPortalCooldown() && touches(p, c)) {
-				p.setPortalCooldown(100);
+				p.setPortalCooldown(moonahmc.metacelestial.MetaConfig.ticks(Metacelestial.config.portalCooldownSeconds));
 				level.playSound(null, p.blockPosition(), SoundEvents.PORTAL_TRAVEL, SoundSource.PLAYERS, 0.4f, 0.6f);
 				Arena.leave(p);
 			}
 		}
 		emptyTicks = level.players().isEmpty() ? emptyTicks + 1 : 0;
-		if (emptyTicks > 20 * 60 || (age > 100 && ArenaState.get(level).active)) {
+		if (emptyTicks > 20 * Metacelestial.config.exitPortalEmptySeconds || (age > 100 && ArenaState.get(level).active)) {
 			close(false);
 		}
 	}

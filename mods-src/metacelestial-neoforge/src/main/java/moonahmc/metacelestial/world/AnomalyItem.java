@@ -39,7 +39,10 @@ public final class AnomalyItem extends Item {
 			player.awardStat(Stats.ITEM_USED.get(this));
 		}
 		stack.consume(1, player);
-		player.getCooldowns().addCooldown(this, 10);
+		int wait = (int) Math.round(moonahmc.metacelestial.Metacelestial.cfg(level).anomalyCooldownSeconds * 20);
+		if (wait > 0) {
+			player.getCooldowns().addCooldown(this, wait);
+		}
 		return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
 	}
 

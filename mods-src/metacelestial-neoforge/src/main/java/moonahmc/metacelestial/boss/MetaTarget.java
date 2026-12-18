@@ -110,16 +110,23 @@ public final class MetaTarget extends Entity {
 
 	@Override
 	public EntityDimensions getDimensions(Pose pose) {
-		return switch (kind()) {
-			case EYE -> EntityDimensions.scalable(5.0f, 5.0f); // generous: it's meant to be hit
-			case POINTER -> EntityDimensions.scalable(2.2f, 2.2f);
-			default -> EntityDimensions.scalable(1.8f, 1.8f);
+		// generous, by default: they're meant to be hit (phase3.eyeSize, phase6.pointerSize, phase5.tetherKnotSize)
+		moonahmc.metacelestial.MetaConfig c = moonahmc.metacelestial.Metacelestial.cfg(level());
+		float size = (float) switch (kind()) {
+			case EYE -> c.phase3.eyeSize;
+			case POINTER -> c.phase6.pointerSize;
+			default -> c.phase5.tetherKnotSize;
 		};
+		return EntityDimensions.scalable(size, size);
 	}
 
 	@Override
 	public void tick() {
 		super.tick();
+		// its size follows the settings, also when they change while it's there
+		if (tickCount % 10 == 0 && Math.abs(getDimensions(getPose()).width() - getBbWidth()) > 1e-4f) {
+			refreshDimensions();
+		}
 		if (level() instanceof ServerLevel) {
 			Fight f = Fight.get();
 			if (f == null || f.state.fightId != fightId) {

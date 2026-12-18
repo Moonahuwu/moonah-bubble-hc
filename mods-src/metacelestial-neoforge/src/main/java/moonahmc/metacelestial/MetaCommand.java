@@ -40,6 +40,8 @@ import java.util.List;
  * quality low|med|high   your own client's render tier
  * status                 what the fight is doing
  * reload                 read config/metacelestial.json again (a fight that's going uses the new numbers from then on)
+ * config get NAME        what a setting is now ("bossBaseHealth", "phase6.chances.bust"; a block's name shows the block)
+ * config set NAME VALUE  change one setting and write the file: a number, true or false, or a list in square brackets
  * </pre>
  */
 public final class MetaCommand {
@@ -124,8 +126,34 @@ public final class MetaCommand {
 						.then(Commands.literal("high").executes(c -> quality(c, 2))))
 				.then(Commands.literal("reload").executes(c -> {
 					Metacelestial.loadConfig();
+					published(c);
 					return ok(c, "config/metacelestial.json was read again: " + (long) Metacelestial.config.bossBaseHealth + " health for one player");
 				}))
+				.then(Commands.literal("config")
+						.then(Commands.literal("get").then(Commands.argument("setting", StringArgumentType.word())
+								.suggests((c, b) -> SharedSuggestionProvider.suggest(Metacelestial.config.keys(), b)).executes(c -> {
+									String key = StringArgumentType.getString(c, "setting");
+									String value = Metacelestial.config.get(key);
+									return value == null ? fail(c, "There's no setting called " + key) : ok(c, key + " = " + value);
+								})))
+						.then(Commands.literal("set").then(Commands.argument("setting", StringArgumentType.word())
+								.suggests((c, b) -> SharedSuggestionProvider.suggest(Metacelestial.config.keys(), b))
+								.then(Commands.argument("value", StringArgumentType.greedyString()).executes(c -> {
+									String key = StringArgumentType.getString(c, "setting"), value = StringArgumentType.getString(c, "value");
+									MetaConfig next;
+									try {
+										next = Metacelestial.config.with(key, value);
+									} catch (IllegalArgumentException e) {
+										return fail(c, e.getMessage());
+									}
+									Metacelestial.setConfig(next);
+									published(c);
+									// what it is now: a number outside its limits was brought inside them, and what doesn't belong in a
+									// list was left out of it
+									String now = next.get(key);
+									return ok(c, key + " = " + now + (MetaConfig.same(now, value) ? "" : ", which isn't what you typed: it was outside the limits, or"
+											+ " part of it couldn't be used (the log says what)") + " (written to config/metacelestial.json)");
+								})))))
 				.then(Commands.literal("status").executes(c -> {
 					ServerLevel arena = Arena.level(c.getSource().getServer());
 					if (arena == null) {
@@ -135,6 +163,12 @@ public final class MetaCommand {
 					ArenaState s = ArenaState.get(arena);
 					return ok(c, f == null ? "No fight (saved: active=" + s.active + ", fight " + s.fightId + ")" : FightDebug.status(f));
 				})));
+	}
+
+	/** The settings changed: everyone's game is told, and a fight that's going takes what it only reads at its start. */
+	private static void published(CommandContext<CommandSourceStack> c) {
+		Net.settings(c.getSource().getServer());
+		Fight.configChanged();
 	}
 
 	private static Fight fight(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {

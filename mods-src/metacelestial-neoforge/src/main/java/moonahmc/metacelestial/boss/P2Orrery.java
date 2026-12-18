@@ -34,17 +34,15 @@ import java.util.UUID;
  * with a Metastellar Collapse (see Attacks.stellarCollapse), again and again until it's solved.
  */
 final class P2Orrery extends Phase {
-	static final double[] RADII = {9, 14, 19, 24};
-	/** How far over the sea the middle of the clock is. */
-	static final double HEIGHT = 27;
-	/** Pointing this near a node (blocks, on the clock's face) takes it; it's lost again this far away. */
-	static final double GRAB = 3.2, KEEP = 5.5;
-	/** A node this near a socket (blocks along the ring) sits in it. */
-	static final double SEAT = 1.4;
-	/** While you point this near a socket, the node you hold stays in it: the click you feel when it's home. */
-	static final double DETENT = 2.4;
-	/** All nodes have to sit for this many ticks: a beat, so a node flying through a socket doesn't count. */
-	private static final int HOLD = 8;
+	// The clock's numbers are the "phase2" settings: its four rings (ringRadii), how far over the sea its middle is
+	// (height), how near a node your crosshair takes it and loses it (grabDistance, keepDistance), how near a socket a
+	// node sits in it (seatDistance) and stays in it while you point there (snapDistance: the click you feel when it's
+	// home), and how long all of them have to sit (holdSeconds: a beat, so a node flying through a socket doesn't count).
+
+	/** The radius of ring `ring` (0 to 3). */
+	private static double radius(int ring) {
+		return cfg().phase2.ringRadii[ring];
+	}
 
 	private int count;
 	private int[] ring, slotRing, seat;
@@ -62,7 +60,7 @@ final class P2Orrery extends Phase {
 
 	/** Where on ring `ring` clock angle `a` is (0 = up, growing clockwise as seen from the north), from the middle. */
 	static Vec3 at(int ring, double a) {
-		return new Vec3(-Math.sin(a) * RADII[ring], Math.cos(a) * RADII[ring], 0);
+		return new Vec3(-Math.sin(a) * radius(ring), Math.cos(a) * radius(ring), 0);
 	}
 
 	/** The shortest way round from angle `a` to angle `b`, -pi..pi. */
@@ -88,9 +86,10 @@ final class P2Orrery extends Phase {
 
 	@Override
 	void start() {
-		center = new Vec3(f.anchor.x, Arena.SURFACE + HEIGHT, f.anchor.z);
-		// one node a ring, and for every extra player one more (outer rings first: they have the room), up to two a ring
-		count = 4 + Math.min(4, Math.max(0, f.n - 1));
+		center = new Vec3(f.anchor.x, Arena.SURFACE + cfg().phase2.height, f.anchor.z);
+		// by default one node a ring, and for every extra player one more (outer rings first: they have the room), up to
+		// two a ring (phase2.nodes)
+		count = Math.max(1, Math.min(8, cfg().phase2.nodes.of(f.n)));
 		ring = new int[count];
 		slotRing = new int[count];
 		seat = new int[count];
@@ -142,6 +141,7 @@ final class P2Orrery extends Phase {
 			Fight.attribute(m, net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH, cfg().moths.health);
 			Fight.attribute(m, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE, cfg().moths.damage);
 			m.setHealth(m.getMaxHealth());
+			m.xp(cfg().moths.xp);
 			Vec3 c = f.boss.center();
 			m.setPos(c.x + (f.random.nextDouble() - 0.5) * 8, c.y - 4 + f.random.nextDouble() * 4, c.z + (f.random.nextDouble() - 0.5) * 8);
 			f.level.addFreshEntity(m);
@@ -168,7 +168,7 @@ final class P2Orrery extends Phase {
 	void tick() {
 		if (solved) {
 			if (!f.staggered()) {
-				f.setPhase(3);
+				f.advance();
 			}
 			return;
 		}
@@ -199,7 +199,7 @@ final class P2Orrery extends Phase {
 			py[cursors++] = (float) aim[1];
 			// the node they're pointing nearest to, if any is near enough to take
 			int best = -1;
-			double bestD = GRAB;
+			double bestD = cfg().phase2.grabDistance;
 			for (int i = 0; i < count; i++) {
 				double d = distance(i, aim);
 				if (d < bestD) {
@@ -212,7 +212,7 @@ final class P2Orrery extends Phase {
 				// closer together than a node's hold reaches, and without this you couldn't get from one to the next.
 				// (Not for a node on the same ring: you drag yours straight past it.)
 				double held = distance(on, aim);
-				if (held > KEEP || (best >= 0 && best != on && ring[best] != ring[on] && bestD < held)) {
+				if (held > cfg().phase2.keepDistance || (best >= 0 && best != on && ring[best] != ring[on] && bestD < held)) {
 					release(on, p);
 					over.remove(p.getUUID());
 					on = null;
@@ -245,7 +245,7 @@ final class P2Orrery extends Phase {
 		}
 		allSeated = all ? allSeated + 1 : 0;
 		send(c, who, px, py, cursors);
-		if (allSeated >= HOLD) {
+		if (allSeated >= ticks(cfg().phase2.holdSeconds)) {
 			solved();
 			return;
 		}
@@ -278,7 +278,8 @@ final class P2Orrery extends Phase {
 			return null;
 		}
 		double x = eye.x + look.x * t - c.x, y = eye.y + look.y * t - c.y;
-		return x * x + y * y > 60 * 60 ? null : new double[] {x, y};
+		double most = radius(3) * 2.5; // well outside the outer ring: that's looking somewhere else
+		return x * x + y * y > most * most ? null : new double[] {x, y};
 	}
 
 	private double distance(int node, double[] aim) {
@@ -294,11 +295,11 @@ final class P2Orrery extends Phase {
 
 	/** The node goes round its ring after the crosshair, no faster than phase2NodeSpeed. */
 	private void drag(int node, double[] aim) {
-		double r = RADII[ring[node]];
+		double r = radius(ring[node]);
 		double want = Math.atan2(-aim[0], aim[1]);
 		// the click: while you point near a free socket the node stays in it
 		for (int s = 0; s < count; s++) {
-			if (slotRing[s] == ring[node] && Math.abs(turn(want, slotAngle[s])) * r < DETENT && free(s, node)) {
+			if (slotRing[s] == ring[node] && Math.abs(turn(want, slotAngle[s])) * r < cfg().phase2.snapDistance && free(s, node)) {
 				want = slotAngle[s];
 				break;
 			}
@@ -341,7 +342,7 @@ final class P2Orrery extends Phase {
 	}
 
 	private boolean near(int node, int slot) {
-		return Math.abs(turn(angle[node], slotAngle[slot])) * RADII[ring[node]] <= SEAT;
+		return Math.abs(turn(angle[node], slotAngle[slot])) * radius(ring[node]) <= cfg().phase2.seatDistance;
 	}
 
 	private void send(Vec3 c, int[] who, float[] px, float[] py, int cursors) {

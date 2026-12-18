@@ -253,8 +253,25 @@ public final class Net {
 		}
 	}
 
+	/**
+	 * The server's settings, as MetaConfig.json() writes them: sent to you when you join and whenever they change, so that
+	 * what your game draws (and how big it thinks a skull is) is what the server plays with.
+	 */
+	public record Settings(String json) implements CustomPacketPayload {
+		public static final Type<Settings> ID = payload("settings");
+		private static final int MOST = 262144;
+		public static final StreamCodec<RegistryFriendlyByteBuf, Settings> CODEC = StreamCodec.ofMember((s, buf) -> buf.writeUtf(s.json, MOST),
+				buf -> new Settings(buf.readUtf(MOST)));
+
+		@Override
+		public Type<? extends CustomPacketPayload> type() {
+			return ID;
+		}
+	}
+
 	static void register(RegisterPayloadHandlersEvent event) {
-		PayloadRegistrar r = event.registrar("2");
+		PayloadRegistrar r = event.registrar("3");
+		r.playToClient(Settings.ID, Settings.CODEC, (p, c) -> c.enqueueWork(() -> handle(p)));
 		r.playToClient(FightState.ID, FightState.CODEC, (p, c) -> c.enqueueWork(() -> handle(p)));
 		r.playToClient(Telegraph.ID, Telegraph.CODEC, (p, c) -> c.enqueueWork(() -> handle(p)));
 		r.playToClient(Beam.ID, Beam.CODEC, (p, c) -> c.enqueueWork(() -> handle(p)));
@@ -274,6 +291,14 @@ public final class Net {
 	public static void to(ServerPlayer player, CustomPacketPayload payload) {
 		if (!(player instanceof net.neoforged.neoforge.common.util.FakePlayer) && player.connection != null) {
 			PacketDistributor.sendToPlayer(player, payload);
+		}
+	}
+
+	/** Tell everyone on the server the settings (again): they were read again or changed. */
+	public static void settings(net.minecraft.server.MinecraftServer server) {
+		Settings s = new Settings(Metacelestial.config.json());
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+			to(p, s);
 		}
 	}
 

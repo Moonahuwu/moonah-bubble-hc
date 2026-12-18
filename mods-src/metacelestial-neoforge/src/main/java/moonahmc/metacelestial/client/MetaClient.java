@@ -81,6 +81,8 @@ public final class MetaClient {
 			}
 		});
 		NeoForge.EVENT_BUS.addListener(CollapseHearts::choose);
+		// leaving a server: its settings go with it
+		NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) -> Metacelestial.synced = null);
 		NeoForge.EVENT_BUS.addListener((RenderFrameEvent.Pre e) -> {
 			Minecraft mc = Minecraft.getInstance();
 			HoleShader.paint(mc, e.getPartialTick().getGameTimeDeltaPartialTick(false));

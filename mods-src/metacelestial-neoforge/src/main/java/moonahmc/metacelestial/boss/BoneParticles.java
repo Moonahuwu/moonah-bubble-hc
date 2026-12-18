@@ -40,7 +40,7 @@ public final class BoneParticles {
 		ItemEntity item = new ItemEntity(level, at.x, at.y, at.z, new ItemStack(Content.BONE_PARTICLE.get()), 0, 0, 0);
 		item.setNoGravity(true);
 		item.setGlowingTag(true);
-		item.setPickUpDelay(8);
+		item.setPickUpDelay((int) Math.round(Metacelestial.config.boneParticlePickupSeconds * 20));
 		item.lifespan = Metacelestial.config.boneParticleLifetimeSeconds * 20;
 		item.getPersistentData().putBoolean(TAG, true);
 		level.addFreshEntity(item);
@@ -52,12 +52,12 @@ public final class BoneParticles {
 		double speed = Metacelestial.config.boneParticleDriftSpeed / 20.0;
 		// mostly up, a little toward the black hole
 		Vec3 v = new Vec3(Arena.HOLE_DIR.x * 0.3, 1, Arena.HOLE_DIR.z * 0.3).normalize().scale(speed);
-		Player near = item.level().getNearestPlayer(item, 3.0);
+		Player near = item.level().getNearestPlayer(item, Metacelestial.config.boneParticlePullRadius);
 		if (near != null && !near.isSpectator()) {
 			Vec3 to = near.getBoundingBox().getCenter().subtract(item.position());
 			double d = to.length();
 			if (d > 0.05) {
-				v = v.add(to.scale(0.12 / d));
+				v = v.add(to.scale(Metacelestial.config.boneParticlePullSpeed / 20 / d));
 			}
 		}
 		item.setDeltaMovement(v);
