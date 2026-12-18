@@ -218,6 +218,22 @@ public final class Payloads {
 		}
 	}
 
+	/** Server to client: you mined TUFFium; where the nearest other TUFFium ore is (found false: none nearby). */
+	public record TuffiumPing(boolean found, int x, int y, int z) implements CustomPacketPayload {
+		public static final Type<TuffiumPing> ID = id("tuffium_ping");
+		public static final StreamCodec<RegistryFriendlyByteBuf, TuffiumPing> CODEC = StreamCodec.ofMember((s, buf) -> {
+			buf.writeBoolean(s.found);
+			buf.writeInt(s.x);
+			buf.writeInt(s.y);
+			buf.writeInt(s.z);
+		}, buf -> new TuffiumPing(buf.readBoolean(), buf.readInt(), buf.readInt(), buf.readInt()));
+
+		@Override
+		public Type<? extends CustomPacketPayload> type() {
+			return ID;
+		}
+	}
+
 	/** Server to client: the post-game ended without a restart (Another life), so close the summary. */
 	public record PostGameEnd() implements CustomPacketPayload {
 		public static final Type<PostGameEnd> ID = id("post_game_end");
@@ -559,6 +575,7 @@ public final class Payloads {
 		s2c.register(PostStatus.ID, PostStatus.CODEC);
 		s2c.register(PostGameEnd.ID, PostGameEnd.CODEC);
 		s2c.register(ExtraLives.ID, ExtraLives.CODEC);
+		s2c.register(TuffiumPing.ID, TuffiumPing.CODEC);
 		c2s.register(Update.ID, Update.CODEC);
 		c2s.register(Vote.ID, Vote.CODEC);
 		c2s.register(SaveSeed.ID, SaveSeed.CODEC);

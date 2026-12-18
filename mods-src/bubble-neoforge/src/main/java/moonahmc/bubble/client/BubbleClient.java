@@ -61,6 +61,20 @@ public final class BubbleClient {
 			e.register(goalsKey);
 			e.register(videoKey);
 		});
+		// TUFFium armour's glowing cracks, on players (both skin shapes)
+		modBus.addListener((net.neoforged.neoforge.client.event.EntityRenderersEvent.AddLayers e) -> {
+			for (var skin : e.getSkins()) {
+				if (e.getSkin(skin) instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer r) {
+					boolean slim = skin == net.minecraft.client.resources.PlayerSkin.Model.SLIM;
+					var models = e.getEntityModels();
+					r.addLayer(new TuffiumGlowLayer<>(r,
+							new net.minecraft.client.model.HumanoidArmorModel<>(models.bakeLayer(slim
+									? net.minecraft.client.model.geom.ModelLayers.PLAYER_SLIM_INNER_ARMOR : net.minecraft.client.model.geom.ModelLayers.PLAYER_INNER_ARMOR)),
+							new net.minecraft.client.model.HumanoidArmorModel<>(models.bakeLayer(slim
+									? net.minecraft.client.model.geom.ModelLayers.PLAYER_SLIM_OUTER_ARMOR : net.minecraft.client.model.geom.ModelLayers.PLAYER_OUTER_ARMOR))));
+				}
+			}
+		});
 		modBus.addListener((net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers e) -> {
 			e.registerEntityRenderer(moonahmc.bubble.ModContent.RAINBOW_CREEPER.get(), CreeperRenderers.Rainbow::new);
 			e.registerEntityRenderer(moonahmc.bubble.ModContent.NUKE_CREEPER.get(), CreeperRenderers.Nuke::new);
@@ -108,6 +122,9 @@ public final class BubbleClient {
 			ClientState.goals = payload;
 		}));
 		bus.addListener((net.neoforged.neoforge.client.event.RenderGuiEvent.Post e) -> GoalsHud.render(e.getGuiGraphics()));
+		bus.addListener((net.neoforged.neoforge.client.event.RenderGuiEvent.Post e) -> TuffiumHud.render(e.getGuiGraphics()));
+		ClientPlayNetworking.registerGlobalReceiver(moonahmc.bubble.Payloads.TuffiumPing.ID,
+				(payload, context) -> context.client().execute(() -> TuffiumHud.ping(payload)));
 		bus.addListener((net.neoforged.neoforge.client.event.RenderGuiEvent.Post e) -> MatterPopups.renderHud(e.getGuiGraphics()));
 		ClientPlayNetworking.registerGlobalReceiver(moonahmc.bubble.Eidolons.State.ID, (payload, context) -> context.client().execute(() -> {
 			ClientState.eidolons = payload;

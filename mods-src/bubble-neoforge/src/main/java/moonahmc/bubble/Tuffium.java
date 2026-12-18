@@ -4,7 +4,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -28,9 +27,9 @@ import net.minecraft.world.item.PickaxeItem;
 import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.Tier;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.DyedItemColor;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.Level;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.DropExperienceBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -71,7 +70,7 @@ public final class Tuffium {
 	private Tuffium() {
 	}
 
-	/** Worn as dyed iron armour (the vanilla iron texture in molten orange), so there's no armour texture to ship. */
+	/** Worn: dark tuff-metal plates with molten cracks (textures/models/armor/tuffium_layer_*.png; the cracks also glow, client/TuffiumGlowLayer). */
 	static ArmorMaterial material() {
 		EnumMap<ArmorItem.Type, Integer> defense = new EnumMap<>(ArmorItem.Type.class);
 		defense.put(ArmorItem.Type.BOOTS, 6);
@@ -80,7 +79,7 @@ public final class Tuffium {
 		defense.put(ArmorItem.Type.HELMET, 6);
 		defense.put(ArmorItem.Type.BODY, 16);
 		return new ArmorMaterial(defense, 18, SoundEvents.ARMOR_EQUIP_NETHERITE, () -> Ingredient.of(ModContent.TUFFIUM_INGOT.get()),
-				List.of(new ArmorMaterial.Layer(ResourceLocation.withDefaultNamespace("iron"), "", true)), 5f, 0.2f);
+				List.of(new ArmorMaterial.Layer(ResourceLocation.fromNamespaceAndPath(Bubble.MOD_ID, "tuffium"), "", false)), 5f, 0.2f);
 	}
 
 	static BlockBehaviour.Properties oreProps() {
@@ -88,7 +87,7 @@ public final class Tuffium {
 				.sound(SoundType.DEEPSLATE).lightLevel(s -> 9);
 	}
 
-	static int pieces(LivingEntity e) {
+	public static int pieces(LivingEntity e) {
 		int n = 0;
 		for (EquipmentSlot slot : new EquipmentSlot[] {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
 			if (e.getItemBySlot(slot).getItem() instanceof ArmorItem a && a.getMaterial().is(ModContent.TUFFIUM_ARMOR.getKey())) {
@@ -98,8 +97,58 @@ public final class Tuffium {
 		return n;
 	}
 
+	/** How far the next-ore pointer looks, in chunks each way (7x7 chunks), at any height. */
+	static final int SEARCH_CHUNKS = 3;
+
+	/** The nearest TUFFium ore to `from` in loaded chunks nearby, not counting `from` itself; null if none. */
+	static BlockPos nearest(ServerLevel level, BlockPos from) {
+		BlockState ore = ModContent.TUFFIUM_ORE.get().defaultBlockState();
+		int cx0 = from.getX() >> 4, cz0 = from.getZ() >> 4;
+		BlockPos best = null;
+		double bestD = Double.MAX_VALUE;
+		for (int cx = cx0 - SEARCH_CHUNKS; cx <= cx0 + SEARCH_CHUNKS; cx++) {
+			for (int cz = cz0 - SEARCH_CHUNKS; cz <= cz0 + SEARCH_CHUNKS; cz++) {
+				var chunk = level.getChunkSource().getChunkNow(cx, cz);
+				if (chunk == null) {
+					continue;
+				}
+				var sections = chunk.getSections();
+				for (int i = 0; i < sections.length; i++) {
+					var sec = sections[i];
+					if (sec == null || sec.hasOnlyAir() || !sec.maybeHas(st -> st.is(ore.getBlock()))) {
+						continue;
+					}
+					int baseY = level.getSectionYFromSectionIndex(i) << 4;
+					for (int y = 0; y < 16; y++) {
+						for (int z = 0; z < 16; z++) {
+							for (int x = 0; x < 16; x++) {
+								if (sec.getBlockState(x, y, z).is(ore.getBlock())) {
+									BlockPos p = new BlockPos((cx << 4) + x, baseY + y, (cz << 4) + z);
+									double d = p.distSqr(from);
+									if (d > 0 && d < bestD) {
+										bestD = d;
+										best = p;
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+		return best;
+	}
+
 	static void init() {
 		var bus = NeoForge.EVENT_BUS;
+		// mined one: point the way to the next
+		bus.addListener((net.neoforged.neoforge.event.level.BlockEvent.BreakEvent e) -> {
+			if (e.getState().is(ModContent.TUFFIUM_ORE.get()) && e.getPlayer() instanceof ServerPlayer p && e.getLevel() instanceof ServerLevel level) {
+				BlockPos next = nearest(level, e.getPos());
+				moonahmc.bubble.net.ServerPlayNetworking.send(p, next == null ? new Payloads.TuffiumPing(false, 0, 0, 0)
+						: new Payloads.TuffiumPing(true, next.getX(), next.getY(), next.getZ()));
+			}
+		});
 		bus.addListener((PlayerTickEvent.Post e) -> {
 			if (!(e.getEntity() instanceof ServerPlayer p) || p.tickCount % 10 != 0) {
 				return;
@@ -238,8 +287,7 @@ public final class Tuffium {
 
 	public static final class Armor extends ArmorItem {
 		public Armor(Holder<ArmorMaterial> material, Type type, Properties props) {
-			super(material, type, props.fireResistant().durability(type.getDurability(42))
-					.component(DataComponents.DYED_COLOR, new DyedItemColor(COLOR, false)));
+			super(material, type, props.fireResistant().durability(type.getDurability(42)));
 		}
 
 		@Override

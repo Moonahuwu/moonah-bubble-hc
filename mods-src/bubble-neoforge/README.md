@@ -612,23 +612,32 @@ work for ops and players in creative; for anyone else the blade does nothing and
   layers a tick, with no drops. Bedrock and other unbreakable blocks stay; nothing falls in and water doesn't rush
   about. Crouch to break just the one block. If you're standing in the chunk you get Slow Falling. Each use is logged.
 
-## TUFFium (1.49.0)
+## TUFFium (1.49.0, 1.50.0)
 
-A rare ore deep underground (stone and deepslate, y -64 to 0, about one block a chunk). It looks like the old iron
-ore with glowing spots that pulse orange to deep red and stay lit in the dark (the block gives off light and embers
-too). Only a **netherite pickaxe** or better can mine it (`neoforge:needs_netherite_tool`). It drops Raw TUFFium
-(Fortune works; Silk Touch gives the ore), smelted or blasted into TUFFium Ingots.
+A rare ore deep underground (stone and deepslate, y -64 to 0, about one block a chunk). It's the old iron ore (stone
+with tan spots, `tuffium_ore_base.png`) with the spots replaced by molten ones that shift from orange to deep red in a
+wave across the block and stay lit in the dark (the block gives off light and embers too). Only a **netherite
+pickaxe** or better can mine it (`neoforge:needs_netherite_tool`). It drops Raw TUFFium (Fortune works; Silk Touch
+gives the ore), smelted or blasted into TUFFium Ingots.
 
-| Item | Stats |
-|---|---|
-| TUFFium Sword | 24 damage, 1.6 speed, sets what it hits on fire |
-| TUFFium Axe | 28 damage, 1.0 speed, sets what it hits on fire |
-| TUFFium Pickaxe | 14 damage, mines at speed 14, 4062 durability |
-| Armour (6 / 12 / 10 / 6) | 34 armour, 5 toughness each piece, 20% knockback resistance each |
+**Next ore (1.50.0):** mining one shows a panel at the top of the screen pointing at the nearest other TUFFium ore
+(within 3 chunks each way, any height): an arrow that turns as you do, how far, and how far up or down. It goes after
+15 seconds, when you reach it, or when that ore is gone; "No more TUFFium nearby" if there isn't one.
 
-Crafted like iron gear. Everything is fire-proof and drawn as the iron textures in a molten orange that pulses on the
-item icons. **Molten Core** (all four armour pieces): no fire or lava damage, +4 hearts, no knockback, and anything
-that hits you in melee is set on fire and takes 4 damage back.
+| Item | Stats | Sells for |
+|---|---|---|
+| Raw TUFFium / Ingot / Ore | | 100 / 110 / 120 |
+| TUFFium Sword | 24 damage, 1.6 speed, sets what it hits on fire | ~240 |
+| TUFFium Axe | 28 damage, 1.0 speed, sets what it hits on fire | ~360 |
+| TUFFium Pickaxe | 14 damage, mines at speed 14, 4062 durability | ~360 |
+| Armour (6 / 12 / 10 / 6) | 34 armour, 5 toughness each piece, 20% knockback resistance each | ~2640 the set |
+
+Crafted like iron gear, and fire-proof. Item icons are the iron ones in a pulsing molten tint. Worn, the armour is
+dark tuff-metal plates with molten cracks, a glowing visor and a core on the chest
+(`textures/models/armor/tuffium_layer_*.png`); the molten parts are drawn again at full brightness
+(`*_glow.png`, client/TuffiumGlowLayer, on players): a dim ember with some pieces on, and with the whole set a bright
+pulse from orange to deep red running down from the helmet. **Molten Core** (all four pieces): no fire or lava
+damage, +4 hearts, no knockback, and anything that hits you in melee is set on fire and takes 4 damage back.
 
 ## Random events
 

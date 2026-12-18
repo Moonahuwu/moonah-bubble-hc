@@ -2,8 +2,8 @@
   "parent": "minecraft:block/block",
   "render_type": "minecraft:cutout",
   "textures": {
-    "particle": "minecraft:block/stone",
-    "base": "minecraft:block/stone",
+    "particle": "bubble:block/tuffium_ore_base",
+    "base": "bubble:block/tuffium_ore_base",
     "glow": "bubble:block/tuffium_ore_glow"
   },
   "elements": [
