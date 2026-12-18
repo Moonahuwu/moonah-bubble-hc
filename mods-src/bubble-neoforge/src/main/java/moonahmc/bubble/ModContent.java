@@ -62,6 +62,37 @@ public final class ModContent {
 			() -> new DevItems.PrismBladeItem(new Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.EPIC).fireResistant()));
 	public static final DeferredHolder<Item, DevItems.ChunkEaterItem> CHUNK_EATER = ITEMS.register("chunk_eater",
 			() -> new DevItems.ChunkEaterItem(new Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.EPIC).fireResistant()));
+	// ---- TUFFium (Tuffium): the ore, its raw form and ingot, tools and armour
+	private static final DeferredRegister<net.minecraft.world.item.ArmorMaterial> ARMOR_MATERIALS = DeferredRegister.create(Registries.ARMOR_MATERIAL, Bubble.MOD_ID);
+	public static final DeferredHolder<net.minecraft.world.item.ArmorMaterial, net.minecraft.world.item.ArmorMaterial> TUFFIUM_ARMOR =
+			ARMOR_MATERIALS.register("tuffium", Tuffium::material);
+	public static final DeferredHolder<net.minecraft.world.level.block.Block, Tuffium.OreBlock> TUFFIUM_ORE = BLOCKS.register("tuffium_ore",
+			() -> new Tuffium.OreBlock(Tuffium.oreProps()));
+	public static final DeferredHolder<Item, net.minecraft.world.item.BlockItem> TUFFIUM_ORE_ITEM = ITEMS.register("tuffium_ore",
+			() -> new net.minecraft.world.item.BlockItem(TUFFIUM_ORE.get(), new Item.Properties().rarity(net.minecraft.world.item.Rarity.EPIC).fireResistant()));
+	public static final DeferredHolder<Item, Item> RAW_TUFFIUM = ITEMS.register("raw_tuffium",
+			() -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE).fireResistant()));
+	public static final DeferredHolder<Item, Item> TUFFIUM_INGOT = ITEMS.register("tuffium_ingot",
+			() -> new Item(new Item.Properties().rarity(net.minecraft.world.item.Rarity.EPIC).fireResistant()));
+	public static final DeferredHolder<Item, Tuffium.Sword> TUFFIUM_SWORD = ITEMS.register("tuffium_sword",
+			() -> new Tuffium.Sword(new Item.Properties().rarity(net.minecraft.world.item.Rarity.EPIC)));
+	public static final DeferredHolder<Item, Tuffium.Axe> TUFFIUM_AXE = ITEMS.register("tuffium_axe",
+			() -> new Tuffium.Axe(new Item.Properties().rarity(net.minecraft.world.item.Rarity.EPIC)));
+	public static final DeferredHolder<Item, Tuffium.Pickaxe> TUFFIUM_PICKAXE = ITEMS.register("tuffium_pickaxe",
+			() -> new Tuffium.Pickaxe(new Item.Properties().rarity(net.minecraft.world.item.Rarity.EPIC)));
+	public static final DeferredHolder<Item, Tuffium.Armor> TUFFIUM_HELMET = ITEMS.register("tuffium_helmet",
+			() -> new Tuffium.Armor(TUFFIUM_ARMOR, net.minecraft.world.item.ArmorItem.Type.HELMET, new Item.Properties().rarity(net.minecraft.world.item.Rarity.EPIC)));
+	public static final DeferredHolder<Item, Tuffium.Armor> TUFFIUM_CHESTPLATE = ITEMS.register("tuffium_chestplate",
+			() -> new Tuffium.Armor(TUFFIUM_ARMOR, net.minecraft.world.item.ArmorItem.Type.CHESTPLATE, new Item.Properties().rarity(net.minecraft.world.item.Rarity.EPIC)));
+	public static final DeferredHolder<Item, Tuffium.Armor> TUFFIUM_LEGGINGS = ITEMS.register("tuffium_leggings",
+			() -> new Tuffium.Armor(TUFFIUM_ARMOR, net.minecraft.world.item.ArmorItem.Type.LEGGINGS, new Item.Properties().rarity(net.minecraft.world.item.Rarity.EPIC)));
+	public static final DeferredHolder<Item, Tuffium.Armor> TUFFIUM_BOOTS = ITEMS.register("tuffium_boots",
+			() -> new Tuffium.Armor(TUFFIUM_ARMOR, net.minecraft.world.item.ArmorItem.Type.BOOTS, new Item.Properties().rarity(net.minecraft.world.item.Rarity.EPIC)));
+	/** Everything TUFFium that's drawn as a tinted vanilla iron texture (client/BubbleClient pulses the tint). */
+	public static java.util.List<DeferredHolder<Item, ? extends Item>> tuffiumTinted() {
+		return java.util.List.of(RAW_TUFFIUM, TUFFIUM_INGOT, TUFFIUM_SWORD, TUFFIUM_AXE, TUFFIUM_PICKAXE,
+				TUFFIUM_HELMET, TUFFIUM_CHESTPLATE, TUFFIUM_LEGGINGS, TUFFIUM_BOOTS);
+	}
 	private static final DeferredRegister<com.mojang.serialization.MapCodec<? extends net.neoforged.neoforge.common.loot.IGlobalLootModifier>> LOOT_MODIFIERS =
 			DeferredRegister.create(net.neoforged.neoforge.registries.NeoForgeRegistries.Keys.GLOBAL_LOOT_MODIFIER_SERIALIZERS, Bubble.MOD_ID);
 	static {
@@ -131,6 +162,7 @@ public final class ModContent {
 
 	static void register(IEventBus modBus) {
 		ENTITIES.register(modBus);
+		ARMOR_MATERIALS.register(modBus);
 		BLOCKS.register(modBus);
 		ITEMS.register(modBus);
 		EFFECTS.register(modBus);
@@ -170,6 +202,22 @@ public final class ModContent {
 				e.accept(GATLING_BOW.get());
 				e.accept(PRISM_BLADE.get());
 				e.accept(CHUNK_EATER.get());
+				e.accept(TUFFIUM_SWORD.get());
+				e.accept(TUFFIUM_AXE.get());
+				e.accept(TUFFIUM_HELMET.get());
+				e.accept(TUFFIUM_CHESTPLATE.get());
+				e.accept(TUFFIUM_LEGGINGS.get());
+				e.accept(TUFFIUM_BOOTS.get());
+			}
+			if (e.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
+				e.accept(TUFFIUM_PICKAXE.get());
+			}
+			if (e.getTabKey() == CreativeModeTabs.INGREDIENTS) {
+				e.accept(RAW_TUFFIUM.get());
+				e.accept(TUFFIUM_INGOT.get());
+			}
+			if (e.getTabKey() == CreativeModeTabs.NATURAL_BLOCKS) {
+				e.accept(TUFFIUM_ORE_ITEM.get());
 			}
 			if (e.getTabKey() == CreativeModeTabs.SPAWN_EGGS) {
 				ITEMS.getEntries().stream().filter(i -> i.get() instanceof DeferredSpawnEggItem).forEach(i -> e.accept(i.get()));

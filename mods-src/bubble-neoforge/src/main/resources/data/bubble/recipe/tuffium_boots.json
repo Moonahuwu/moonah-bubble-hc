@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "T T",
+    "T T"
+  ],
+  "key": {
+    "T": {
+      "item": "bubble:tuffium_ingot"
+    }
+  },
+  "result": {
+    "id": "bubble:tuffium_boots",
+    "count": 1
+  }
+}

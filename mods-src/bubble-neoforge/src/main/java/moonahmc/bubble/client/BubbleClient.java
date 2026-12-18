@@ -33,6 +33,13 @@ public final class BubbleClient {
 	private static KeyMapping goalsKey;
 	private static KeyMapping videoKey;
 
+	/** Orange to deep red and back, every 2.4 seconds. */
+	private static int tuffiumGlow() {
+		double t = (Math.sin(System.currentTimeMillis() / 2400.0 * Math.PI * 2) + 1) / 2;
+		int r = (int) (255 - t * 75), g = (int) (138 - t * 118), b = (int) (40 - t * 14);
+		return 0xFF000000 | r << 16 | g << 8 | b;
+	}
+
 	public BubbleClient(IEventBus modBus) {
 		ClientSettings.load();
 		openKey = new KeyMapping("key.bubble.open", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, "category.bubble");
@@ -42,6 +49,11 @@ public final class BubbleClient {
 		videoKey = new KeyMapping("key.bubble.video", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F7, "category.bubble");
 		modBus.addListener((net.neoforged.neoforge.client.event.RegisterColorHandlersEvent.Item e) -> e.register(
 				(stack, tint) -> tint == 1 ? 0xFF000000 | moonahmc.bubble.CaseItem.color(stack) : -1, moonahmc.bubble.ModContent.CASE.get()));
+		// TUFFium items: the iron textures in a molten glow that pulses between orange and deep red
+		modBus.addListener((net.neoforged.neoforge.client.event.RegisterColorHandlersEvent.Item e) -> e.register(
+				(stack, tint) -> tint == 0 ? tuffiumGlow() : -1,
+				moonahmc.bubble.ModContent.tuffiumTinted().stream().map(h -> (net.minecraft.world.level.ItemLike) h.get())
+						.toArray(net.minecraft.world.level.ItemLike[]::new)));
 		modBus.addListener((RegisterKeyMappingsEvent e) -> {
 			e.register(openKey);
 			e.register(InventoryOverlay.quickSellKey);

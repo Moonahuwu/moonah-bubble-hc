@@ -34,6 +34,7 @@ public final class Bubble {
 		CurrencyAdmin.init(); // ops: give/take/set Strange Matter and Eidolons
 		Gamble.init(); // case opening (shop Gamble tab)
 		Quantum.init(); // quantum chests: loot that only exists while someone is looking at it
+		Tuffium.init(); // TUFFium gear's Molten Core set bonus
 		DevItems.init(); // ops' Prism Blade and Chunk Eater
 		Waifus.init(); // Waifucraft: pets come along, stage locks, level-10 milestones
 		Casino.init(); // around the table: chips, house money, scratch cards, slot machines, The Dealer, House Round

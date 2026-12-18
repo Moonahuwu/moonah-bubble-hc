@@ -612,6 +612,24 @@ work for ops and players in creative; for anyone else the blade does nothing and
   layers a tick, with no drops. Bedrock and other unbreakable blocks stay; nothing falls in and water doesn't rush
   about. Crouch to break just the one block. If you're standing in the chunk you get Slow Falling. Each use is logged.
 
+## TUFFium (1.49.0)
+
+A rare ore deep underground (stone and deepslate, y -64 to 0, about one block a chunk). It looks like the old iron
+ore with glowing spots that pulse orange to deep red and stay lit in the dark (the block gives off light and embers
+too). Only a **netherite pickaxe** or better can mine it (`neoforge:needs_netherite_tool`). It drops Raw TUFFium
+(Fortune works; Silk Touch gives the ore), smelted or blasted into TUFFium Ingots.
+
+| Item | Stats |
+|---|---|
+| TUFFium Sword | 24 damage, 1.6 speed, sets what it hits on fire |
+| TUFFium Axe | 28 damage, 1.0 speed, sets what it hits on fire |
+| TUFFium Pickaxe | 14 damage, mines at speed 14, 4062 durability |
+| Armour (6 / 12 / 10 / 6) | 34 armour, 5 toughness each piece, 20% knockback resistance each |
+
+Crafted like iron gear. Everything is fire-proof and drawn as the iron textures in a molten orange that pulses on the
+item icons. **Molten Core** (all four armour pieces): no fire or lava damage, +4 hearts, no knockback, and anything
+that hits you in melee is set on fire and takes 4 damage back.
+
 ## Random events
 
 **The director (1.39.0, on by default):** events come when the run is quiet, not on a timer. Bubble keeps a "heat"

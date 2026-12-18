@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "ingredient": {
+    "item": "bubble:tuffium_ore"
+  },
+  "result": {
+    "id": "bubble:tuffium_ingot"
+  },
+  "experience": 3.0,
+  "cookingtime": 400
+}
