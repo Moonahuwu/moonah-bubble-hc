@@ -115,23 +115,32 @@ public final class DevItems {
 		e.hurt(new DamageSource(type, by), DAMAGE);
 	}
 
+	/** A beam from `p`'s Prism Blade, if they're holding one, may use it, and haven't just fired. */
+	static void fire(ServerPlayer p) {
+		if (!p.getMainHandItem().is(ModContent.PRISM_BLADE.get()) || !allowed(p) || p.isSpectator()) {
+			return;
+		}
+		Integer last = lastBeam.get(p.getUUID());
+		if (last != null && p.tickCount - last < BEAM_COOLDOWN && p.tickCount >= last) {
+			return;
+		}
+		lastBeam.put(p.getUUID(), p.tickCount);
+		p.level().addFreshEntity(new PrismBeam(p.level(), p));
+		p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1f, 1.4f);
+		p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.5f, 1.6f);
+	}
+
 	static void init() {
 		var bus = NeoForge.EVENT_BUS;
 		// a swing (the client tells the server about every one, even at the air) fires a beam
 		bus.addListener((PlayerTickEvent.Post e) -> {
-			if (!(e.getEntity() instanceof ServerPlayer p) || !p.swinging || p.swingTime > 1
-					|| !p.getMainHandItem().is(ModContent.PRISM_BLADE.get()) || !allowed(p)) {
-				return;
+			if (e.getEntity() instanceof ServerPlayer p && p.swinging && p.swingTime <= 1) {
+				fire(p);
 			}
-			Integer last = lastBeam.get(p.getUUID());
-			if (last != null && p.tickCount - last < BEAM_COOLDOWN && p.tickCount >= last) {
-				return;
-			}
-			lastBeam.put(p.getUUID(), p.tickCount);
-			p.level().addFreshEntity(new PrismBeam(p.level(), p));
-			p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1f, 1.4f);
-			p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.5f, 1.6f);
 		});
+		// with Better Combat the server isn't told about swings, so the client says so (client/CombatCompat)
+		moonahmc.bubble.net.ServerPlayNetworking.registerGlobalReceiver(Payloads.PrismSwing.ID,
+				(payload, context) -> context.server().execute(() -> fire(context.player())));
 		// the blade itself: the same hit as the beam (normal attacks get capped by some bosses); nothing at all for non-ops
 		bus.addListener(EventPriority.HIGH, (AttackEntityEvent e) -> {
 			Player p = e.getEntity();

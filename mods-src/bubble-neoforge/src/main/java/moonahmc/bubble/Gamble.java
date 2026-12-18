@@ -1294,6 +1294,26 @@ public final class Gamble {
 			changed = true;
 		}
 		// 1.41.0: the TUFF Witch and Aura Man pay like bosses (everyone who helped)
+		// 1.51.0: Ender Dragon Fight Remastered makes the dragon a real boss fight, so it pays everyone who helped
+		if (net.neoforged.fml.ModList.get().isLoaded("mr_edf_remastered") && !done.contains(new com.google.gson.JsonPrimitive("edf_dragon_v1"))) {
+			done.add("edf_dragon_v1");
+			if (root.has("mobDrops") && root.get("mobDrops").isJsonObject()) {
+				JsonObject md = root.getAsJsonObject("mobDrops");
+				if (!md.has("mobs")) {
+					md.add("mobs", new JsonObject());
+				}
+				JsonObject mobs = md.getAsJsonObject("mobs");
+				if (!mobs.has("minecraft:ender_dragon")) {
+					JsonObject dragon = new JsonObject();
+					dragon.addProperty("matter", 600);
+					dragon.addProperty("eidolons", 6);
+					dragon.addProperty("boss", true);
+					mobs.add("minecraft:ender_dragon", dragon);
+				}
+			}
+			Bubble.LOG.info("Cases: the Ender Dragon (EDF Remastered) now pays everyone who helped, like the other bosses");
+			changed = true;
+		}
 		if (!done.contains(new com.google.gson.JsonPrimitive("own_bosses_v1"))) {
 			done.add("own_bosses_v1");
 			if (root.has("mobDrops") && root.get("mobDrops").isJsonObject()) {

@@ -339,6 +339,12 @@ public final class BubbleClient {
 			}
 		}));
 		bus.addListener((ClientTickEvent.Post e) -> RibbonTrails.tick());
+		if (net.neoforged.fml.ModList.get().isLoaded("bettercombat")) {
+			CombatCompat.init(); // VR players fight with Vivecraft; the Prism Blade's beam on Better Combat swings
+		}
+		if (net.neoforged.fml.ModList.get().isLoaded("lodestone")) {
+			bus.addListener((ClientTickEvent.Post e) -> MoltenFx.tick()); // Molten Core's glowing embers
+		}
 		ClientPlayNetworking.registerGlobalReceiver(moonahmc.bubble.Notice.ID, (payload, context) -> context.client().execute(
 				() -> NoticeToast.show(payload.title(), payload.body(), payload.ok())));
 		SellTooltip.register(); // "Sells for ..." on your own items' tooltips

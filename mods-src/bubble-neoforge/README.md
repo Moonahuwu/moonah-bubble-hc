@@ -639,6 +639,22 @@ dark tuff-metal plates with molten cracks, a glowing visor and a core on the che
 pulse from orange to deep red running down from the helmet. **Molten Core** (all four pieces): no fire or lava
 damage, +4 hearts, no knockback, and anything that hits you in melee is set on fire and takes 4 damage back.
 
+## Better Combat, VR, EDF Remastered, Lodestone (1.51.0)
+
+All optional; each part only runs when its mod is installed.
+
+- **Better Combat movesets** (`data/bubble/weapon_attributes/`): the TUFFium Sword swings as a two-handed claymore,
+  the TUFFium Axe as a heavy axe, the TUFFium Pickaxe as a pickaxe, the Prism Blade as a katana. Better Combat doesn't
+  tell the server about swings, so with it the client says when a Prism Blade swing starts and the beam still fires
+  (client/CombatCompat, `prism_swing`).
+- **VR players (Vivecraft):** while VR is on, Better Combat is switched off on that player's client, so they fight
+  by swinging their arms the Vivecraft way; it's back on the moment they leave VR. Desktop players keep Better Combat.
+  This is what the VR Combat mod does, which is Fabric only.
+- **Ender Dragon Fight Remastered:** the dragon becomes a Bubble boss: 600 Strange Matter and 6 Eidolons to everyone
+  who helped (added once to the cases file, migration `edf_dragon_v1`; change it in `mobDrops`).
+- **Lodestone:** Molten Core (full TUFFium) gets glowing embers drifting up off the armour, a faint heat haze round the
+  legs and the odd spark (client/MoltenFx), seen by everyone nearby.
+
 ## Random events
 
 **The director (1.39.0, on by default):** events come when the run is quiet, not on a timer. Bubble keeps a "heat"

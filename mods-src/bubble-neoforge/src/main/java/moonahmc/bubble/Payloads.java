@@ -234,6 +234,17 @@ public final class Payloads {
 		}
 	}
 
+	/** Client to server: you swung the Prism Blade with Better Combat (which doesn't tell the server about swings). */
+	public record PrismSwing() implements CustomPacketPayload {
+		public static final Type<PrismSwing> ID = id("prism_swing");
+		public static final StreamCodec<RegistryFriendlyByteBuf, PrismSwing> CODEC = StreamCodec.unit(new PrismSwing());
+
+		@Override
+		public Type<? extends CustomPacketPayload> type() {
+			return ID;
+		}
+	}
+
 	/** Server to client: the post-game ended without a restart (Another life), so close the summary. */
 	public record PostGameEnd() implements CustomPacketPayload {
 		public static final Type<PostGameEnd> ID = id("post_game_end");
@@ -578,6 +589,7 @@ public final class Payloads {
 		s2c.register(TuffiumPing.ID, TuffiumPing.CODEC);
 		c2s.register(Update.ID, Update.CODEC);
 		c2s.register(Vote.ID, Vote.CODEC);
+		c2s.register(PrismSwing.ID, PrismSwing.CODEC);
 		c2s.register(SaveSeed.ID, SaveSeed.CODEC);
 		ShopPayloads.register(s2c, c2s);
 		ShopWindows.register(s2c, c2s);
