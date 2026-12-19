@@ -479,10 +479,15 @@ public final class BubbleServer {
 	}
 
 	private static void enforce(ServerLevel world, List<ServerPlayer> group, Set<UUID> inField) {
-		// The center is the median of the group, so one runaway can't drag it away.
-		double cx = median(group.stream().mapToDouble(ServerPlayer::getX).sorted().toArray());
-		double cz = median(group.stream().mapToDouble(ServerPlayer::getZ).sorted().toArray());
-		double cy = median(group.stream().mapToDouble(ServerPlayer::getY).sorted().toArray());
+		// The center is the median of the group, so one runaway can't drag it away. Whoever is IT in Reverse Tag doesn't
+		// count toward it (running away doesn't move the bubble), but is still kept inside.
+		List<ServerPlayer> centered = group.stream().filter(p -> !ReverseTag.isIt(p)).toList();
+		if (centered.isEmpty()) {
+			centered = group;
+		}
+		double cx = median(centered.stream().mapToDouble(ServerPlayer::getX).sorted().toArray());
+		double cz = median(centered.stream().mapToDouble(ServerPlayer::getZ).sorted().toArray());
+		double cy = median(centered.stream().mapToDouble(ServerPlayer::getY).sorted().toArray());
 		int r = config.radius;
 		for (ServerPlayer p : group) {
 			double d = dist(p, cx, cy, cz);

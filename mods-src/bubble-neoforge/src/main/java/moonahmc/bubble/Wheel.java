@@ -450,6 +450,10 @@ public final class Wheel {
 				w.add("Everyone goes limp and gets thrown about for " + (a.has("seconds") ? a.get("seconds").getAsInt() : 10)
 						+ " seconds; hard landings hurt. Needs Sable Ragdolls (left off the wheel without it).");
 			}
+			if (type.equals("reverse_tag")) {
+				w.add("PvP tag: one random player is IT with " + (a.has("bundle") ? a.get("bundle").getAsInt() : 3) + " mobility items; hitting them steals the lot. Whoever has them after "
+						+ (a.has("seconds") ? a.get("seconds").getAsInt() : 30) + " seconds keeps them, and everyone who landed a tag gets one. Tags do no damage. Needs two players.");
+			}
 			if (type.equals("chunk_snap")) {
 				w.add("Deletes a whole chunk (top to bottom, bedrock stays) next to " + ("all".equals(a.has("who") ? a.get("who").getAsString() : "random")
 						? "every player" : "one random player") + " after a " + (a.has("warning") ? a.get("warning").getAsInt() : 10)
@@ -769,6 +773,7 @@ public final class Wheel {
 					case "house_money" -> Casino.freeAll(a.has("amount") ? a.get("amount").getAsDouble() : Casino.num("houseMoney"), "House Money");
 					case "jackpot_boost" -> Table.boostJackpot(a.has("amount") ? a.get("amount").getAsDouble() : Casino.num("jackpotBoost"));
 					case "ante" -> Table.ante();
+					case "reverse_tag" -> ReverseTag.start(server, players, who.isEmpty() ? null : who.get(0), a);
 					case "chunk_snap" -> who.stream().filter(BubbleServer::counts).forEach(p -> ChunkSnap.start(p,
 							a.has("warning") ? a.get("warning").getAsInt() : 10, a.has("distance") ? a.get("distance").getAsInt() : 2));
 					default -> Bubble.LOG.warn("Wheel: unknown action type '{}' in slice '{}'", type, slice.name());
@@ -1023,7 +1028,7 @@ public final class Wheel {
 		}
 	}
 
-	private static void givePlayer(ServerPlayer p, JsonObject a) {
+	static void givePlayer(ServerPlayer p, JsonObject a) {
 		String kind = a.has("type") ? a.get("type").getAsString() : "";
 		if (kind.equals("gun")) {
 			if (!Guns.available()) {
@@ -1078,6 +1083,18 @@ public final class Wheel {
 			p.drop(stack, false);
 		}
 		p.containerMenu.broadcastChanges();
+	}
+
+	/** The first action of that type on the mid-run wheel (for tests), or null. */
+	static JsonObject midAction(String type) {
+		for (Slice sl : midSlices) {
+			for (JsonObject a : sl.actions()) {
+				if (a.has("type") && a.get("type").getAsString().equals(type)) {
+					return a;
+				}
+			}
+		}
+		return null;
 	}
 
 	/** Fills an energy item (Oritech's railgun etc.) to the top. */
@@ -1501,6 +1518,11 @@ public final class Wheel {
 				    {"name": "Jackpot Boost", "color": "#F9A825", "actions": [{"type": "jackpot_boost"}]},
 				    {"name": "Mandatory Ante", "color": "#B71C1C", "actions": [{"type": "ante"}]},
 				    {"name": "Chunk Snap", "color": "#3E2723", "actions": [{"type": "chunk_snap", "who": "random", "warning": 10, "distance": 2}]},
+				    {"name": "Reverse Tag", "color": "#00E676", "actions": [{"type": "reverse_tag", "who": "random", "seconds": 30, "bundle": 3, "pool": [
+				      {"item": "artifacts:cloud_in_a_bottle"}, {"item": "artifacts:helium_flamingo"}, {"item": "artifacts:running_shoes"},
+				      {"item": "artifacts:bunny_hoppers"}, {"item": "relics:roller_skate"}, {"item": "relics:springy_boot"},
+				      [{"item": "minecraft:elytra"}, {"item": "minecraft:firework_rocket", "count": 32}],
+				      {"item": "oritech:exo_jetpack", "charged": true}, {"item": "minecraft:ender_pearl", "count": 16}]}]},
 				    {"name": "Second Wind", "color": "#F48FB1", "actions": [
 				      {"type": "effect", "effect": "minecraft:regeneration", "seconds": 45, "amplifier": 1},
 				      {"type": "effect", "effect": "minecraft:absorption", "seconds": 120, "amplifier": 1}]},

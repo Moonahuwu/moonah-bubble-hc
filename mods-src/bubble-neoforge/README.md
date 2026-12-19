@@ -883,6 +883,14 @@ Challenges (each timed one shows a countdown bar at the top of the screen and sw
 - **Floor is lava:** for 30 seconds every block you stand on turns to magma (sneak!). The blocks go back afterwards.
 - **Butterfingers:** for 60 seconds you drop what you're holding every so often.
 - **TNT rain:** lit TNT drops around everyone for 20 seconds.
+- **Reverse Tag (1.56.0):** PvP tag with a prize. One random player is IT and "holds" 3 mobility items (from Cloud in
+  a Bottle, Helium Flamingo, Running Shoes, Bunny Hoppers, Roller Skate, Springy Boot, Elytra with 32 rockets, a charged
+  Exo Jetpack, 16 Ender Pearls). IT glows and gets Speed II and Jump Boost II to run with. Hit IT to steal the lot and
+  become IT yourself (they can't be tagged for 2 seconds after a tag, and the last IT can't tag straight back for 5).
+  Whoever is IT after 30 seconds keeps the items; everyone else who landed a tag gets one mobility item. A bar at the
+  top shows who's IT and the time left. Tags do no damage, and IT can't hurt anyone while it's on. IT doesn't count
+  toward the bubble's center during the game (running away doesn't drag the bubble along) but is still kept inside
+  it. If IT leaves or dies, a random player becomes IT. Needs two players; alone, you just get the items.
 - **Chunk Snap (1.54.0):** a whole chunk next to one random player is deleted, top to bottom (bedrock stays). Everyone
   gets a 10 second warning and players nearby see the chunk outlined in red. It's never a chunk a player is standing
   in, or one with chests or other storage, beds or someone's spawn point (if every chunk around them is like that,
@@ -936,7 +944,8 @@ has a name, colour, optional weight and a list of actions: `give` (add `"charged
 `command`, `modifier`, `effect`, `fx` (`upside_down` / `ice`), `skydrop`, `matter`, `status` (a timed one: `meteor_rain`,
 `tnt_rain`, `lightning`, `random_gravity`, `floor_is_lava`, `butterfingers`, `midas`, `flight`, `double_matter`, `size`),
 `shuffle_hotbar`, `swap_hotbars`, `heal`, `teleport`, `ambush`, `loot`, `extra_life` (optional `count`), `chunk_snap`
-(optional `warning` seconds and `distance` in chunks, default 10 and 2). New in 1.55.0: `buff` (a run buff, see *Run
+(optional `warning` seconds and `distance` in chunks, default 10 and 2), `reverse_tag` (`seconds`, `bundle` size and a
+`pool` of gives; an entry can be a list of gives handed out together). New in 1.55.0: `buff` (a run buff, see *Run
 modifiers*), `xp` (`levels`), `one_use` (`count`), `repair`, `enchant` (`level`), `smelt` (`otherwise`: iron ingots when
 there's nothing to smelt), `pets` (`entity`, `count`; tamed to each player when it's an animal that can be),
 `matter_percent` (`percent`, `min`, `max`), `shop_window` (`seconds`, and `otherwise`: Strange Matter when shop windows
