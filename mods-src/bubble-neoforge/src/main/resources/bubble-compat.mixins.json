@@ -3,7 +3,14 @@
   "package": "moonahmc.bubble.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "ArchitecturyNetFixMixin"
+    "ArchitecturyNetFixMixin",
+    "ArtifactAreaMixin",
+    "ArtifactAttackMixin",
+    "ArtifactCushionMixin",
+    "ArtifactFireSparkMixin",
+    "ArtifactKnockbackMixin",
+    "ArtifactRetaliationMixin",
+    "ArtifactShockMixin"
   ],
   "injectors": {
     "defaultRequire": 0

@@ -254,6 +254,25 @@ public final class Payloads {
 		}
 	}
 
+	/**
+	 * Server to client: the Doom Beam's column of light over chunk (chunkX, chunkZ) in your dimension, deleted in
+	 * ticksLeft of total ticks. Sent every second while it lasts; ticksLeft 0: it's gone now (one last flash).
+	 */
+	public record DoomBeam(int chunkX, int chunkZ, int ticksLeft, int total) implements CustomPacketPayload {
+		public static final Type<DoomBeam> ID = id("doom_beam");
+		public static final StreamCodec<RegistryFriendlyByteBuf, DoomBeam> CODEC = StreamCodec.ofMember((s, buf) -> {
+			buf.writeInt(s.chunkX);
+			buf.writeInt(s.chunkZ);
+			buf.writeVarInt(s.ticksLeft);
+			buf.writeVarInt(s.total);
+		}, buf -> new DoomBeam(buf.readInt(), buf.readInt(), buf.readVarInt(), buf.readVarInt()));
+
+		@Override
+		public Type<? extends CustomPacketPayload> type() {
+			return ID;
+		}
+	}
+
 	/** Client to server: a Better Combat swing started; crit = it counts as a jump crit by vanilla's rules. */
 	public record SwingStart(boolean crit) implements CustomPacketPayload {
 		public static final Type<SwingStart> ID = id("swing_start");
@@ -620,6 +639,7 @@ public final class Payloads {
 		s2c.register(ExtraLives.ID, ExtraLives.CODEC);
 		s2c.register(TuffiumPing.ID, TuffiumPing.CODEC);
 		s2c.register(LocatorPing.ID, LocatorPing.CODEC);
+		s2c.register(DoomBeam.ID, DoomBeam.CODEC);
 		c2s.register(Update.ID, Update.CODEC);
 		c2s.register(Vote.ID, Vote.CODEC);
 		c2s.register(PrismSwing.ID, PrismSwing.CODEC);

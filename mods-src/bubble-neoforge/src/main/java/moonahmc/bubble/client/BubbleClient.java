@@ -132,6 +132,8 @@ public final class BubbleClient {
 				(payload, context) -> context.client().execute(() -> LocatorHud.ping(payload)));
 		ClientPlayNetworking.registerGlobalReceiver(moonahmc.bubble.Payloads.TuffiumPing.ID,
 				(payload, context) -> context.client().execute(() -> TuffiumHud.ping(payload)));
+		ClientPlayNetworking.registerGlobalReceiver(moonahmc.bubble.Payloads.DoomBeam.ID,
+				(payload, context) -> context.client().execute(() -> DoomBeams.update(payload)));
 		bus.addListener((net.neoforged.neoforge.client.event.RenderGuiEvent.Post e) -> MatterPopups.renderHud(e.getGuiGraphics()));
 		ClientPlayNetworking.registerGlobalReceiver(moonahmc.bubble.Eidolons.State.ID, (payload, context) -> context.client().execute(() -> {
 			ClientState.eidolons = payload;
@@ -411,6 +413,7 @@ public final class BubbleClient {
 				ForcefieldRenderer.render(e.getPoseStack(), e.getCamera(), e.getPartialTick().getGameTimeDeltaPartialTick(false));
 				ReviveClient.renderWorld(e.getPoseStack(), e.getCamera(), e.getPartialTick().getGameTimeDeltaPartialTick(false));
 				RibbonTrails.render(e.getPoseStack(), e.getCamera(), e.getPartialTick().getGameTimeDeltaPartialTick(false));
+				DoomBeams.render(e.getPoseStack(), e.getCamera());
 				ReplayActors.render(e.getPoseStack(), e.getCamera(), e.getPartialTick().getGameTimeDeltaPartialTick(false));
 			}
 		});

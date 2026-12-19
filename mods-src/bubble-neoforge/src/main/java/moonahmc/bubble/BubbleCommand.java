@@ -39,6 +39,7 @@ import static net.minecraft.commands.Commands.literal;
  * /bubble odds case <case> [n]     (ops) n simulated openings: tiers, and how many prizes came out better
  * /bubble currency matter|eidolons give|take|set <players> <amount>, /bubble currency list   (ops)
  * /bubble nuke [pos]               (ops) set off a nuke (Lucky Blocks use this)
+ * /bubble gunner [gun]             (ops) a zombie with a TACZ gun in front of you, shooting (GunMobs)
  * /bubble video stop               (ops) stop the video someone is showing everyone (shop Video tab)
  * /bubble newrun                   (ops) end this run now (post-game vote)
  * /bubble next                     (ops) skip the kill cam / post-game countdown (the votes decide)
@@ -81,6 +82,7 @@ final class BubbleCommand {
 		}
 
 		d.register(literal("bubble").then(Wheel.command())); // /bubble wheel [reload]
+		d.register(literal("bubble").then(BubbleStructures.command())); // /bubble structure save|place|list
 		d.register(literal("bubble").then(WheelAdmin.command())); // /bubble event [id] [silent]
 		d.register(literal("bubble").then(Revive.command()));
 		d.register(literal("bubble").then(ShopWindows.command()));
@@ -136,6 +138,12 @@ final class BubbleCommand {
 								// the gun's condition for sure (needs Apotheosis), not left to the usual chances
 								.then(literal("apothic").executes(c -> giveGun(c, StringArgumentType.getString(c, "gun"), Condition.APOTHIC)))
 								.then(literal("factory_new").executes(c -> giveGun(c, StringArgumentType.getString(c, "gun"), Condition.FACTORY_NEW)))))));
+		// a gunner zombie (GunMobs) a few blocks in front of you, to see how mobs shoot
+		d.register(literal("bubble").then(literal("gunner").requires(src -> src.hasPermission(2))
+				.executes(c -> gunner(c.getSource(), null))
+				.then(argument("gun", StringArgumentType.word())
+						.suggests((c, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(Guns.GUNS.stream().map(Guns.Gun::id), b))
+						.executes(c -> gunner(c.getSource(), StringArgumentType.getString(c, "gun"))))));
 		d.register(literal("bubble").then(literal("ammo").requires(src -> src.hasPermission(2))
 				.then(argument("players", EntityArgument.players())
 						.executes(c -> giveAmmo(c, 3))
@@ -478,6 +486,32 @@ final class BubbleCommand {
 			src.sendSuccess(() -> Component.literal(line), false);
 		}
 		return total;
+	}
+
+	private static int gunner(CommandSourceStack src, String id) {
+		if (!Guns.available()) {
+			src.sendFailure(net.minecraft.network.chat.Component.literal("TACZ isn't installed."));
+			return 0;
+		}
+		Guns.Gun g = id == null ? Guns.random(src.getLevel().random) : Guns.find(id).orElse(null);
+		if (g == null) {
+			src.sendFailure(net.minecraft.network.chat.Component.literal("No gun called " + id + "."));
+			return 0;
+		}
+		net.minecraft.server.level.ServerLevel level = src.getLevel();
+		net.minecraft.world.entity.monster.Zombie zombie = net.minecraft.world.entity.EntityType.ZOMBIE.create(level);
+		if (zombie == null) {
+			return 0;
+		}
+		net.minecraft.world.phys.Vec3 look = src.getEntity() != null ? src.getEntity().getLookAngle() : new net.minecraft.world.phys.Vec3(0, 0, 1);
+		net.minecraft.world.phys.Vec3 flat = new net.minecraft.world.phys.Vec3(look.x, 0, look.z).normalize();
+		net.minecraft.world.phys.Vec3 at = src.getPosition().add(flat.scale(6));
+		zombie.moveTo(at.x, at.y, at.z, src.getRotation().y + 180f, 0f);
+		zombie.finalizeSpawn(level, level.getCurrentDifficultyAt(zombie.blockPosition()), net.minecraft.world.entity.MobSpawnType.COMMAND, null);
+		Guns.makeGunner(zombie, g);
+		level.addFreshEntity(zombie);
+		src.sendSuccess(() -> net.minecraft.network.chat.Component.literal("A gunner zombie with a " + g.id() + " (" + g.mode() + ")."), true);
+		return 1;
 	}
 
 	private static int nuke(CommandSourceStack src, net.minecraft.core.BlockPos pos) {

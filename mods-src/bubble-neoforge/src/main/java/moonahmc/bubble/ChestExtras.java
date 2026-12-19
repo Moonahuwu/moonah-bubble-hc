@@ -13,7 +13,8 @@ import net.neoforged.neoforge.common.loot.LootModifier;
  * Extra loot in every chest loot table (vanilla, structure mods, and Lootr chests, which roll the same tables): now and
  * then a Wheel Spin, sometimes an ender pearl or two (1.39.0, 10%), very rarely a gun with ammo, and now and then one
  * of the one-use items (1.41.0, {@link OneUseLoot}), which a trial chamber's vaults and trial spawners give more often.
- * The chances are in config/bubble-cases.json under "extras".
+ * The chances are in config/bubble-cases.json under "extras". Chests in Bubble's own structures also get cases, spins
+ * and one-use items by that structure's settings (BubbleStructures).
  */
 public final class ChestExtras extends LootModifier {
 	public static final MapCodec<ChestExtras> CODEC = RecordCodecBuilder.mapCodec(inst -> codecStart(inst).apply(inst, ChestExtras::new));
@@ -35,6 +36,9 @@ public final class ChestExtras extends LootModifier {
 		}
 		if (!id.getPath().startsWith("chests/")) {
 			return loot;
+		}
+		if (id.getNamespace().equals(Bubble.MOD_ID) && !id.getPath().equals(BubbleStructures.COMMON_LOOT)) {
+			BubbleStructures.chestLoot(loot, r, id.getPath().substring("chests/".length())); // a Bubble structure's chest
 		}
 		if (!trial && r.nextDouble() < Gamble.extra("chestOneUse", OneUseLoot.CHEST)) {
 			OneUseLoot.addTo(loot, r);

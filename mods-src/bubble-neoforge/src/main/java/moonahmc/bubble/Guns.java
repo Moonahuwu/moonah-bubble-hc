@@ -67,6 +67,21 @@ public final class Guns {
 	private Guns() {
 	}
 
+	/** Which gun a gunner mob was given (from its tag). */
+	static Optional<Gun> gunOf(net.minecraft.world.entity.Entity mob) {
+		return mob.getTags().stream().filter(t -> t.startsWith(GUNNER_TAG + ":")).findFirst().flatMap(t -> find(t.substring(GUNNER_TAG.length() + 1)));
+	}
+
+	/** Makes `mob` a gunner holding `g` (what a lucky spawn does; also /bubble gunner). */
+	static void makeGunner(Mob mob, Gun g) {
+		mob.addTag(GUNNER_TAG);
+		mob.addTag(GUNNER_TAG + ":" + g.id);
+		mob.setItemSlot(EquipmentSlot.MAINHAND, gun(g));
+		mob.setDropChance(EquipmentSlot.MAINHAND, 2.0f); // always drops, undamaged
+		mob.setPersistenceRequired();
+		GunMobs.arm(mob, g);
+	}
+
 	static boolean available() {
 		return ModList.get().isLoaded("tacz") && BuiltInRegistries.ITEM.containsKey(GUN_ITEM);
 	}
@@ -169,9 +184,18 @@ public final class Guns {
 		}
 		// Armour pen: bullets go through most of your armour (config/bubble.json gunArmorPen; gun damage itself is
 		// TACZ's DamageBaseMultiplier in config/tacz-server.toml). TACZ already sends the gun's own armour-piercing share
-		// as a separate hit that ignores armour; this is for the rest.
+		// as a separate hit that ignores armour; this is for the rest. Not for bullets a mob fired (GunMobs): those do
+		// less damage (mobGuns.damage) and armour counts in full against them.
 		bus.addListener((LivingIncomingDamageEvent e) -> {
-			if (!e.getSource().is(BULLETS) || e.getSource().is(DamageTypeTags.BYPASSES_ARMOR)) {
+			if (!e.getSource().is(BULLETS)) {
+				return;
+			}
+			if (e.getSource().getEntity() instanceof Mob) {
+				double scale = BubbleServer.config == null || BubbleServer.config.mobGuns == null ? 0.5 : BubbleServer.config.mobGuns.damage;
+				e.setAmount((float) (e.getAmount() * scale));
+				return;
+			}
+			if (e.getSource().is(DamageTypeTags.BYPASSES_ARMOR)) {
 				return;
 			}
 			float pen = BubbleServer.config == null ? 0.8f : (float) BubbleServer.config.gunArmorPen;
@@ -179,10 +203,17 @@ public final class Guns {
 				e.addReductionModifier(DamageContainer.Reduction.ARMOR, (container, reduction) -> reduction * (1 - pen));
 			}
 		});
-		// Now and then a zombie, skeleton, piglin or illager spawns holding a gun. They can't fire it, but you get it
-		// (and some ammo) when you kill them.
+		// Now and then a zombie, skeleton, piglin or illager spawns holding a gun. It fires it at you, badly (GunMobs),
+		// and you get it (and some ammo) when you kill it.
 		bus.addListener((EntityJoinLevelEvent e) -> {
-			if (e.getLevel().isClientSide || e.loadedFromDisk() || !(e.getEntity() instanceof Mob mob)) {
+			if (e.getLevel().isClientSide || !(e.getEntity() instanceof Mob mob)) {
+				return;
+			}
+			if (mob.getTags().contains(GUNNER_TAG)) {
+				gunOf(mob).ifPresent(g -> GunMobs.arm(mob, g)); // one from before (loaded with the world)
+				return;
+			}
+			if (e.loadedFromDisk()) {
 				return;
 			}
 			if (!(mob instanceof Zombie || mob instanceof AbstractSkeleton || mob instanceof AbstractPiglin || mob instanceof AbstractIllager)) {
@@ -191,19 +222,13 @@ public final class Guns {
 			if (mob.getTags().contains(GUNNER_TAG) || mob.getRandom().nextFloat() >= Gamble.extra("mobGunChance", 0.002)) {
 				return;
 			}
-			Gun g = random(mob.getRandom());
-			mob.addTag(GUNNER_TAG);
-			mob.addTag(GUNNER_TAG + ":" + g.id);
-			mob.setItemSlot(EquipmentSlot.MAINHAND, gun(g));
-			mob.setDropChance(EquipmentSlot.MAINHAND, 2.0f); // always drops, undamaged
-			mob.setPersistenceRequired();
+			makeGunner(mob, random(mob.getRandom()));
 		});
 		bus.addListener((LivingDropsEvent e) -> {
 			if (e.getEntity().level().isClientSide || !e.getEntity().getTags().contains(GUNNER_TAG)) {
 				return;
 			}
-			e.getEntity().getTags().stream().filter(t -> t.startsWith(GUNNER_TAG + ":")).findFirst()
-					.flatMap(t -> find(t.substring(GUNNER_TAG.length() + 1))).ifPresent(g -> {
+			gunOf(e.getEntity()).ifPresent(g -> {
 						var at = e.getEntity().position();
 						e.getDrops().add(new ItemEntity(e.getEntity().level(), at.x, at.y + 0.5, at.z, ammo(g)));
 					});

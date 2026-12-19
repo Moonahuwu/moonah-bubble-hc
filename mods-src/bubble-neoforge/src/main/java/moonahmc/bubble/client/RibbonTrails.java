@@ -13,6 +13,7 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -29,6 +30,10 @@ import java.util.UUID;
  * out behind them. Everyone draws everyone's, from the list the server sends (Eidolons.Ribbons). The strip turns to
  * face the camera, sits on the ground, narrows and fades towards the tail, and its texture stays where it was laid
  * down (so "LOL" stays put while you walk away from it).
+ * <p>
+ * It comes from where your feet are drawn, also when your model lies down to swim, crawl or fly with an elytra
+ * ({@link #feet}), and your own ribbon fades out close to the camera (first person, and in third person when the camera
+ * trails behind you through it, like gliding down with an elytra), so it's never in your way.
  */
 final class RibbonTrails {
 	/** How long a bit of ribbon lasts, in ticks. */
@@ -38,6 +43,12 @@ final class RibbonTrails {
 	/** One copy of the texture along the ribbon, in blocks (the textures are 4:1). */
 	private static final double TILE = WIDTH * 4;
 	private static final int MAX_POINTS = 80;
+	/** First person: your own ribbon is hidden this close to the camera and fully there from NEAR + FADE on (blocks). */
+	private static final double NEAR = 0.6;
+	private static final double FADE = 0.8;
+	/** The same in third person, where the camera follows you through the ribbon you just laid down. */
+	private static final double NEAR_THIRD = 1.0;
+	private static final double FADE_THIRD = 2.0;
 
 	private record Point(Vec3 pos, long tick, double dist) {
 	}
@@ -92,7 +103,7 @@ final class RibbonTrails {
 				t.id = want;
 				t.points.clear();
 			}
-			Vec3 at = p.position();
+			Vec3 at = feet(p, 1f);
 			Point last = t.points.peekLast();
 			if (last == null) {
 				t.points.add(new Point(at, now, 0));
@@ -115,6 +126,31 @@ final class RibbonTrails {
 		trails.keySet().retainAll(seen);
 	}
 
+	/**
+	 * Where the player's feet are drawn. Standing, sneaking or riding that's the bottom of their hitbox; swimming and
+	 * crawling the model lies down along where they're going, so the feet end up behind it (PlayerRenderer's
+	 * setupRotations: turned to the body's yaw, tipped over by up to 90 degrees plus the pitch in water, then moved
+	 * (0, -1, 0.3)). With an elytra the model tips over around the feet, so they stay at the bottom of the hitbox.
+	 */
+	static Vec3 feet(Player p, float partial) {
+		Vec3 base = p.getPosition(partial);
+		float swim = p.getSwimAmount(partial);
+		if (p.isFallFlying() || swim <= 0) {
+			return base;
+		}
+		float tip = p.isInWater() ? -90f - p.getViewXRot(partial) : -90f;
+		double x = Math.toRadians(Mth.lerp(swim, 0f, tip));
+		// the point (0, -1, 0.3) only when fully lying down (isVisuallySwimming), turned about X then about Y
+		double ly = p.isVisuallySwimming() ? -1 : 0;
+		double lz = p.isVisuallySwimming() ? 0.3 : 0;
+		double y1 = ly * Math.cos(x) - lz * Math.sin(x);
+		double z1 = ly * Math.sin(x) + lz * Math.cos(x);
+		double yaw = Math.toRadians(180f - Mth.rotLerp(partial, p.yBodyRotO, p.yBodyRot));
+		double x2 = z1 * Math.sin(yaw);
+		double z2 = z1 * Math.cos(yaw);
+		return base.add(x2, y1, z2);
+	}
+
 	static void render(PoseStack pose, Camera camera, float partial) {
 		Minecraft mc = Minecraft.getInstance();
 		if (trails.isEmpty() || mc.level == null) {
@@ -135,10 +171,15 @@ final class RibbonTrails {
 			if (p == null || t.points.isEmpty() || !shows(p)) {
 				continue;
 			}
-			// the points, oldest first, then where the player is right now
+			// the points, oldest first, then where the player's feet are right now
 			List<Point> pts = new ArrayList<>(t.points);
 			Point last = pts.get(pts.size() - 1);
-			Vec3 head = p.getPosition(partial);
+			Vec3 head = feet(p, partial);
+			// your own ribbon: hidden right at the camera (swimming, crawling and flying put it there in first person,
+			// gliding down puts the camera right in it in third person)
+			boolean mine = p == camera.getEntity();
+			double near = camera.isDetached() ? NEAR_THIRD : NEAR;
+			double fade = camera.isDetached() ? FADE_THIRD : FADE;
 			double hd = last.pos.distanceTo(head);
 			if (hd > 0.01 && hd < 6) {
 				pts.add(new Point(head, (long) now, last.dist + hd));
@@ -169,6 +210,9 @@ final class RibbonTrails {
 				}
 				float u = (float) (pt.dist / TILE);
 				float a = f * f;
+				if (mine) {
+					a *= (float) Mth.clamp((toCam.length() - near) / fade, 0, 1);
+				}
 				Vec3 lo = centre.subtract(side).subtract(cam);
 				Vec3 hi = centre.add(side).subtract(cam);
 				buf.addVertex(m, (float) lo.x, (float) lo.y, (float) lo.z).setUv(u, 1).setColor(1f, 1f, 1f, a);

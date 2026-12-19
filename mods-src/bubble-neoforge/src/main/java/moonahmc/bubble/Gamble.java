@@ -269,6 +269,7 @@ public final class Gamble {
 			case "weapons" -> 0xFF5555;
 			case "twilight" -> 0x3FBF5A;
 			case "waifu" -> 0xFF8FC8;
+			case "aircraft" -> 0x7FB2E5;
 			default -> 0xE4AE39;
 		};
 	}
@@ -1708,6 +1709,38 @@ public final class Gamble {
 			        {"item": "waifucraft:totem_makima"}, {"item": "waifucraft:totem_frieren"}, {"item": "waifucraft:totem_zero_two"},
 			        {"item": "waifucraft:totem_miku"}, {"item": "waifucraft:totem_reze"}, {"item": "waifucraft:excalibur"},
 			        {"item": "waifucraft:blood_scythe"}, {"item": "waifucraft:staff_megumin"}, {"item": "waifucraft:ocarina_of_time"}
+			      ]
+			    },
+			    "aircraft": {
+			      "name": "Aircraft Case",
+			      "color": "#7FB2E5",
+			      "odds": [55, 28, 12, 4, 1],
+			      "common": [
+			        {"item": "minecraft:coal_block", "count": 16}, {"item": "minecraft:coal_block", "count": 24}, {"item": "minecraft:coal", "count": 64},
+			        {"item": "immersive_aircraft:hull", "count": 4}, {"item": "immersive_aircraft:engine", "count": 2},
+			        {"item": "immersive_aircraft:sail", "count": 4}, {"item": "immersive_aircraft:propeller", "count": 2},
+			        {"item": "immersive_aircraft:boiler", "count": 2}, {"item": "immersive_aircraft:telescope"}
+			      ],
+			      "uncommon": [
+			        {"item": "minecraft:coal_block", "count": 48}, {"item": "immersive_aircraft:quadrocopter"},
+			        {"item": "immersive_aircraft:gyrodyne"}, {"item": "immersive_aircraft:bamboo_hopper"},
+			        {"item": "immersive_aircraft:enhanced_propeller"}, {"item": "immersive_aircraft:eco_engine"},
+			        {"item": "immersive_aircraft:gyroscope"}, {"item": "immersive_aircraft:improved_landing_gear"},
+			        {"item": "immersive_aircraft:hull_reinforcement"}, {"item": "immersive_aircraft:heavy_crossbow"}
+			      ],
+			      "rare": [
+			        {"item": "minecraft:coal_block", "count": 64}, {"item": "immersive_aircraft:biplane"}, {"item": "immersive_aircraft:airship"},
+			        {"item": "immersive_aircraft:nether_engine"}, {"item": "immersive_aircraft:steel_boiler"},
+			        {"item": "immersive_aircraft:industrial_gears"}, {"item": "immersive_aircraft:sturdy_pipes"},
+			        {"item": "immersive_aircraft:gyroscope_dials"}, {"item": "immersive_aircraft:rotary_cannon"}
+			      ],
+			      "epic": [
+			        {"item": "immersive_aircraft:cargo_airship"}, {"item": "immersive_aircraft:gyroscope_hud"},
+			        {"item": "immersive_aircraft:bomb_bay"}, {"item": "immersive_aircraft:rotary_cannon", "count": 2},
+			        {"item": "minecraft:coal_block", "count": 64}
+			      ],
+			      "legendary": [
+			        {"item": "immersive_aircraft:warship"}
 			      ]
 			    }
 			  }

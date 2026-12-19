@@ -32,12 +32,18 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
  * The mid-run wheel's "Chunk Snap": a chunk next to a player is deleted, top to bottom (bedrock stays), after a warning
  * with the chunk outlined in red. It's never a chunk a player is standing in, nor one with chests or other storage,
  * beds or someone's spawn point. Anyone still in the hole (or who walks into it within two minutes) gets slow falling.
+ * <p>
+ * The "Doom Beam" ({@link #beam}) takes the chunk a player is standing in: it fills with a column of light, waves of
+ * light run up it from the bottom to the top (drawn by the client, DoomBeams), red titles tell everyone near it to run,
+ * and when the time is up it goes the same way. Chests, storage, beds and spawn points still keep a chunk safe; then
+ * it's the nearest one next to them.
  */
 final class ChunkSnap {
 	private static final DustParticleOptions RED = new DustParticleOptions(new Vector3f(1f, 0.08f, 0.08f), 1.6f);
 	private static final int SAFE_TICKS = 20 * 120;
 
-	private record Pending(ServerLevel level, ChunkPos chunk, int at, String near) {
+	/** beam: the Doom Beam (light column and titles) instead of the red outline; total: the warning, in ticks. */
+	private record Pending(ServerLevel level, ChunkPos chunk, int at, String near, boolean beam, int total) {
 	}
 
 	private record Hole(ServerLevel level, ChunkPos chunk, int until) {
@@ -90,23 +96,7 @@ final class ChunkSnap {
 	static void start(ServerPlayer near, int warnSeconds, int maxDist) {
 		ServerLevel level = near.serverLevel();
 		ChunkPos home = new ChunkPos(near.blockPosition());
-		ChunkPos picked = null;
-		for (int ring = 1; ring <= Math.max(1, Math.min(4, maxDist)) && picked == null; ring++) {
-			List<ChunkPos> options = new ArrayList<>();
-			for (int dx = -ring; dx <= ring; dx++) {
-				for (int dz = -ring; dz <= ring; dz++) {
-					if (Math.max(Math.abs(dx), Math.abs(dz)) == ring) {
-						ChunkPos c = new ChunkPos(home.x + dx, home.z + dz);
-						if (allowed(level, c)) {
-							options.add(c);
-						}
-					}
-				}
-			}
-			if (!options.isEmpty()) {
-				picked = options.get(level.random.nextInt(options.size()));
-			}
-		}
+		ChunkPos picked = pick(level, home, maxDist, false);
 		MinecraftServer server = level.getServer();
 		String name = near.getGameProfile().getName();
 		if (picked == null) {
@@ -115,21 +105,96 @@ final class ChunkSnap {
 			return;
 		}
 		int seconds = Math.max(3, Math.min(60, warnSeconds));
-		pending.add(new Pending(level, picked, server.getTickCount() + seconds * 20, name));
+		pending.add(new Pending(level, picked, server.getTickCount() + seconds * 20, name, false, seconds * 20));
 		server.getPlayerList().broadcastSystemMessage(Component.literal("🕳 Chunk Snap! ").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD)
 				.append(Component.literal("The chunk " + direction(home, picked) + " of " + name + " (outlined in red) gets deleted in "
 						+ seconds + " seconds. Get out of it!").withStyle(ChatFormatting.RED)), false);
 		Bubble.LOG.info("Chunk Snap: chunk {}, {} in {} near {} in {}s", picked.x, picked.z, level.dimension().location(), name, seconds);
 	}
 
-	/** No player in it, nothing worth keeping in it, loaded, and not already going. */
-	private static boolean allowed(ServerLevel level, ChunkPos c) {
+	/** A random allowed chunk in the nearest ring around {@code home} that has one (up to maxDist rings), or null. */
+	private static ChunkPos pick(ServerLevel level, ChunkPos home, int maxDist, boolean playersOk) {
+		for (int ring = 1; ring <= Math.max(1, Math.min(4, maxDist)); ring++) {
+			List<ChunkPos> options = new ArrayList<>();
+			for (int dx = -ring; dx <= ring; dx++) {
+				for (int dz = -ring; dz <= ring; dz++) {
+					if (Math.max(Math.abs(dx), Math.abs(dz)) == ring) {
+						ChunkPos c = new ChunkPos(home.x + dx, home.z + dz);
+						if (allowed(level, c, playersOk)) {
+							options.add(c);
+						}
+					}
+				}
+			}
+			if (!options.isEmpty()) {
+				return options.get(level.random.nextInt(options.size()));
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * The Doom Beam: the chunk {@code near} is standing in fills with light and is deleted after {@code warnSeconds}.
+	 * If that chunk has storage, beds or a spawn point in it, it's the nearest one next to them instead.
+	 */
+	static void beam(ServerPlayer near, int warnSeconds) {
+		ServerLevel level = near.serverLevel();
+		MinecraftServer server = level.getServer();
+		ChunkPos home = new ChunkPos(near.blockPosition());
+		if (pending.stream().anyMatch(p -> p.level == level && p.chunk.equals(home))) {
+			return; // two of you in one chunk: one beam
+		}
+		ChunkPos picked = allowed(level, home, true) ? home : pick(level, home, 2, true);
+		String name = near.getGameProfile().getName();
+		if (picked == null) {
+			server.getPlayerList().broadcastSystemMessage(Component.literal("⚠ The Doom Beam looked for " + name
+					+ ", but every chunk around them is protected. Lucky.").withStyle(ChatFormatting.GRAY), false);
+			return;
+		}
+		int ticks = Math.max(5, Math.min(60, warnSeconds)) * 20;
+		pending.add(new Pending(level, picked, server.getTickCount() + ticks, name, true, ticks));
+		String where = picked.equals(home) ? "the chunk " + name + " is standing in" : "the chunk " + direction(home, picked) + " of " + name;
+		server.getPlayerList().broadcastSystemMessage(Component.literal("⚠ DOOM BEAM ⚠ ").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD)
+				.append(Component.literal("Light fills " + where + ". In " + ticks / 20 + " seconds it's deleted, top to bottom. Run!")
+						.withStyle(ChatFormatting.RED)), false);
+		double cx = picked.getMiddleBlockX() + 0.5, cz = picked.getMiddleBlockZ() + 0.5;
+		for (ServerPlayer p : level.players()) {
+			beamPacket(p, picked, ticks, ticks);
+			if (p.distanceToSqr(cx, p.getY(), cz) < 128 * 128) {
+				boolean in = inside(p, level, picked);
+				title(p, "⚠ DOOM BEAM ⚠", in ? "⚠ Your chunk is deleted in " + ticks / 20 + "s. RUN! ⚠"
+						: "⚠ The chunk of light is deleted in " + ticks / 20 + "s ⚠", 5, 50, 10);
+				p.playNotifySound(SoundEvents.BEACON_ACTIVATE, SoundSource.MASTER, 1f, 0.6f);
+				p.playNotifySound(SoundEvents.ELDER_GUARDIAN_CURSE, SoundSource.MASTER, 0.6f, 0.8f);
+			}
+		}
+		Bubble.LOG.info("Doom Beam: chunk {}, {} in {} near {} in {}s", picked.x, picked.z, level.dimension().location(), name, ticks / 20);
+	}
+
+	/** A red title (and subtitle) on {@code p}'s screen. */
+	private static void title(ServerPlayer p, String title, String sub, int in, int stay, int out) {
+		p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket(in, stay, out));
+		p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(
+				Component.literal(sub).withStyle(ChatFormatting.RED)));
+		p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(
+				Component.literal(title).withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD)));
+	}
+
+	/** Tells a client (that has Bubble) to draw the light column; ticksLeft 0: it's gone now (a last flash). */
+	private static void beamPacket(ServerPlayer p, ChunkPos c, int ticksLeft, int total) {
+		if (moonahmc.bubble.net.ServerPlayNetworking.canSend(p, Payloads.DoomBeam.ID)) {
+			moonahmc.bubble.net.ServerPlayNetworking.send(p, new Payloads.DoomBeam(c.x, c.z, ticksLeft, total));
+		}
+	}
+
+	/** Nothing worth keeping in it, loaded, and not already going; and (unless playersOk) no player in it. */
+	private static boolean allowed(ServerLevel level, ChunkPos c, boolean playersOk) {
 		if (!level.hasChunk(c.x, c.z) || pending.stream().anyMatch(p -> p.level == level && p.chunk.equals(c))
 				|| holes.stream().anyMatch(h -> h.level == level && h.chunk.equals(c))) {
 			return false;
 		}
 		for (ServerPlayer p : level.getServer().getPlayerList().getPlayers()) {
-			if (p.level() == level && new ChunkPos(p.blockPosition()).equals(c)) {
+			if (!playersOk && p.level() == level && new ChunkPos(p.blockPosition()).equals(c)) {
 				return false;
 			}
 			BlockPos spawn = p.getRespawnPosition();
@@ -167,6 +232,10 @@ final class ChunkSnap {
 			if (left <= 0) {
 				it.remove();
 				snap(server, s);
+				continue;
+			}
+			if (s.beam) {
+				beamTick(s, left);
 				continue;
 			}
 			if (left % 10 == 0) {
@@ -216,7 +285,46 @@ final class ChunkSnap {
 		}
 	}
 
+	/** Every second: the countdown in red on the screens of everyone near, louder in the last five seconds. */
+	private static void beamTick(Pending s, int left) {
+		if (left % 20 != 0) {
+			return;
+		}
+		int secs = left / 20;
+		double cx = s.chunk.getMiddleBlockX() + 0.5, cz = s.chunk.getMiddleBlockZ() + 0.5;
+		for (ServerPlayer p : s.level.players()) {
+			beamPacket(p, s.chunk, left, s.total); // also for whoever came into this dimension since
+			double d2 = p.distanceToSqr(cx, p.getY(), cz);
+			if (d2 > 128 * 128) {
+				continue;
+			}
+			boolean in = inside(p, s.level, s.chunk);
+			if (in) {
+				title(p, "⚠ RUN ⚠", "⚠ This chunk is deleted in " + secs + "s ⚠", 0, 25, 5);
+			} else if (secs <= 5 && d2 < 48 * 48) {
+				title(p, "⚠ " + secs + " ⚠", "", 0, 25, 5);
+			}
+			p.displayClientMessage(Component.literal(in ? "⚠ You're in the light! Get out of this chunk! ⚠" : "⚠ Doom Beam in " + secs + "s ⚠")
+					.withStyle(in ? ChatFormatting.DARK_RED : ChatFormatting.RED), true);
+			if (d2 < 64 * 64) {
+				float pitch = secs <= 5 ? 0.9f + 0.1f * (5 - secs) : 0.6f;
+				p.playNotifySound(SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.MASTER, secs <= 5 || in ? 1f : 0.5f, pitch);
+				if (secs <= 5) {
+					p.playNotifySound(SoundEvents.BEACON_AMBIENT, SoundSource.MASTER, 1f, 1.4f);
+				}
+			}
+		}
+	}
+
 	private static void snap(MinecraftServer server, Pending s) {
+		if (s.beam) {
+			for (ServerPlayer p : s.level.players()) {
+				beamPacket(p, s.chunk, 0, s.total);
+				if (inside(p, s.level, s.chunk)) {
+					p.connection.send(new net.minecraft.network.protocol.game.ClientboundClearTitlesPacket(true));
+				}
+			}
+		}
 		for (ServerPlayer p : s.level.players()) {
 			if (inside(p, s.level, s.chunk)) {
 				p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 60, 0, false, false, true));
@@ -232,9 +340,9 @@ final class ChunkSnap {
 				s.level.sendParticles(p, ParticleTypes.EXPLOSION_EMITTER, true, mid.getX() + 0.5, p.getY(), mid.getZ() + 0.5, 2, 4, 2, 4, 0);
 			}
 		}
-		server.getPlayerList().broadcastSystemMessage(Component.literal("🕳 A chunk near " + s.near + " is gone.")
-				.withStyle(ChatFormatting.DARK_RED), false);
-		Bubble.LOG.info("Chunk Snap: deleting chunk {}, {} in {}", s.chunk.x, s.chunk.z, s.level.dimension().location());
+		server.getPlayerList().broadcastSystemMessage(Component.literal(s.beam ? "⚠ The Doom Beam took a chunk near " + s.near + "."
+				: "🕳 A chunk near " + s.near + " is gone.").withStyle(ChatFormatting.DARK_RED), false);
+		Bubble.LOG.info("{}: deleting chunk {}, {} in {}", s.beam ? "Doom Beam" : "Chunk Snap", s.chunk.x, s.chunk.z, s.level.dimension().location());
 	}
 
 	/** Red edges around the chunk, at each nearby player's height (only they see their own). */

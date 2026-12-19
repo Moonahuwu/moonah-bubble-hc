@@ -459,6 +459,12 @@ public final class Wheel {
 						? "every player" : "one random player") + " after a " + (a.has("warning") ? a.get("warning").getAsInt() : 10)
 						+ " second warning. Never one a player is standing in, or one with chests, storage, beds or a spawn point. Anyone caught in it gets slow falling.");
 			}
+			if (type.equals("doom_beam")) {
+				w.add("A column of light fills the chunk " + ("all".equals(a.has("who") ? a.get("who").getAsString() : "random")
+						? "each player" : "one random player") + " is standing in; " + (a.has("warning") ? a.get("warning").getAsInt() : 15)
+						+ " seconds later it's deleted, top to bottom (bedrock stays). Red titles tell them to run. A chunk with chests, storage, beds"
+						+ " or a spawn point is never taken (then it's one next to them). Anyone caught in it gets slow falling.");
+			}
 			if (type.equals("boss")) {
 				w.add("A boss turns up near one random player after a " + (a.has("warning") ? a.get("warning").getAsInt() : 10)
 						+ " second warning. Early in a run this can end it.");
@@ -776,6 +782,8 @@ public final class Wheel {
 					case "reverse_tag" -> ReverseTag.start(server, players, who.isEmpty() ? null : who.get(0), a);
 					case "chunk_snap" -> who.stream().filter(BubbleServer::counts).forEach(p -> ChunkSnap.start(p,
 							a.has("warning") ? a.get("warning").getAsInt() : 10, a.has("distance") ? a.get("distance").getAsInt() : 2));
+					case "doom_beam" -> who.stream().filter(BubbleServer::counts).forEach(p -> ChunkSnap.beam(p,
+							a.has("warning") ? a.get("warning").getAsInt() : 15));
 					default -> Bubble.LOG.warn("Wheel: unknown action type '{}' in slice '{}'", type, slice.name());
 				}
 			} catch (Exception ex) {
@@ -1518,6 +1526,7 @@ public final class Wheel {
 				    {"name": "Jackpot Boost", "color": "#F9A825", "actions": [{"type": "jackpot_boost"}]},
 				    {"name": "Mandatory Ante", "color": "#B71C1C", "actions": [{"type": "ante"}]},
 				    {"name": "Chunk Snap", "color": "#3E2723", "actions": [{"type": "chunk_snap", "who": "random", "warning": 10, "distance": 2}]},
+				    {"name": "Doom Beam", "color": "#FFF59D", "actions": [{"type": "doom_beam", "who": "random", "warning": 15}]},
 				    {"name": "Reverse Tag", "color": "#00E676", "actions": [{"type": "reverse_tag", "who": "random", "seconds": 30, "bundle": 3, "pool": [
 				      {"item": "artifacts:cloud_in_a_bottle"}, {"item": "artifacts:helium_flamingo"}, {"item": "artifacts:running_shoes"},
 				      {"item": "artifacts:bunny_hoppers"}, {"item": "relics:roller_skate"}, {"item": "relics:springy_boot"},

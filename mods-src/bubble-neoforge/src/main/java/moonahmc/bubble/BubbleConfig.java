@@ -66,12 +66,58 @@ public final class BubbleConfig {
 	public RagdollTuning.Tune ragdolls = new RagdollTuning.Tune();
 	/** With Sable Ragdolls installed: going down turns you into a ragdoll until you're revived. */
 	public boolean ragdollDowns = true;
+	/** Most mob ragdolls (Sable Ragdolls) on the whole server at once; over it the oldest go: dead ones vanish, live mobs get up. Players' ragdolls don't count. 0 = no limit. */
+	public int maxRagdolls = 15;
+	/** Artifacts (Reliquified Artifacts) push, hurt and debuff other players too, as the mod does by itself (see ArtifactsOnPlayers). */
+	public boolean artifactsHitPlayers = false;
 	/** A fall from at least this many blocks kills you outright, no going down (0 = falls always let you go down). */
 	public int noReviveFallBlocks = 30;
 	/** How much of your armour bullets ignore (0 = none, 1 = all). Gun damage is TACZ's DamageBaseMultiplier (tacz-server.toml). */
 	public double gunArmorPen = 0.8;
 	/** Seed for the next new world (set with /bubble seed). Empty = random. */
 	public String nextSeed = "";
+	/** The nuke (nuke creepers, /bubble nuke, Lucky Blocks): see NukeBlast. */
+	public Nuke nuke = new Nuke();
+	/** Mobs holding a TACZ gun (the rare gunner zombie, skeleton, piglin or illager): how they shoot. See GunMobs. */
+	public MobGuns mobGuns = new MobGuns();
+
+	public static final class MobGuns {
+		/** false = they carry the gun but never fire it (as before 1.57.0). */
+		public boolean shoot = true;
+		/**
+		 * How far off their aim is, in degrees (each shot is off by a random amount around this, usually less). 6 hits
+		 * about 1 shot in 3 at 5 blocks, 1 in 7 at 10 and hardly any at 20. 0 to 30.
+		 */
+		public double spread = 6;
+		/** Their bullets' damage is multiplied by this (and gunArmorPen doesn't apply to them: armour counts in full). 0 to 2. */
+		public double damage = 0.5;
+		/** They only shoot at what's within this many blocks (and in sight). 4 to 96. */
+		public int range = 32;
+
+		void clamp() {
+			spread = Double.isNaN(spread) ? 6 : Math.max(0, Math.min(30, spread));
+			damage = Double.isNaN(damage) ? 0.5 : Math.max(0, Math.min(2, damage));
+			range = Math.max(4, Math.min(96, range));
+		}
+	}
+
+	public static final class Nuke {
+		/**
+		 * How big: 20 is Oritech's large reactor explosion (14 its medium one, 9 its small one). The crater's radius is
+		 * this + 7, and this / 2 + 3 shockwaves run out from it, a block smaller every block they go (twice as fast
+		 * through solid ground). 3 to 40.
+		 */
+		public int size = 20;
+		/** At most this many milliseconds of each server tick (50 ms) go to a nuke; it carries on next tick. Lower is smoother and slower. 1 to 40. */
+		public int msPerTick = 10;
+		/** The scorched rim (burnt logs, magma, tuff, glass from sand, the odd fire). false = only the hole. */
+		public boolean scorch = true;
+
+		void clamp() {
+			size = Math.max(3, Math.min(40, size));
+			msPerTick = Math.max(1, Math.min(40, msPerTick));
+		}
+	}
 
 	public static BubbleConfig load(Path path) {
 		BubbleConfig config = new BubbleConfig();
@@ -121,6 +167,15 @@ public final class BubbleConfig {
 		if (nextSeed == null) {
 			nextSeed = "";
 		}
+		maxRagdolls = Math.max(0, Math.min(500, maxRagdolls));
+		if (nuke == null) {
+			nuke = new Nuke();
+		}
+		nuke.clamp();
+		if (mobGuns == null) {
+			mobGuns = new MobGuns();
+		}
+		mobGuns.clamp();
 	}
 
 	public void save(Path path) {

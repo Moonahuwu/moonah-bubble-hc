@@ -127,6 +127,9 @@ under it and a green bar while someone revives you. You see "YOU'RE DOWN" with r
   (their own toml files are just the starting point). `/bubble ragdolls [sturdy|normal|fragile|glass]` shows what the
   mods are using, or sets a preset. Bubble also turns off Sable Ragdolls' debug logging, which floods the server log.
   Swarmlings (the swarm zombie's minis) never ragdoll (1.44.1): they come in dozens, and that many ragdolls lags.
+  **At most 15 mob ragdolls (1.57.0)** on the whole server at once: when one more starts, the oldest go first. A dead
+  mob's ragdoll vanishes in a puff of smoke; a live mob gets back up. Players' ragdolls never count and are never
+  taken. `maxRagdolls` in `config/bubble.json` (0 = no limit).
 - **Fragile mode (wheel, 1.37.0):** a mid-run slice that switches everyone to Glass for 3 minutes (countdown bar), then
   puts the settings back. Only on the wheel with the ragdoll mods installed.
 - **Bullet cam (1.32.0):** if what got you was shot from 10+ blocks away (a skeleton's arrow, a sniper's bullet, a
@@ -403,14 +406,62 @@ after 2 minutes. At most 3 at once; none survive a server restart.
 - Settings: `config/bubble-quantum.json` (on/off, minutes between, how many at once, the loot tables and their weights).
 - Ops: `/bubble quantum` (status), `on` / `off`, `spawn [player]` (one behind them now). The Admin status card shows it.
 
+## Bubble structures (1.57.0)
+
+Builds that generate in new worlds, with Bubble loot in their chests and objectives that pay the whole group.
+
+- **Adding one:** every `<id>.nbt` in `config/bubble/structures/` (on the server) becomes the structure `bubble:<id>`
+  from the next server start, in new chunks. Bubble serves the data pack for them itself (the structure, where and how
+  often it generates, and its loot), so there's nothing else to write. Make the file in game with
+  `/bubble structure save <id> <corner> <corner> [keepAir]` (ops; structure voids are left out, `keepAir false` leaves
+  out air too so the ground stays where the build has none), or drop in any vanilla structure file, such as a
+  structure block's save (from `generated/minecraft/structure/` in a world). Up to 160 x 256 x 160 blocks; it goes down
+  in one piece, turned a random way, on the surface. `/bubble structure place <id>` puts it at your feet to look at
+  (after `/reload` for a new one), `/bubble structure list` shows them all, and `/bubble structure goto <id>` takes you
+  inside the nearest one (or `/locate structure bubble:<id>`).
+- **BuildPaste:** its builds can't be used at world gen. They only exist on BuildPaste's website, its `/paste` places
+  them one block at a time through commands while you're in the world, and the mod only accepts Minecraft 1.21 (not
+  1.21.1, which the pack is on) and looks client-only, so it would likely stop the pack or a dedicated server from
+  starting. Its commands also have almost no permission checks (anyone could place any block). Best kept out of the
+  pack: paste a build in a separate 1.21 world, save it with a structure block, and drop that file here.
+- **Chests:** every chest, trapped chest and barrel in a build gets Bubble loot (its items go): TUFFium, Table Chips,
+  scratch cards, Loaded Dice, Crash Shields, Second Chances, Plinko Magnets, Shop Keys and locators, some supplies, and
+  per chest a chance of a case (50%), a Wheel Spin (20%) and a one-use item (35%). A build without a chest gets one on
+  its floor. Lootr turns them into Lootr chests as usual (everyone gets their own). A structure's own loot table can go
+  in `config/bubble/structures/loot/<id>.json`; otherwise it's `bubble:chests/structure_common` (in the jar).
+- **Objectives:** when someone first steps inside, everyone is told what was found and what there is to do there, and
+  whoever is inside sees the progress above the hotbar. Each objective pays everyone online (Strange Matter, cases,
+  Wheel Spins), and the structure's own reward pays when all of them are done:
+  - `find`: someone steps inside.
+  - `loot`: every chest in it has been opened.
+  - `clear`: no hostile mobs left inside; `"spawn": ["minecraft:zombie", ...]` and `"count"` put some there when it's
+    found.
+  - `guardian`: `"entity"` spawns (named after the structure) when it's found, and has to die.
+  More kinds can be added as the ideas come; progress is kept per world in `bubble-structures.json`.
+- **Settings:** `config/bubble/structures/structures.json` gets an entry for each new build: `name`, `enabled`,
+  `biomes` (a biome or `#tag`), `spacing` and `separation` (in chunks: about one per 40x40 chunks, at least 12 apart by
+  default), `y_offset` (-1 sinks a floor into the ground), `terrain` (`beard_thin`, `bury`, `none`...), the chest
+  chances (`case_chance`, `spin_chance`, `one_use_chance`, `chest_case`), `objectives` and `reward`. A README in that
+  folder lists them all. Changes to where they generate take effect from the next server start.
+- **Shipping builds with Bubble:** put the `.nbt` files (and a `structures.json` with their settings) in
+  `src/main/resources/bubble_structures/`; each is copied into the config folder once (one you delete there stays gone).
+
 ## Creepers and other mobs
 
 - **Rainbow creeper:** cycles through every colour and is absurdly fast (100x a normal creeper by default). It knows
   where the nearest player is the moment it spawns (up to 128 blocks) and has no fuse: within 3 blocks it goes off
   instantly. Its explosion is all show: the usual bang and smoke, nothing broken, and one heart of damage to anything within 4 blocks.
 - **Nuke creeper:** big, slow (40% of normal speed), tanky, with a 4-second fuse. 1 in 100 is **unstable**: it pulses
-  red and has no fuse at all. It sets off Oritech's nuke
-  explosion (the same one as the Nuke block). Without Oritech it's a huge TNT blast. A warning shows when one appears.
+  red and has no fuse at all. A warning shows when one appears.
+  **The nuke (1.57.0)** is Bubble's own now (nuke creepers, `/bubble nuke`, Lucky Blocks): the same shape as Oritech's
+  big reactor blast (a ball 27 blocks across the middle, shockwaves running out from it, a scorched rim of basalt,
+  magma, tuff and glass), but it no longer freezes the server and everyone's game. Oritech's did it all in one tick and
+  hurt every mob again for every block it removed. Bubble's works for a few milliseconds each tick, one chunk section
+  at a time from the middle out (it can stop halfway through one), so the server stays at 20 ticks a second and the
+  crater visibly grows over a few seconds; mobs and players are hurt once per wave, as it reaches them; it never loads or generates chunks; nothing
+  drops. `nuke` in `config/bubble.json`: `size` (20; 3 to 40), `msPerTick` (10; lower is smoother but slower) and
+  `scorch` (the burnt rim, on). Oritech's explosion sound still plays when Oritech is installed. The server log says
+  how long each one took ("... is done: 112439 blocks gone, ... 600 ms of server time (... at most 26 ms in a tick)").
 - **Gatling skeleton:** looks and moves like a normal skeleton, but as soon as it can see its target it sprays arrows,
   8 a tick (160 a second), for as long as it keeps line of sight (up to 24 blocks). Its arrows are light, can't be
   picked up and vanish when they land, so they don't pile up. Hits are still limited by the half-second of
@@ -593,7 +644,10 @@ A second currency that never resets (saved in `bubble-eidolons.json` in the serv
 - **Cosmetics:** particle trails (hearts, flame, music, soul fire, end rod, cherry, rainbow) and titles shown above
   your head, in chat and the tab list (Gambler, Watcher Bait, Nuke Survivor, Bubble Veteran, Legend).
 - **Trails** (GMod style, their own tab): a ribbon of texture along the ground behind you that narrows and fades out
-  over about 1.5 seconds; everyone sees it. Plasma, Electric, Love, Smoke (25-35), Fire, Stars, Bubbles (35-40),
+  over about 1.5 seconds; everyone sees it. It always comes from your feet (1.57.0), also when you swim, crawl or fly
+  with an elytra (it used to come from the middle of your body then), and your own fades out close to the camera (in
+  first person, and in third person when the camera follows you through it, like gliding down), so it's never in your
+  way. Plasma, Electric, Love, Smoke (25-35), Fire, Stars, Bubbles (35-40),
   Rainbow, Trans flag (60) and LOL (75). You can wear one with a particle trail. The textures are drawn by
   `tools/make_trail_textures.py`.
 - **Names** (their own tab, with a preview of your own name): your name's colour in chat (anything that names you,
@@ -895,6 +949,12 @@ Challenges (each timed one shows a countdown bar at the top of the screen and sw
   gets a 10 second warning and players nearby see the chunk outlined in red. It's never a chunk a player is standing
   in, or one with chests or other storage, beds or someone's spawn point (if every chunk around them is like that,
   nothing happens). Anyone caught in the hole, or who walks into it in the next 2 minutes, gets Slow Falling.
+- **Doom Beam (1.57.0):** the chunk one random player is standing in fills with a column of light from the bottom of
+  the world to the top, with waves of light running up it, faster and redder as time runs out. A red **⚠ DOOM BEAM ⚠**
+  title warns everyone near; whoever is inside gets **⚠ RUN ⚠** with the seconds left, and a bell counts down. After 15
+  seconds the chunk is deleted, top to bottom (bedrock stays), with one last flash. Like Chunk Snap, a chunk with chests,
+  storage, beds or a spawn point is never taken (then it's one next to them), and anyone caught falls slowly. The
+  light is drawn by each player's game; players without Bubble only get the titles.
 - **Lightning storm:** lightning strikes around everyone for 30 seconds.
 
 Buffs:
@@ -944,7 +1004,7 @@ has a name, colour, optional weight and a list of actions: `give` (add `"charged
 `command`, `modifier`, `effect`, `fx` (`upside_down` / `ice`), `skydrop`, `matter`, `status` (a timed one: `meteor_rain`,
 `tnt_rain`, `lightning`, `random_gravity`, `floor_is_lava`, `butterfingers`, `midas`, `flight`, `double_matter`, `size`),
 `shuffle_hotbar`, `swap_hotbars`, `heal`, `teleport`, `ambush`, `loot`, `extra_life` (optional `count`), `chunk_snap`
-(optional `warning` seconds and `distance` in chunks, default 10 and 2), `reverse_tag` (`seconds`, `bundle` size and a
+(optional `warning` seconds and `distance` in chunks, default 10 and 2), `doom_beam` (optional `warning` seconds, 15), `reverse_tag` (`seconds`, `bundle` size and a
 `pool` of gives; an entry can be a list of gives handed out together). New in 1.55.0: `buff` (a run buff, see *Run
 modifiers*), `xp` (`levels`), `one_use` (`count`), `repair`, `enchant` (`level`), `smelt` (`otherwise`: iron ingots when
 there's nothing to smelt), `pets` (`entity`, `count`; tamed to each player when it's an animal that can be),
@@ -1050,6 +1110,12 @@ Without Prism the same things show in still colours.
   a couple of guns, and more basics.
 - **Progression Case:** a full early game (tools, food, anvil, brewing stand, books) up to beacons, netherite
   templates, conduits, shulker boxes, end crystals and netherite blocks.
+- **Aircraft Case (1.57.0, Gamble tab, 250, with Immersive Aircraft):** coal blocks to fly on, hulls, engines, sails,
+  propellers, boilers and a telescope (common); the Quadrocopter, Gyrodyne and Bamboo Hopper, the first upgrades
+  (Enhanced Propeller, Eco Engine, Gyroscope, Improved Landing Gear, Hull Reinforcement) and the Heavy Crossbow
+  (uncommon); the Biplane and Airship, the better upgrades (Nether Engine, Steel Boiler, Industrial Gears, Sturdy Pipes,
+  Advanced Gyroscope) and the Rotary Cannon (rare); the Cargo Airship, Electronic Gyroscope and Bomb Bay (epic); the
+  Warship (legendary). Odds 55 / 28 / 12 / 4 / 1%. Added once to an existing `config/bubble-cases.json` and shop.
 - ProjectE's **Gem of Eternal Density** and **Void Ring** are off too (they turn items into other items by EMC).
 
 ## Mods in the cases and shop (1.28.0)
@@ -1087,8 +1153,16 @@ value); `/bubble gearpower <mod>+` lists every item with its sell value. Both al
 ## Guns (TACZ)
 
 With TACZ installed, guns are super rare: in the Weapon and Mod cases' legendary tier, in about 0.6% of chests, in Lucky
-Blocks, and on about 1 in 500 zombies, skeletons, piglins and illagers (they can't fire it, but drop it with ammo). Every
-gun comes with a full magazine and a stack of its ammo. Rocket and grenade launchers are left out. The chances are in
+Blocks, and on about 1 in 500 zombies, skeletons, piglins and illagers (they drop it with ammo). Every gun comes with a
+full magazine and a stack of its ammo.
+
+**Mobs with guns shoot (1.57.0), badly.** A gunner aims for a moment before its first shot, fires short bursts (single
+shots with pistols and rifles) with long pauses between, needs to see you, and reloads slowly when its magazine is
+empty, and walks at you the way that mob always does. It aims down the sights, so the gun's own hip-fire spread doesn't
+add up, and is off by a few degrees every shot: it lands about 2 shots in 5 at 5 blocks, 1 in 6 at 10 and 1 in 20 at
+20. Its bullets do half damage, and your armour counts in full against them. `mobGuns` in `config/bubble.json`:
+`shoot` (false: they just carry it, as before), `spread` (6 degrees; more misses more), `damage` (0.5) and `range` (32
+blocks). Ops: `/bubble gunner [gun]` puts a gunner zombie in front of you. Rocket and grenade launchers are left out. The chances are in
 `config/bubble-cases.json` under `extras` (`chestWheelSpin`, `chestGun`, `mobGunChance`).
 
 **Damage and armour:** guns hit much softer than TACZ's defaults (40%: TACZ's `DamageBaseMultiplier = 0.4` in the
@@ -1141,6 +1215,19 @@ who join mid-video catch up, and it closes when it ends. **F7** hides and mutes 
 - Artifacts (Reliquified Artifacts) and other relics are fully levelled as soon as they're in your inventory: max level,
   every ability unlocked, researched and maxed, best stats (Relics' own "maximize").
 - A death that ends the run keeps your accessories with the rest of your inventory for "Another life".
+- **Artifacts leave other players alone (1.57.0).** Because they come fully levelled, every hidden upgrade is on, and
+  many of them hit teammates too. Nothing an artifact does reaches another player any more; on mobs they work as
+  before, and the wearer keeps their own bonuses and protection:
+  - **Areas:** the Whoopee Cushion's push, paralysis and toxic cloud, the Bunny Hoppers' push when you jump, the
+    blindness where a Chorus Totem or Warp Drive teleports, the Fire Gauntlet's splash and sparks, the Golden Hook's
+    pull, the Withered Bracelet's spreading wither and the Shock Pendant's jumping spark.
+  - **Hitting a player:** no bonus damage, fire, wither, stun or extra knockback, no lifesteal, no broken shields, and
+    the Golden Hook can't take what they're holding. The hit itself does its normal damage.
+  - **Being hit by a player:** the Flame, Thorn and Shock Pendants, the Cross Necklace, the Villager Hat's golems and
+    blocking with the Umbrella don't hit back.
+  - Only the Artifacts mod's items; Relics' own relics are unchanged. `"artifactsHitPlayers": true` in
+    `config/bubble.json` (then restart) gives the mod's own behaviour back. It's done in the `Artifact*Mixin` classes,
+    which match Reliquified Artifacts 1.0.9: check them when that mod updates, they're skipped quietly if it changes.
 
 ## Joining problems
 
@@ -1209,7 +1296,8 @@ your GUI scale, so they never get cut off. At sizes where they fit, nothing chan
   `apothloot <player> [common|uncommon|rare|epic|mythic]` (a random Apotheosis item; the lucky blocks use it).
 - Ops: `/bubble start` (end the lobby), `/bubble wheel [reload|midrun]`, `/bubble wheel clear [status]` (take wheel statuses off: a run modifier, a timed status, `upside_down`, `ice`, `effects`, or everything), `/bubble wheel apply <slice>` (do one slice right now, no spin), `/bubble wheel move <slice>` (move it to the other wheel), `/bubble event [id] [silent]` (force a random event), `/bubble givecase <players> <case> [count]`,
   `/bubble givespin <players> [count]`, `/bubble gun <players> [gun] [apothic|factory_new]`, `/bubble ammo <players> [magazines]`,
-  `/bubble attachments <gun>`, `/bubble odds mob|elite <mob> [n]`, `/bubble odds case <case> [n]`, `/bubble elite <mob>`, `/bubble mobpower <mod>` (a mod's mobs by health, armour and damage), `/bubble bosstest kill|summon <mob>`, `/bubble nuke [pos]` (a Lucky Block can do this).
+  `/bubble attachments <gun>`, `/bubble odds mob|elite <mob> [n]`, `/bubble odds case <case> [n]`, `/bubble elite <mob>`, `/bubble mobpower <mod>` (a mod's mobs by health, armour and damage), `/bubble bosstest kill|summon <mob>`, `/bubble nuke [pos]` (a Lucky Block can do this), `/bubble gunner [gun]`,
+  `/bubble structure save|place|goto|list` (see Bubble structures).
 - Everyone: `/bubble vote next|retry|life`, `/bubble saveseed`, `/bubble seeds`, `/bubble matter`, `/bubble matter worth <item>`,
   `/bubble buffs` (the wheel's run buffs that are on). Ops: `/bubble wheel clear buffs` takes them off.
 - Settings are saved in `config/bubble.json`, favourite seeds in `bubble-seeds.json`.

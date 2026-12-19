@@ -324,6 +324,11 @@ public final class Shop {
 			}
 			Bubble.LOG.info("Shop: added {} pacing offers (locators, aircraft)", n);
 		}
+		// 1.57.0: the Aircraft Case (Immersive Aircraft: aircraft, upgrades and coal blocks to fly them)
+		if (net.neoforged.fml.ModList.get().isLoaded("immersive_aircraft") && defaultsSeen.add("+Gamble:case:aircraft")) {
+			addCaseOffer(secs, "case:aircraft", withOdds(caseOffer("aircraft", "immersive_aircraft:biplane", "Aircraft Case", "#7FB2E5",
+					"Aircraft, upgrades, weapons and coal blocks to fly them", 250), new String[] {"55%", "28%", "12%", "4%", "1%"}));
+		}
 		// 1.29.0: the Boss Case (Cataclysm boss gear)
 		if (defaultsSeen.add("+Gamble:case:boss")) {
 			addCaseOffer(secs, "case:boss", bossCase());

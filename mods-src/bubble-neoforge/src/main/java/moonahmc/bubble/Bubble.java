@@ -17,15 +17,18 @@ public final class Bubble {
 		Payloads.register();
 		ModContent.register(modBus); // rainbow + nuke creepers
 		modBus.addListener(Networking::register);
+		modBus.addListener(BubbleStructures::addPacks); // the data pack for config/bubble/structures
 		// On a dedicated server, a pending reset archives the old world before Minecraft loads it.
 		if (dist == Dist.DEDICATED_SERVER) {
 			WorldArchiver.archiveIfRequested();
 		}
 		BubbleServer.init();
 		Pregame.init(); // "Next run" settings, creeper spawning
+		NukeBlast.init(); // the nuke, a few milliseconds a tick
 		Wheel.init(); // start-of-run wheel
 		ReverseTag.init(); // the mid-run wheel's Reverse Tag
-		ChunkSnap.init(); // the mid-run wheel's Chunk Snap
+		ChunkSnap.init(); // the mid-run wheel's Chunk Snap and Doom Beam
+		BubbleStructures.init(); // Bubble's own structures: objectives and rewards
 		WheelStatus.init(); // the mid-run wheel's timed statuses
 		RandomEvents.init(); // hordes, watchers, supply drops every so often
 		WheelAdmin.init(); // Admin tab: wheel slices and events

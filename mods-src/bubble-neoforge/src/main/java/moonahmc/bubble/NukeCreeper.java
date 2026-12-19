@@ -1,19 +1,14 @@
 package moonahmc.bubble;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
 
 /**
- * A nuke creeper: very slow, tanky, with a long fuse, and when it goes off it sets off the same explosion as Oritech's
- * nuke (the "Manhattan" one). Without Oritech it's a very big TNT blast instead.
+ * A nuke creeper: very slow, tanky, with a long fuse, and when it goes off it sets off a nuke (NukeBlast: the shape of
+ * Oritech's large reactor explosion, done over a few seconds so the server and everyone's game stay smooth).
  */
 public class NukeCreeper extends Creeper {
 	/** Movement speed compared to a normal creeper. */
@@ -22,7 +17,6 @@ public class NukeCreeper extends Creeper {
 	static final double UNSTABLE_CHANCE = 0.01;
 	private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> UNSTABLE =
 			net.minecraft.network.syncher.SynchedEntityData.defineId(NukeCreeper.class, net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
-	private static final ResourceLocation NUKE_EXPLOSION = ResourceLocation.fromNamespaceAndPath("oritech", "reactor_explosion_large");
 
 	public NukeCreeper(EntityType<? extends Creeper> type, Level level) {
 		super(type, level);
@@ -85,15 +79,8 @@ public class NukeCreeper extends Creeper {
 		}
 	}
 
-	/** Oritech's Manhattan-style nuke at `pos` (a 24-power TNT blast without Oritech). Also /bubble nuke and Lucky Blocks. */
+	/** A nuke at `pos` (see NukeBlast). Also /bubble nuke and Lucky Blocks. */
 	static void nuke(ServerLevel level, BlockPos pos, String what) {
-		Block nuke = BuiltInRegistries.BLOCK.getOptional(NUKE_EXPLOSION).orElse(null);
-		if (nuke != null) {
-			level.setBlockAndUpdate(pos, nuke.defaultBlockState());
-			level.playSound(null, pos, SoundEvents.TNT_PRIMED, SoundSource.HOSTILE, 1.0f, 1.0f);
-		} else {
-			level.explode(null, pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 24.0f, true, Level.ExplosionInteraction.TNT);
-		}
-		Bubble.LOG.info("{} went off at {} {} {} in {}", what, pos.getX(), pos.getY(), pos.getZ(), level.dimension().location());
+		NukeBlast.start(level, pos, what);
 	}
 }
