@@ -95,8 +95,8 @@ hash = "68d6016fa3707c434b3aca5db041c7518c70feb53d0183faa2502cc6efd4c827"
 metafile = true
 
 [[files]]
-file = "mods/bubble-neoforge-1.54.0.jar"
-hash = "463d4f3012f994e2c485c73c511d01239cdce710ebb3c52e30d015f6eb2d5c39"
+file = "mods/bubble-neoforge-1.55.1.jar"
+hash = "91717100c7602bb31255a817f4ab6eccba1fb55cef27a4acc370048dfb98a513"
 
 [[files]]
 file = "mods/cataclysm-dimension.pw.toml"
@@ -319,8 +319,8 @@ hash = "d7ff27bf5e0c0bd5ede8303d5a41cec193f700292c78c86ad6812a5193f013d9"
 metafile = true
 
 [[files]]
-file = "mods/metacelestial-neoforge-0.2.5.jar"
-hash = "ac931fb8cb4afe2ba2739261aa5722487a42a826d3949fb5be2a1fabcebfcc7a"
+file = "mods/metacelestial-neoforge-0.2.6.jar"
+hash = "851cf99fecff8c15b63d7518c400943b30c2d076d70b2e8a70948d4abb7bd9ad"
 
 [[files]]
 file = "mods/mezzconfig.pw.toml"
